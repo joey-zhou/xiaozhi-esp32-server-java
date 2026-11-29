@@ -7,7 +7,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-
+import com.xiaozhi.ai.tts.TtsFailedException;
+import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.common.model.bo.ConfigBO;
@@ -28,9 +29,6 @@ public class XfyunTtsService implements TtsService {
     // 识别超时时间（60秒）
     private static final long RECOGNITION_TIMEOUT_MS = 60000;
 
-    // 重试机制常量
-    private static final int MAX_RETRY_ATTEMPTS = 3;
-    private static final long RETRY_DELAY_MS = 1000;
 
     private final XiaozhiTtsOptions options;
 
@@ -68,43 +66,15 @@ public class XfyunTtsService implements TtsService {
     @Override
     public Path textToSpeech(String text) throws Exception {
         if (text == null || text.isEmpty()) {
-            log.warn("文本内容为空！");
-            return null;
+            throw new IllegalArgumentException("文本内容为空");
         }
-
-        int attempts = 0;
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                // 生成音频文件名
-                String audioFileName = getAudioFileName();
-                String audioFilePath = outputPath + audioFileName;
-                File file = new File(audioFilePath);
-                // 发送POST请求
-                boolean success = sendRequest(text, file);
-
-                if (success) {
-                    return Path.of(audioFilePath);
-                } else {
-                    throw new Exception("语音合成失败");
-                }
-            } catch (Exception e) {
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("讯飞语音合成失败，正在重试 ({}/{}): {}", attempts, MAX_RETRY_ATTEMPTS, e.getMessage());
-                    try {
-                        Thread.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断", ie);
-                        throw e;
-                    }
-                } else {
-                    log.error("讯飞语音合成失败，已达到最大重试次数", e);
-                    throw e;
-                }
+        return TtsRetryPolicy.synthesizeFile(() -> {
+            Path audioFile = Path.of(outputPath, getAudioFileName());
+            if (!sendRequest(text, audioFile.toFile())) {
+                throw new TtsFailedException("讯飞语音合成失败");
             }
-        }
-        throw new Exception("语音合成失败");
+            return audioFile;
+        });
     }
 
     /**
@@ -137,13 +107,13 @@ public class XfyunTtsService implements TtsService {
 
                         // 验证文件已成功写入
                         if (!file.exists() || file.length() == 0) {
-                            throw new RuntimeException("音频文件写入失败");
+                            throw new TtsFailedException("音频文件写入失败");
                         }
                         succeeded.set(true);
 
                     } catch (Exception e) {
                         log.error("写入音频文件失败", e);
-                        throw new RuntimeException(e);
+                        throw new TtsFailedException("写入音频文件失败", e);
                     } finally {
                         // 最后确保countDown被调用
                         recognitionLatch.countDown();

@@ -2,6 +2,8 @@ package com.xiaozhi.ai.tts.providers;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.xiaozhi.ai.tts.TtsFailedException;
+import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.common.model.bo.ConfigBO;
@@ -30,9 +32,6 @@ public class VolcengineTtsService implements TtsService {
     /** 火山 v3 的成功状态码（合成结束时随最后一个分块返回）。 */
     private static final int CODE_SUCCESS = 20000000;
 
-    // 重试机制常量
-    private static final int MAX_RETRY_ATTEMPTS = 3;
-    private static final long RETRY_DELAY_MS = 1000;
 
     // 音频输出路径
     private String outputPath;
@@ -121,43 +120,15 @@ public class VolcengineTtsService implements TtsService {
     @Override
     public Path textToSpeech(String text) throws Exception {
         if (text == null || text.isEmpty()) {
-            log.warn("文本内容为空！");
-            return null;
+            throw new IllegalArgumentException("文本内容为空");
         }
-
-        int attempts = 0;
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                // 生成音频文件名
-                String audioFileName = getAudioFileName();
-                String audioFilePath = outputPath + audioFileName;
-
-                // 发送POST请求
-                boolean success = sendRequest(text, audioFilePath);
-
-                if (success) {
-                    return Path.of(audioFilePath);
-                } else {
-                    throw new Exception("语音合成失败");
-                }
-            } catch (Exception e) {
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("火山语音合成失败，正在重试 ({}/{}): {}", attempts, MAX_RETRY_ATTEMPTS, e.getMessage());
-                    try {
-                        Thread.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断", ie);
-                        throw e;
-                    }
-                } else {
-                    log.error("火山语音合成失败，已达到最大重试次数", e);
-                    throw e;
-                }
+        return TtsRetryPolicy.synthesizeFile(() -> {
+            Path audioFile = Path.of(outputPath, getAudioFileName());
+            if (!sendRequest(text, audioFile.toString())) {
+                throw new TtsFailedException("火山语音合成失败");
             }
-        }
-        throw new Exception("语音合成失败");
+            return audioFile;
+        });
     }
 
     /**

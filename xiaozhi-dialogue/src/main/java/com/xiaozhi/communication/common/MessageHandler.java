@@ -280,14 +280,8 @@ public class MessageHandler {
                 if (device.getDeviceName() != null && device.getRoleId() == null) {
                     String message = "设备未配置角色，请到角色配置页面完成配置后开始对话";
 
+                    // 合成失败抛出，外层 catch 放开标记，设备下一条消息还能再试一次
                     Path audioFilePath = ttsFactory.getDefaultTtsService().textToSpeech(message);
-                    if (audioFilePath == null) {
-                        // TTS 失败返回 null，标记立刻放开，设备下一条消息还能再试一次
-                        log.error("未配置角色的提示语音合成失败，设备收不到提示 - DeviceId: {}", deviceId);
-                        captchaGenerationInProgress.remove(deviceId);
-                        return;
-                    }
-
                     player.play(message, audioFilePath);
 
                     // 延迟一段时间后再解除标记
@@ -308,13 +302,8 @@ public class MessageHandler {
                 String audioName = codeResult.getAudioPath();
                 if (!StringUtils.hasText(audioName)) {
                     String codeMessage = "请到设备管理页面添加设备，输入验证码" + codeResult.getCode();
+                    // 合成失败抛出，不会把空路径写进验证码记录
                     Path audioFile = ttsFactory.getDefaultTtsService().textToSpeech(codeMessage);
-                    if (audioFile == null) {
-                        // 合成失败就不要把空路径写进验证码记录，否则下次命中缓存分支会拿到脏数据
-                        log.error("验证码语音合成失败，设备收不到验证码 - DeviceId: {}, Code: {}", deviceId, codeResult.getCode());
-                        captchaGenerationInProgress.remove(deviceId);
-                        return;
-                    }
                     audioName = audioFile.getFileName().toString();
                     // 上传会接管本地文件（云端上传后即删），音频字节先读出来，本次播报不依赖上传结果
                     audioData = Files.readAllBytes(audioFile);

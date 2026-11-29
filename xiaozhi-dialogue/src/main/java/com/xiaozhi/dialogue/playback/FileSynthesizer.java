@@ -30,10 +30,6 @@ public class FileSynthesizer extends Synthesizer {
         return Flux.defer(() -> {
                     try {
                         Path audioPath = ttsService.textToSpeech(text);
-                        if (audioPath == null) {
-                            log.error("TTS服务返回空音频文件 - SessionId: {}", chatSession.getSessionId());
-                            return Flux.<Speech>empty();
-                        }
                         // 分块读取PCM，避免全量加载进内存
                         List<byte[]> chunks = AudioUtils.readAsPcmChunks(audioPath.toString());
                         return Flux.fromIterable(chunks).map(Speech::new);

@@ -187,9 +187,6 @@ public abstract class Synthesizer {
         }
         try {
             Path audioPath = fallbackTts.textToSpeech(text);
-            if (audioPath == null) {
-                return List.of();
-            }
             List<byte[]> chunks = AudioUtils.readAsPcmChunks(audioPath.toString());
             List<Speech> speech = new ArrayList<>(chunks.size());
             for (byte[] chunk : chunks) {

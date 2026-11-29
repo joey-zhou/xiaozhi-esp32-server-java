@@ -3,6 +3,7 @@ package com.xiaozhi.ai.tts.providers;
 import com.tencent.core.ws.Credential;
 import com.tencent.core.ws.SpeechClient;
 import com.tencent.ttsv2.*;
+import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
@@ -28,9 +29,6 @@ public class TencentTtsService implements TtsService {
     // 识别超时时间（60秒）
     private static final long SYNTHESIS_TIMEOUT_MS = 60000;
 
-    // 重试机制常量
-    private static final int MAX_RETRY_ATTEMPTS = 3;
-    private static final long RETRY_DELAY_MS = 1000;
 
     // 腾讯云认证信息
     private String appId;
@@ -142,60 +140,31 @@ public class TencentTtsService implements TtsService {
                             try { synth.close(); } catch (Exception e) { log.error("关闭腾讯云TTS合成器时发生错误", e); }
                         }
                     });
-        }).transform(source -> TtsRetryPolicy.retryIfNothingEmitted(source, MAX_RETRY_ATTEMPTS - 1, RETRY_DELAY_MS))
+        }).transform(source -> TtsRetryPolicy.retryIfNothingEmitted(source))
           .doOnError(e -> log.error("腾讯云流式语音合成失败，已达到最大重试次数", e));
     }
 
     @Override
     public Path textToSpeech(String text) throws Exception {
         if (text == null || text.isEmpty()) {
-            log.warn("文本内容为空！");
-            return null;
+            throw new IllegalArgumentException("文本内容为空");
         }
-
-        int attempts = 0;
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                // 流式接口是异步回调推送音频，必须阻塞收齐再落盘；
-                // block 超时（含合成失败）抛出的异常由下面的 attempts 重试兜住。
-                ByteArrayOutputStream audioBuffer = stream(text)
-                        .reduce(new ByteArrayOutputStream(), (buffer, audioData) -> {
-                            if (audioData != null) {
-                                buffer.writeBytes(audioData);
-                            }
-                            return buffer;
-                        })
-                        .block(Duration.ofMillis(SYNTHESIS_TIMEOUT_MS));
-
-                // 将合并后的PCM音频数据转换为WAV格式并保存
-                byte[] pcmData = audioBuffer == null ? new byte[0] : audioBuffer.toByteArray();
-                if (pcmData.length == 0) {
-                    log.warn("合成的音频数据为空");
-                    return null;
-                }
-
-                Path output = Path.of(outputPath, getAudioFileName());
-                AudioUtils.saveAsWav(output, pcmData);
-                return output;
-
-            } catch (Exception e) {
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("腾讯云语音合成失败，正在重试 ({}/{}): {}", attempts, MAX_RETRY_ATTEMPTS, e.getMessage());
-                    try {
-                        Thread.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断", ie);
-                        throw e;
+        // 流式接口异步回调推送音频，阻塞收齐再落盘；它自带重试，这里不再套一层
+        ByteArrayOutputStream audioBuffer = stream(text)
+                .reduce(new ByteArrayOutputStream(), (buffer, audioData) -> {
+                    if (audioData != null) {
+                        buffer.writeBytes(audioData);
                     }
-                } else {
-                    log.error("腾讯云语音合成失败，已达到最大重试次数", e);
-                    throw new Exception("非流式语音合成失败", e);
-                }
-            }
+                    return buffer;
+                })
+                .block(Duration.ofMillis(SYNTHESIS_TIMEOUT_MS));
+        byte[] pcmData = audioBuffer == null ? new byte[0] : audioBuffer.toByteArray();
+        if (pcmData.length == 0) {
+            throw new TtsFailedException("腾讯云语音合成没有返回音频");
         }
-        throw new Exception("语音合成失败");
+        Path output = Path.of(outputPath, getAudioFileName());
+        AudioUtils.saveAsWav(output, pcmData);
+        return output;
     }
 
 

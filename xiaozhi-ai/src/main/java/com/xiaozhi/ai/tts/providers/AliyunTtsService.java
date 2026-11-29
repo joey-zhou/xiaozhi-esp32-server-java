@@ -7,6 +7,8 @@ import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationR
 import com.alibaba.dashscope.audio.tts.SpeechSynthesisAudioFormat;
 import com.alibaba.dashscope.audio.tts.SpeechSynthesisParam;
 import com.alibaba.dashscope.audio.tts.SpeechSynthesizer;
+import com.xiaozhi.ai.tts.TtsFailedException;
+import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.common.model.bo.ConfigBO;
@@ -20,6 +22,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -32,8 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AliyunTtsService implements TtsService {
     private static final String PROVIDER_NAME = "aliyun";
-    private static final int MAX_RETRY_ATTEMPTS = 3;
-    private static final long RETRY_DELAY_MS = 1000;
+    // 添加TTS操作超时时间（秒）
     private static final long TTS_TIMEOUT_SECONDS = 5;
 
     // 共享线程池，任务体是阻塞式合成（SDK 同步调用），每任务一条虚拟线程，不设并发上限
@@ -206,314 +208,112 @@ public class AliyunTtsService implements TtsService {
 
     @Override
     public Path textToSpeech(String text) throws Exception {
-        try {
-            if (getVoiceName().contains("sambert")) {
-                return ttsSambert(text);
-            } else {
-                // 解析千问音色参数
-                String[] parsed = parseQwenVoiceParam(getVoiceName());
-                String actualVoiceName = parsed[1];
-
-                if (VOICE_MAP.get(actualVoiceName) != null) {
-                    return ttsQwen(text);
-                } else {
-                    return ttsCosyvoice(text);
-                }
-            }
-        } catch (Exception e) {
-            log.error("语音合成aliyun -使用{}模型语音合成失败：", getVoiceName(), e);
-            throw new Exception("语音合成失败");
-        }
+        return TtsRetryPolicy.synthesizeFile(() -> synthesizeOnce(text));
     }
 
-    private Path ttsQwen(String text) {
-        int attempts = 0;
-        // 解析音色参数
-        String[] parsed = parseQwenVoiceParam(getVoiceName());
-        String actualVoiceName = parsed[1];
-
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                AudioParameters.Voice voice = VOICE_MAP.get(actualVoiceName);
-                MultiModalConversationParam param = MultiModalConversationParam.builder()
-                        // 非实时SDK（MultiModalConversation）只支持 qwen3-tts-flash，不能用 realtime 模型名
-                        .model("qwen3-tts-flash")
-                        .apiKey(apiKey)
-                        .text(text)
-                        .voice(voice)
-                        .build();
-                
-                // 使用共享线程池而不是每次创建新的
-                Future<MultiModalConversationResult> future = sharedExecutor.submit(() -> {
-                    MultiModalConversation conv = new MultiModalConversation();
-                    return conv.call(param);
-                });
-                
-                // 等待结果，设置超时
-                MultiModalConversationResult result;
-                try {
-                    result = future.get(TTS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                } catch (TimeoutException e) {
-                    future.cancel(true);
-                    log.warn("语音合成aliyun - 使用{}模型超时，正在重试 ({}/{})", getVoiceName(), attempts + 1, MAX_RETRY_ATTEMPTS);
-                    attempts++;
-                    if (attempts >= MAX_RETRY_ATTEMPTS) {
-                        log.error("语音合成aliyun - 使用{}模型多次超时，放弃重试", getVoiceName());
-                        return null;
-                    }
-                    // 等待一段时间后重试
-                    TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    continue;
-                }
-
-                // 检查结果是否有效
-                if (result == null || result.getOutput() == null ||
-                    result.getOutput().getAudio() == null ||
-                    result.getOutput().getAudio().getUrl() == null) {
-
-                    log.warn("语音合成aliyun - 使用{}模型返回无效结果，正在重试 ({}/{})", getVoiceName(), attempts + 1, MAX_RETRY_ATTEMPTS);
-                    attempts++;
-                    if (attempts >= MAX_RETRY_ATTEMPTS) {
-                        log.error("语音合成aliyun - 使用{}模型多次返回无效结果，放弃重试", getVoiceName());
-                        return null;
-                    }
-                    // 等待一段时间后重试
-                    TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    continue;
-                }
-
-                String audioUrl = result.getOutput().getAudio().getUrl();
-                Path outPath = Path.of(outputPath, getAudioFileName());
-
-                // 下载 WAV（24kHz），重采样到 16kHz 后保存
-                Future<Boolean> downloadFuture = sharedExecutor.submit(() -> {
-                    try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                         InputStream in = URI.create(audioUrl).toURL().openStream()) {
-                        byte[] buffer = new byte[4096];
-                        int bytesRead;
-                        while ((bytesRead = in.read(buffer)) != -1) {
-                            baos.write(buffer, 0, bytesRead);
-                        }
-                        // wavToPcm 按 WAV 头采样率自动重采样到服务端采样率
-                        AudioUtils.saveAsWav(outPath, AudioUtils.wavToPcm(baos.toByteArray()));
-                        return true;
-                    } catch (Exception e) {
-                        return false;
-                    }
-                });
-
-                try {
-                    Boolean downloadSuccess = downloadFuture.get(TTS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                    if (!downloadSuccess) {
-                        throw new IOException("下载音频文件失败");
-                    }
-                } catch (TimeoutException e) {
-                    downloadFuture.cancel(true);
-                    log.warn("语音合成aliyun - 使用{}模型下载音频超时，正在重试 ({}/{})", getVoiceName(), attempts + 1, MAX_RETRY_ATTEMPTS);
-                    attempts++;
-                    if (attempts >= MAX_RETRY_ATTEMPTS) {
-                        log.error("语音合成aliyun - 使用{}模型多次下载超时，放弃重试", getVoiceName());
-                        return null;
-                    }
-                    // 等待一段时间后重试
-                    TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    continue;
-                }
-
-                return outPath;
-            } catch (Exception e) {
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("语音合成aliyun - 使用{}模型失败，正在重试 ({}/{}): {}", getVoiceName(), attempts, MAX_RETRY_ATTEMPTS, e.getMessage());
-                    try {
-                        // 等待一段时间后重试
-                        TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断", ie);
-                        return null;
-                    }
-                } else {
-                    log.error("语音合成aliyun - 使用{}模型语音合成失败，已达到最大重试次数：", getVoiceName(), e);
-                    return null;
-                }
-            }
+    private Path synthesizeOnce(String text) throws Exception {
+        if (getVoiceName().contains("sambert")) {
+            return ttsSambert(text);
         }
-        return null;
+        String actualVoiceName = parseQwenVoiceParam(getVoiceName())[1];
+        return VOICE_MAP.get(actualVoiceName) != null ? ttsQwen(text) : ttsCosyvoice(text);
     }
 
-    // cosyvoice默认并发只有3个，所以需要增加一个重试机制
-    private Path ttsCosyvoice(String text) {
-        int attempts = 0;
+    private Path ttsQwen(String text) throws Exception {
+        AudioParameters.Voice voice = VOICE_MAP.get(parseQwenVoiceParam(getVoiceName())[1]);
+        MultiModalConversationParam param = MultiModalConversationParam.builder()
+                // 非实时SDK（MultiModalConversation）只支持 qwen3-tts-flash，不能用 realtime 模型名
+                .model("qwen3-tts-flash")
+                .apiKey(apiKey)
+                .text(text)
+                .voice(voice)
+                .build();
+        MultiModalConversationResult result = await(sharedExecutor.submit(() -> new MultiModalConversation().call(param)),
+                "千问语音合成");
+        if (result == null || result.getOutput() == null || result.getOutput().getAudio() == null
+                || result.getOutput().getAudio().getUrl() == null) {
+            throw new TtsFailedException("千问语音合成没有返回音频地址 - 音色: " + getVoiceName());
+        }
+
+        String audioUrl = result.getOutput().getAudio().getUrl();
+        Path outPath = Path.of(outputPath, getAudioFileName());
+        // 下载 WAV（24kHz），wavToPcm 按 WAV 头采样率重采样到服务端采样率后保存
+        await(sharedExecutor.submit(() -> {
+            try (InputStream in = URI.create(audioUrl).toURL().openStream()) {
+                AudioUtils.saveAsWav(outPath, AudioUtils.wavToPcm(in.readAllBytes()));
+            }
+            return null;
+        }), "千问音频下载");
+        return outPath;
+    }
+
+    // cosyvoice默认并发只有3个，失败由 TtsRetryPolicy 重试
+    private Path ttsCosyvoice(String text) throws Exception {
         // 解析音色参数，获取模型名和音色名
         String[] parsed = parseCosyVoiceParam(getVoiceName());
         String modelName = parsed[0];
         String actualVoiceName = parsed[1];
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                com.alibaba.dashscope.audio.ttsv2.SpeechSynthesisParam param =
+        com.alibaba.dashscope.audio.ttsv2.SpeechSynthesisParam param =
                 com.alibaba.dashscope.audio.ttsv2.SpeechSynthesisParam.builder()
-                                .apiKey(apiKey)
-                                .model(modelName)  // 使用解析出的模型名
-                                .voice(actualVoiceName)  // 使用解析出的音色名
-                                .speechRate(getSpeed().floatValue())
-                                .pitchRate(getPitch().floatValue())
-                                .format(com.alibaba.dashscope.audio.ttsv2.SpeechSynthesisAudioFormat.WAV_16000HZ_MONO_16BIT)
-                                .build();
+                        .apiKey(apiKey)
+                        .model(modelName)
+                        .voice(actualVoiceName)
+                        .speechRate(getSpeed().floatValue())
+                        .pitchRate(getPitch().floatValue())
+                        .format(com.alibaba.dashscope.audio.ttsv2.SpeechSynthesisAudioFormat.WAV_16000HZ_MONO_16BIT)
+                        .build();
 
-                // 使用共享线程池
-                Future<ByteBuffer> future = sharedExecutor.submit(() -> {
-                    com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer synthesizer =
-                        new com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer(param, null);
-                    try {
-                        return synthesizer.call(text);
-                    } finally {
-                        // 主动关闭WebSocket连接，避免僵尸连接占满连接池
-                        try {
-                            synthesizer.getDuplexApi().close(1000, "completed");
-                        } catch (Exception e) {
-                            log.debug("关闭CosyVoice TTS连接时发生错误", e);
-                        }
-                    }
-                });
-
-                // 等待结果，设置超时
-                ByteBuffer audio;
+        ByteBuffer audio = await(sharedExecutor.submit(() -> {
+            com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer synthesizer =
+                    new com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer(param, null);
+            try {
+                return synthesizer.call(text);
+            } finally {
+                // 主动关闭WebSocket连接，避免僵尸连接占满连接池
                 try {
-                    audio = future.get(TTS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                } catch (TimeoutException e) {
-                    future.cancel(true);
-                    log.warn("语音合成aliyun - 使用{}模型超时，正在重试 ({}/{}) - 音色: {}", modelName, attempts + 1, MAX_RETRY_ATTEMPTS, actualVoiceName);
-                    attempts++;
-                    if (attempts >= MAX_RETRY_ATTEMPTS) {
-                        log.error("语音合成aliyun - 使用{}模型多次超时，放弃重试 - 音色: {}", modelName, actualVoiceName);
-                        return null;
-                    }
-                    // 等待一段时间后重试
-                    TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    continue;
-                }
-
-                // 检查返回的ByteBuffer是否为null
-                if (audio == null) {
-                    attempts++;
-                    if (attempts < MAX_RETRY_ATTEMPTS) {
-                        log.warn("语音合成aliyun - 使用{}模型返回null，正在重试 ({}/{}) - 音色: {}", modelName, attempts, MAX_RETRY_ATTEMPTS, actualVoiceName);
-                        // 等待一段时间后重试
-                        TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                        continue;
-                    } else {
-                        log.error("语音合成aliyun - 使用{}模型多次返回null，放弃重试 - 音色: {}", modelName, actualVoiceName);
-                        return null;
-                    }
-                }
-
-                Path outPath = Path.of(outputPath, getAudioFileName());
-                try (FileOutputStream fos = new FileOutputStream(outPath.toFile())) {
-                    fos.write(audio.array());
-                } catch (IOException e) {
-                    log.error("语音合成aliyun -使用{}模型语音合成失败 - 音色: {}", modelName, actualVoiceName, e);
-                    return null;
-                }
-                return outPath;
-            } catch (Exception e) {
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("语音合成aliyun - 使用{}模型失败，正在重试 ({}/{}) - 音色: {}: {}", modelName, attempts, MAX_RETRY_ATTEMPTS, actualVoiceName, e.getMessage());
-                    try {
-                        // 等待一段时间后重试
-                        TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断 - 模型: {}", modelName, ie);
-                        return null;
-                    }
-                } else {
-                    log.error("语音合成aliyun -使用{}模型语音合成失败，已达到最大重试次数 - 音色: {}", modelName, actualVoiceName, e);
-                    return null;
+                    synthesizer.getDuplexApi().close(1000, "completed");
+                } catch (Exception e) {
+                    log.debug("关闭CosyVoice TTS连接时发生错误", e);
                 }
             }
-        }
-        return null;
+        }), "CosyVoice 语音合成");
+        return writeAudio(audio, modelName + " / " + actualVoiceName);
     }
 
-    public Path ttsSambert(String text) {
-        int attempts = 0;
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                SpeechSynthesisParam param = SpeechSynthesisParam.builder()
-                        .apiKey(apiKey)
-                        .model(getVoiceName())
-                        .text(text)
-                        .rate(getSpeed().floatValue())
-                        .pitch(getPitch().floatValue())
-                        .sampleRate(AudioUtils.SAMPLE_RATE)
-                        .format(SpeechSynthesisAudioFormat.WAV)
-                        .build();
-                
-                // 使用共享线程池
-                Future<ByteBuffer> future = sharedExecutor.submit(() -> {
-                    SpeechSynthesizer synthesizer = new SpeechSynthesizer();
-                    return synthesizer.call(param);
-                });
-                
-                // 等待结果，设置超时
-                ByteBuffer audio;
-                try {
-                    audio = future.get(TTS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                } catch (TimeoutException e) {
-                    future.cancel(true);
-                    log.warn("语音合成aliyun - 使用{}模型超时，正在重试 ({}/{})，文本：{}", getVoiceName(), attempts + 1, MAX_RETRY_ATTEMPTS, text);
-                    attempts++;
-                    if (attempts >= MAX_RETRY_ATTEMPTS) {
-                        log.error("语音合成aliyun - 使用{}模型多次超时，放弃重试，文本：{}", getVoiceName(), text);
-                        return null;
-                    }
-                    // 等待一段时间后重试
-                    TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    continue;
-                }
-                
-                // 检查返回的ByteBuffer是否为null
-                if (audio == null) {
-                    attempts++;
-                    if (attempts < MAX_RETRY_ATTEMPTS) {
-                        log.warn("语音合成aliyun - 使用{}模型返回null，正在重试 ({}/{})", getVoiceName(), attempts, MAX_RETRY_ATTEMPTS);
-                        // 等待一段时间后重试
-                        TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                        continue;
-                    } else {
-                        log.error("语音合成aliyun - 使用{}模型多次返回null，放弃重试", getVoiceName());
-                        return null;
-                    }
-                }
-                
-                Path outPath = Path.of(outputPath, getAudioFileName());
-                try (FileOutputStream fos = new FileOutputStream(outPath.toFile())) {
-                    fos.write(audio.array());
-                } catch (IOException e) {
-                    log.error("语音合成aliyun - 使用{}模型失败：", getVoiceName(), e);
-                    return null;
-                }
-                return outPath;
-            } catch (Exception e) {
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("语音合成aliyun - 使用{}模型失败，正在重试 ({}/{}): {}", getVoiceName(), attempts, MAX_RETRY_ATTEMPTS, e.getMessage());
-                    try {
-                        // 等待一段时间后重试
-                        TimeUnit.MILLISECONDS.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断", ie);
-                        return null;
-                    }
-                } else {
-                    log.error("语音合成aliyun - 使用{}模型失败，已达到最大重试次数：", getVoiceName(), e);
-                    return null;
-                }
-            }
+    private Path ttsSambert(String text) throws Exception {
+        SpeechSynthesisParam param = SpeechSynthesisParam.builder()
+                .apiKey(apiKey)
+                .model(getVoiceName())
+                .text(text)
+                .rate(getSpeed().floatValue())
+                .pitch(getPitch().floatValue())
+                .sampleRate(AudioUtils.SAMPLE_RATE)
+                .format(SpeechSynthesisAudioFormat.WAV)
+                .build();
+        ByteBuffer audio = await(sharedExecutor.submit(() -> new SpeechSynthesizer().call(param)), "Sambert 语音合成");
+        return writeAudio(audio, getVoiceName());
+    }
+
+    /** 等合成结果，超时取消任务 */
+    private static <T> T await(Future<T> future, String what) throws Exception {
+        try {
+            return future.get(TTS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw new TtsFailedException(what + "超时", e);
+        } catch (ExecutionException e) {
+            throw new TtsFailedException(what + "失败: " + e.getCause().getMessage(), e.getCause());
         }
-        return null;
+    }
+
+    private Path writeAudio(ByteBuffer audio, String voice) throws IOException {
+        if (audio == null) {
+            throw new TtsFailedException("阿里云语音合成没有返回音频 - 音色: " + voice);
+        }
+        Path outPath = Path.of(outputPath, getAudioFileName());
+        try (FileOutputStream fos = new FileOutputStream(outPath.toFile())) {
+            fos.write(audio.array());
+        }
+        return outPath;
     }
 }

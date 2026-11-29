@@ -2,6 +2,7 @@ package com.xiaozhi.ai.tts.providers;
 
 import com.k2fsa.sherpa.onnx.*;
 import com.xiaozhi.common.annotation.MonitoredOperation;
+import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsOverloadException;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
@@ -119,8 +120,7 @@ public class SherpaOnnxTtsService implements TtsService {
             GeneratedAudio audio = generateWithAdmission(tts, text, ttsSpeed);
 
             if (audio == null || audio.getSamples() == null || audio.getSamples().length == 0) {
-                log.error("sherpa-onnx 语音合成返回空音频，模型路径: {}", modelPath);
-                return null;
+                throw new TtsFailedException("sherpa-onnx 语音合成返回空音频，模型路径: " + modelPath);
             }
 
             // 将 float[] samples 转为 16-bit PCM byte[]
@@ -141,7 +141,7 @@ public class SherpaOnnxTtsService implements TtsService {
             throw e;
         } catch (Exception e) {
             log.error("sherpa-onnx 语音合成失败 - 模型路径: {}, 错误: {}", modelPath, e.getMessage(), e);
-            throw new Exception("本地语音合成失败: " + e.getMessage());
+            throw new TtsFailedException("本地语音合成失败: " + e.getMessage(), e);
         }
     }
 
@@ -334,7 +334,7 @@ public class SherpaOnnxTtsService implements TtsService {
                     ttsConfigBuilder.setRuleFsts(ruleFsts);
                 }
             }
-            default -> throw new RuntimeException("不支持的 sherpa-onnx TTS 模型类型: " + modelType);
+            default -> throw new IllegalStateException("不支持的 sherpa-onnx TTS 模型类型: " + modelType);
         }
 
         OfflineTtsConfig config = ttsConfigBuilder
@@ -349,7 +349,7 @@ public class SherpaOnnxTtsService implements TtsService {
     private String findFile(File dir, String name) {
         File f = new File(dir, name);
         if (!f.exists()) {
-            throw new RuntimeException("模型文件不存在: " + f.getAbsolutePath());
+            throw new IllegalStateException("模型文件不存在: " + f.getAbsolutePath());
         }
         return f.getAbsolutePath();
     }
@@ -362,7 +362,7 @@ public class SherpaOnnxTtsService implements TtsService {
     private String findDir(File dir, String name) {
         File d = new File(dir, name);
         if (!d.exists() || !d.isDirectory()) {
-            throw new RuntimeException("模型目录不存在: " + d.getAbsolutePath());
+            throw new IllegalStateException("模型目录不存在: " + d.getAbsolutePath());
         }
         return d.getAbsolutePath();
     }
@@ -384,7 +384,7 @@ public class SherpaOnnxTtsService implements TtsService {
             return false;
         });
         if (files == null || files.length == 0) {
-            throw new RuntimeException("未找到匹配 " + Arrays.toString(patterns) + " 的 .onnx 文件，目录: " + dir.getAbsolutePath());
+            throw new IllegalStateException("未找到匹配 " + Arrays.toString(patterns) + " 的 .onnx 文件，目录: " + dir.getAbsolutePath());
         }
         return files[0].getAbsolutePath();
     }

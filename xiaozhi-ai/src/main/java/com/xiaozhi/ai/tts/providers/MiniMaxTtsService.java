@@ -3,6 +3,8 @@ package com.xiaozhi.ai.tts.providers;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.xiaozhi.ai.tts.TtsFailedException;
+import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.common.model.bo.ConfigBO;
@@ -25,9 +27,6 @@ public class MiniMaxTtsService implements TtsService {
 
     private static final String PROVIDER_NAME = "minimax";
 
-    // 重试机制常量
-    private static final int MAX_RETRY_ATTEMPTS = 3;
-    private static final long RETRY_DELAY_MS = 1000;
 
     private final String groupId;
     private final String apiKey;
@@ -72,32 +71,11 @@ public class MiniMaxTtsService implements TtsService {
 
     @Override
     public Path textToSpeech(String text) throws Exception {
-        int attempts = 0;
-        Exception lastException = null;
-
-        while (attempts < MAX_RETRY_ATTEMPTS) {
-            try {
-                Path output = Paths.get(outputPath, getAudioFileName());
-                sendRequest(text, output.toString());
-                return output;
-            } catch (Exception e) {
-                lastException = e;
-                attempts++;
-                if (attempts < MAX_RETRY_ATTEMPTS) {
-                    log.warn("MiniMax语音合成失败，正在重试 ({}/{}): {}", attempts, MAX_RETRY_ATTEMPTS, e.getMessage());
-                    try {
-                        Thread.sleep(RETRY_DELAY_MS);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        log.error("重试等待被中断", ie);
-                        throw e;
-                    }
-                } else {
-                    log.error("MiniMax语音合成失败，已达到最大重试次数", e);
-                }
-            }
-        }
-        throw lastException != null ? lastException : new Exception("语音合成失败");
+        return TtsRetryPolicy.synthesizeFile(() -> {
+            Path output = Paths.get(outputPath, getAudioFileName());
+            sendRequest(text, output.toString());
+            return output;
+        });
     }
 
     private void sendRequest(String text, String filepath) {
@@ -118,18 +96,17 @@ public class MiniMaxTtsService implements TtsService {
         try (var resp = client.newCall(request).execute()) {
             if (resp.isSuccessful()) {
                 var respBody = JsonUtil.fromJson(resp.body().string(), Text2AudioResp.class);
-                if (respBody.baseResp.statusCode == 0) {
-                    var bytes = HexFormat.of().parseHex(respBody.data.audio);
-                    Files.write(Paths.get(filepath), bytes);
-                } else {
-                    log.error("TTS失败 {}:{}", respBody.baseResp.statusCode, respBody.baseResp.statusMsg);
+                if (respBody.baseResp.statusCode != 0) {
+                    throw new TtsFailedException("MiniMax 合成失败 " + respBody.baseResp.statusCode + ": "
+                            + respBody.baseResp.statusMsg);
                 }
+                Files.write(Paths.get(filepath), HexFormat.of().parseHex(respBody.data.audio));
             } else {
-                log.error("TTS请求失败 {}", resp.body().string());
+                throw new TtsFailedException("MiniMax 请求失败 " + resp.code() + ": " + resp.body().string());
             }
         } catch (IOException e) {
             log.error("发送TTS请求时发生错误", e);
-            throw new RuntimeException("发送TTS请求失败", e);
+            throw new TtsFailedException("发送TTS请求失败", e);
         }
     }
     

@@ -73,9 +73,6 @@ public class RoleSpeechAppService {
         } catch (Exception e) {
             throw new OperationFailedException("测试语音合成失败", e);
         }
-        if (audio == null) {
-            throw new OperationFailedException("测试语音合成失败：未生成音频");
-        }
         try {
             // 本地返回相对路径，云存储返回完整 URL；出参由响应切面统一签名
             String key = runtimePathConfig.getAudioDir() + audio.getFileName();

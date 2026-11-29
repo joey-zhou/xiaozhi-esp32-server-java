@@ -39,23 +39,19 @@ public class TtsServiceAdapter implements TextToSpeechModel {
         String text = prompt.getInstructions().getText();
         try {
             Path audioPath = ttsService.textToSpeech(text);
-            if (audioPath == null) {
-                // Provider 的失败契约是返回 null，不判空会在下一行退化成一条看不出原因的 NPE
-                throw new IllegalStateException("TTS 未生成音频: " + ttsService.getProviderName());
-            }
             byte[] audioBytes = Files.readAllBytes(audioPath);
             // 清理临时文件
             Files.deleteIfExists(audioPath);
             return new TextToSpeechResponse(List.of(new Speech(audioBytes)));
         } catch (Exception e) {
             log.error("TTS call failed for provider {}: {}", ttsService.getProviderName(), e.getMessage(), e);
-            throw new RuntimeException("TTS synthesis failed", e);
+            throw new TtsFailedException("TTS synthesis failed", e);
         }
     }
 
     @Override
     public Flux<TextToSpeechResponse> stream(TextToSpeechPrompt prompt) {
-        throw new RuntimeException("TTS streaming failed");
+        throw new TtsFailedException("TTS streaming failed");
     }
 
     @Override

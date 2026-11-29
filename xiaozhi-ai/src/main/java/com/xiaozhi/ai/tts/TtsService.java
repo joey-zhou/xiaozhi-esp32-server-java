@@ -64,10 +64,10 @@ public interface TtsService {
 
 
   /**
-   * 将文本转换为语音（带自定义语音）
+   * 将文本转换为语音，厂商内重试走 {@link TtsRetryPolicy}
    *
-   * @param text 要转换为语音的文本
-   * @return 生成的音频文件路径
+   * @return 已写好的音频文件，不返回 null
+   * @throws TtsFailedException 没有产出音频；本地合成排队被拒抛 {@link TtsOverloadException}
    */
   Path textToSpeech(String text) throws Exception;
 
