@@ -27,7 +27,7 @@ public class MessageSender {
             log.debug("sendTtsMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
-        ObjectNode messageJson = JsonUtil.OBJECT_MAPPER.createObjectNode();
+        ObjectNode messageJson = JsonUtil.objectNode();
         messageJson.put("session_id", session.getSessionId());
         messageJson.put("type", "tts");
         messageJson.put("state", state);
@@ -50,7 +50,7 @@ public class MessageSender {
             log.warn("sendSttMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
-        ObjectNode messageJson = JsonUtil.OBJECT_MAPPER.createObjectNode();
+        ObjectNode messageJson = JsonUtil.objectNode();
         messageJson.put("session_id", session.getSessionId());
         messageJson.put("type", "stt");
         messageJson.put("text", text);
@@ -66,10 +66,10 @@ public class MessageSender {
             log.warn("sendIotCommandMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
-        ObjectNode messageJson = JsonUtil.OBJECT_MAPPER.createObjectNode();
+        ObjectNode messageJson = JsonUtil.objectNode();
         messageJson.put("session_id", session.getSessionId());
         messageJson.put("type", "iot");
-        messageJson.set("commands", JsonUtil.OBJECT_MAPPER.valueToTree(commands));
+        messageJson.set("commands", JsonUtil.toTree(commands));
 
         String jsonMessage = messageJson.toString();
         log.debug("sendIotCommandMessage发送iot消息 - SessionId: {}, Message: {}", session.getSessionId(), messageJson);
@@ -81,7 +81,7 @@ public class MessageSender {
             log.warn("sendEmotion无法发送消息 - 会话已关闭或为null");
             return;
         }
-        ObjectNode messageJson = JsonUtil.OBJECT_MAPPER.createObjectNode();
+        ObjectNode messageJson = JsonUtil.objectNode();
         messageJson.put("session_id", session.getSessionId());
         messageJson.put("type", "llm");
         messageJson.put("emotion", emotion);

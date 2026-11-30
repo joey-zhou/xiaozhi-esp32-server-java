@@ -2,6 +2,7 @@ package com.xiaozhi.dialogue.runtime.convert;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.ai.llm.memory.Conversation;
 import com.xiaozhi.ai.llm.memory.ToolCallMessageCodec;
 import com.xiaozhi.common.model.bo.MessageBO;
@@ -31,7 +32,7 @@ import java.util.stream.Collectors;
 @Component
 public class DialogueTurnConverter {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = JsonUtil.copy();
 
     /** 将 DialogueTurn 拆分为 MessageBO 列表（供 MessageService 批量持久化） */
     public List<MessageBO> toMessages(DialogueTurn turn) {

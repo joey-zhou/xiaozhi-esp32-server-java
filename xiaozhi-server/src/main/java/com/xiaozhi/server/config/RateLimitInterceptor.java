@@ -3,6 +3,7 @@ package com.xiaozhi.server.config;
 import cn.dev33.satoken.stp.StpUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.common.WindowCounterRegistry;
 import com.xiaozhi.common.web.ApiResponse;
 import com.xiaozhi.common.web.ResultStatus;
@@ -249,7 +250,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         /** 这几个端点的请求体都是几十字节的小 JSON，留足余量 */
         private static final int MAX_BODY_BYTES = 32 * 1024;
 
-        private static final ObjectMapper BODY_MAPPER = new ObjectMapper();
+        private static final ObjectMapper BODY_MAPPER = JsonUtil.copy();
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,

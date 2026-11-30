@@ -2,6 +2,7 @@ package com.xiaozhi.device;
 
 import com.xiaozhi.server.web.BaseController;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.io.IOException;
@@ -54,6 +55,8 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/device")
 @Tag(name = "设备管理", description = "设备相关操作")
 public class DeviceController extends BaseController {
+
+    private static final ObjectMapper OTA_JSON = JsonUtil.copy();
 
     @Resource
     private DeviceAppService deviceAppService;
@@ -185,7 +188,7 @@ public class DeviceController extends BaseController {
         Map<String, Object> jsonData = Map.of();
         if (StringUtils.isNotBlank(requestBody)) {
             try {
-                jsonData = JsonUtil.OBJECT_MAPPER.readValue(requestBody, new TypeReference<>() {});
+                jsonData = OTA_JSON.readValue(requestBody, new TypeReference<>() {});
             } catch (IOException e) {
                 log.debug("JSON解析失败: {}", e.getMessage());
             }
@@ -227,7 +230,7 @@ public class DeviceController extends BaseController {
 
     private ResponseEntity<byte[]> buildJsonResponse(HttpStatus status, Object responseData) {
         try {
-            byte[] responseBytes = JsonUtil.OBJECT_MAPPER.writeValueAsBytes(responseData);
+            byte[] responseBytes = OTA_JSON.writeValueAsBytes(responseData);
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setContentLength(responseBytes.length);

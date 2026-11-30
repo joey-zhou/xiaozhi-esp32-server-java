@@ -3,6 +3,7 @@ package com.xiaozhi.mcptoolexclude.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.common.CacheHelper;
 import com.xiaozhi.common.config.CacheNames;
 import com.xiaozhi.common.exception.OperationFailedException;
@@ -39,7 +40,7 @@ public class McpToolExcludeServiceImpl implements McpToolExcludeService {
     @Resource
     private CacheManager cacheManager;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonUtil.copy();
 
     @Override
     @Cacheable(value = CacheNames.MCP_TOOL_EXCLUDE, key = "T(com.xiaozhi.mcptoolexclude.support.McpToolExcludeCacheKeys).excludedTools(#roleId)")

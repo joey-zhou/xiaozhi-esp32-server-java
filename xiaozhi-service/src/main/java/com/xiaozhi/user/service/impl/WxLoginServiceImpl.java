@@ -1,6 +1,7 @@
 package com.xiaozhi.user.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.common.exception.OperationFailedException;
 import com.xiaozhi.user.service.WxLoginService;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +29,7 @@ public class WxLoginServiceImpl implements WxLoginService {
     private String secret;
 
     private final RestTemplate restTemplate = newRestTemplate();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonUtil.copy();
     
     /** 建带超时的 RestTemplate；默认的 SimpleClientHttpRequestFactory 不设超时即为无限等待。 */
     private static RestTemplate newRestTemplate() {

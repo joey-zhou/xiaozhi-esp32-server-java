@@ -178,7 +178,7 @@ public class FunASRSttService implements SttService {
             @Override
             public void onMessage(String message) {
                 try {
-                    JsonNode jsonObject = JsonUtil.OBJECT_MAPPER.readTree(message);
+                    JsonNode jsonObject = JsonUtil.readTree(message);
                     boolean isFinal = jsonObject.path("is_final").asBoolean(false);
                     String mode = jsonObject.path("mode").asText(null);
                     String text = jsonObject.path("text").asText(null);

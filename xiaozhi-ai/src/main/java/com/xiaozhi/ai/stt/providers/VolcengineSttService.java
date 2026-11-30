@@ -5,6 +5,7 @@ import com.xiaozhi.ai.stt.Hotword;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.ai.stt.SttResult;
 import com.xiaozhi.ai.stt.SttService;
 import com.xiaozhi.common.model.bo.ConfigBO;
@@ -74,7 +75,7 @@ public class VolcengineSttService implements SttService {
     /** 新版控制台 API Key，v3 统一使用它鉴权，不再需要 appId */
     private final String apiKey;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonUtil.copy();
 
     public VolcengineSttService(ConfigBO config) {
         this.apiKey = config.getApiKey();

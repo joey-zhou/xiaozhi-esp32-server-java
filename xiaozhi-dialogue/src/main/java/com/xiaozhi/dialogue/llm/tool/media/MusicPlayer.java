@@ -1,5 +1,6 @@
 package com.xiaozhi.dialogue.llm.tool.media;
 
+import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.common.Speech;
 
@@ -202,7 +203,7 @@ public class MusicPlayer {
                     return null;
                 }
 
-                Map<String, Object> responseMap = new ObjectMapper().readValue(responseBody, Map.class);
+                Map<String, Object> responseMap = JsonUtil.copy().readValue(responseBody, Map.class);
 
                 Map<String, String> result = new HashMap<>();
 

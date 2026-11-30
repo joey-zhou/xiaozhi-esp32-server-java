@@ -52,7 +52,7 @@ public class AuditLogAspect {
         }
     };
 
-    /** 打码模块只能挂在副本上，不能挂到 {@link JsonUtil#OBJECT_MAPPER}。 */
+    /** 打码模块只能挂在副本上，不能挂到 共用的 mapper。 */
     private static final ObjectMapper AUDIT_MAPPER = createAuditMapper();
 
     @Resource
@@ -183,7 +183,7 @@ public class AuditLogAspect {
                 return properties;
             }
         });
-        return JsonUtil.OBJECT_MAPPER.copy().registerModule(module);
+        return JsonUtil.copy().registerModule(module);
     }
 
 }

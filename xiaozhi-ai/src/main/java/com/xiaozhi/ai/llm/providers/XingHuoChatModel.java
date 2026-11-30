@@ -49,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class XingHuoChatModel implements ChatModel {
 
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = JsonUtil.copy();
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final ExecutorService TOOL_EXECUTOR = AppVirtualThreads.newPerTaskExecutor("xinghuo-tool-");
     

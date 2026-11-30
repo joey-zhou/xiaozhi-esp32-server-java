@@ -53,7 +53,7 @@ public class AliyunTokenProvider implements TokenProvider {
                         + ", 响应: " + response.getData());
             }
 
-            JsonNode root = JsonUtil.OBJECT_MAPPER.readTree(response.getData());
+            JsonNode root = JsonUtil.readTree(response.getData());
             JsonNode tokenNode = root.path("Token");
             String token = tokenNode.path("Id").asText(null);
             long expireTimeSeconds = tokenNode.path("ExpireTime").asLong(0L);

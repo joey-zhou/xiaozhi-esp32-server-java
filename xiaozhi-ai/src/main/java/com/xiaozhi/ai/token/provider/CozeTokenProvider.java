@@ -124,7 +124,7 @@ public class CozeTokenProvider implements TokenProvider {
                     + ", 响应: " + response.getBody());
         }
 
-        JsonNode jsonResponse = JsonUtil.OBJECT_MAPPER.readTree(response.getBody());
+        JsonNode jsonResponse = JsonUtil.readTree(response.getBody());
         String accessToken = jsonResponse.path("access_token").asText(null);
         if (accessToken == null || accessToken.isEmpty()) {
             throw new OperationFailedException("响应中未找到access_token字段");
