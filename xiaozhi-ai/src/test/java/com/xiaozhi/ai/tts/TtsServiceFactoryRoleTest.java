@@ -1,12 +1,15 @@
 package com.xiaozhi.ai.tts;
 
+import com.xiaozhi.common.config.RuntimePathConfig;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.config.service.ConfigService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,8 +36,13 @@ class TtsServiceFactoryRoleTest {
 
     private TtsServiceFactory factory;
 
+    @TempDir
+    Path dataDir;
+
     @BeforeEach
     void setUp() {
+        RuntimePathConfig paths = new RuntimePathConfig();
+        paths.setDataDir(dataDir.toString());
         factory = new TtsServiceFactory() {
             @Override
             public TtsService createApiService(ConfigBO config, String voiceName, Double pitch, Double speed) {
@@ -43,6 +51,7 @@ class TtsServiceFactoryRoleTest {
             }
         };
         ReflectionTestUtils.setField(factory, "configService", configService);
+        ReflectionTestUtils.setField(factory, "runtimePathConfig", paths);
     }
 
     @Test

@@ -3,7 +3,9 @@ package com.xiaozhi.ai.llm.service;
 import com.xiaozhi.ai.llm.JsonMode;
 import com.xiaozhi.ai.llm.memory.MessageHistoryFormatter;
 import com.xiaozhi.ai.utils.LenientJson;
+import com.xiaozhi.common.AppVirtualThreads;
 
+import jakarta.annotation.PreDestroy;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.messages.Message;
@@ -21,8 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -48,7 +49,7 @@ public class AddresseeClassifier {
             new BeanOutputConverter<>(Reply.class, LenientJson.mapper(), LenientJson::object);
 
     /** 模型调用是阻塞的，不能占用 ForkJoinPool.commonPool */
-    private static final Executor CLASSIFY_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService classifyExecutor = AppVirtualThreads.newPerTaskExecutor("addressee-classify-");
 
     public enum Verdict {
         DIRECTED, NOT_DIRECTED, UNKNOWN
@@ -62,6 +63,11 @@ public class AddresseeClassifier {
             .renderer(StTemplateRenderer.builder().startDelimiterToken('$').endDelimiterToken('$').build())
             .resource(new ClassPathResource("/prompts/addressee_prompt.md", getClass()))
             .build();
+
+    @PreDestroy
+    public void shutdown() {
+        classifyExecutor.shutdownNow();
+    }
 
     /**
      * 这句插话是不是在对设备说。
@@ -77,7 +83,7 @@ public class AddresseeClassifier {
             return Verdict.UNKNOWN;
         }
         CompletableFuture<Verdict> future = CompletableFuture.supplyAsync(
-                () -> classify(chatModel, history, spokenSentences, utterance), CLASSIFY_EXECUTOR);
+                () -> classify(chatModel, history, spokenSentences, utterance), classifyExecutor);
         try {
             return future.get(VERDICT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {

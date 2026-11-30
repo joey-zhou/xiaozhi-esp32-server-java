@@ -5,6 +5,7 @@ import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.RoleBO;
 import io.micrometer.observation.ObservationRegistry;
+import jakarta.annotation.PreDestroy;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -40,7 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class OpenAiModelProvider implements ChatModelProvider {
 
-    private static final ExecutorService HTTP_EXECUTOR = AppVirtualThreads.newPerTaskExecutor("openai-http-");
+    private final ExecutorService httpExecutor = AppVirtualThreads.newPerTaskExecutor("openai-http-");
 
     @Lazy
     @Autowired
@@ -48,6 +49,11 @@ public class OpenAiModelProvider implements ChatModelProvider {
 
     @Autowired
     private ObservationRegistry observationRegistry;
+
+    @PreDestroy
+    public void shutdown() {
+        httpExecutor.shutdownNow();
+    }
     
     @Override
     public String getProviderName() {
@@ -146,11 +152,11 @@ public class OpenAiModelProvider implements ChatModelProvider {
      * 必须显式给执行器：HttpClient 自带线程的上下文类加载器是系统类加载器，fat jar 下看不到 BOOT-INF/lib，
      * 流式回调里派生出去的压缩、落库线程会继承这个错的加载器。
      */
-    private static HttpClient newHttpClient() {
+    private HttpClient newHttpClient() {
         return HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(30))
-                .executor(HTTP_EXECUTOR)
+                .executor(httpExecutor)
                 .build();
     }
 

@@ -3,7 +3,6 @@ package com.xiaozhi.common;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -23,7 +22,7 @@ public final class SerialTaskRegistry {
 
     private static final CompletableFuture<Void> COMPLETED = CompletableFuture.completedFuture(null);
 
-    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+    private static final ExecutorService EXECUTOR = AppVirtualThreads.newPerTaskExecutor("serial-task-");
 
     private static final ConcurrentHashMap<String, CompletableFuture<Void>> CHAINS = new ConcurrentHashMap<>();
 

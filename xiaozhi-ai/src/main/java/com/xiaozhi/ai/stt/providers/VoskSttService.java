@@ -61,21 +61,6 @@ public class VoskSttService implements SttService {
             REJECTION_HANDLER);
     // recognizerExecutor 是静态的，可能被多个 VoskSttService 实例共用；指标只需注册一次
 
-    static {
-        // 注册JVM关闭钩子，确保线程池被正确关闭
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            recognizerExecutor.shutdown();
-            try {
-                if (!recognizerExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-                    recognizerExecutor.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                recognizerExecutor.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }, "vosk-stt-shutdown"));
-    }
-
     // Vosk模型相关对象
     private Model model;
     private String voskModelPath;

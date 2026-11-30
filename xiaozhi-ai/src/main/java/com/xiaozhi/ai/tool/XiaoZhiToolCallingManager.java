@@ -2,6 +2,7 @@ package com.xiaozhi.ai.tool;
 
 import com.xiaozhi.ai.tool.session.ToolSession;
 import com.xiaozhi.ai.tool.session.ToolSessionProvider;
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.event.ToolCallCompletedEvent;
 import com.xiaozhi.utils.DateUtils;
 
@@ -96,7 +97,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
      * 工具调用是同步阻塞的，直接在调用线程（Reactor 的 boundedElastic，与 TTS 播放共用）
      * 上执行会把整个池占满，必须挪到这里的虚拟线程上跑，并由调用侧按 {@link #TOOL_CALL_TIMEOUT} 设上限。
      */
-    private static final ExecutorService TOOL_CALL_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+    private static final ExecutorService TOOL_CALL_EXECUTOR = AppVirtualThreads.newPerTaskExecutor("tool-call-");
 
     private static final Semaphore TOOL_CALL_PERMITS = new Semaphore(MAX_CONCURRENT_TOOL_CALLS);
 

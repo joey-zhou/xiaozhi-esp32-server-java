@@ -7,6 +7,7 @@ import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationR
 import com.alibaba.dashscope.audio.tts.SpeechSynthesisAudioFormat;
 import com.alibaba.dashscope.audio.tts.SpeechSynthesisParam;
 import com.alibaba.dashscope.audio.tts.SpeechSynthesizer;
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
@@ -24,7 +25,6 @@ import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -39,23 +39,7 @@ public class AliyunTtsService implements TtsService {
     private static final long TTS_TIMEOUT_SECONDS = 5;
 
     // 共享线程池，任务体是阻塞式合成（SDK 同步调用），每任务一条虚拟线程，不设并发上限
-    private static final ExecutorService sharedExecutor = Executors.newThreadPerTaskExecutor(
-            Thread.ofVirtual().name("aliyun-tts-worker-", 0).factory());
-
-    static {
-        // 注册JVM关闭钩子，确保线程池被正确关闭
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            sharedExecutor.shutdown();
-            try {
-                if (!sharedExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-                    sharedExecutor.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                sharedExecutor.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }, "aliyun-tts-shutdown"));
-    }
+    private static final ExecutorService sharedExecutor = AppVirtualThreads.newPerTaskExecutor("aliyun-tts-worker-");
     
     // 音色映射表：将音色名称映射到AudioParameters.Voice枚举
     // 包含所有Qwen音色

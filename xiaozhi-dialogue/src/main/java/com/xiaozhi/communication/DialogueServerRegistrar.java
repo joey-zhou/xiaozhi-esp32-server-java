@@ -1,5 +1,6 @@
 package com.xiaozhi.communication;
 
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.communication.common.InstanceIdHolder;
 import com.xiaozhi.communication.registry.DialogueServerInfo;
 import com.xiaozhi.communication.registry.DialogueServerRegistry;
@@ -39,7 +40,8 @@ public class DialogueServerRegistrar {
     @Resource
     private StorageServiceFactory storageServiceFactory;
 
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService scheduler =
+            Executors.newSingleThreadScheduledExecutor(AppVirtualThreads.factory("dialogue-registrar-"));
 
     @PostConstruct
     public void register() {

@@ -5,6 +5,7 @@ import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.dialogue.runtime.TimeoutMessageSupplier;
 import com.xiaozhi.enums.DeviceState;
@@ -32,7 +33,8 @@ public class InactiveSessionChecker {
 
     // 两个周期任务各占一条线程：refreshDeviceRegistry 的 Redis 往返一旦变慢，
     // 不能拖住 checkInactiveSessions 的 2 秒节奏
-    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
+    private final ScheduledExecutorService scheduler =
+            Executors.newScheduledThreadPool(2, AppVirtualThreads.factory("inactive-session-check-"));
 
     @Resource
     private SessionManager sessionManager;

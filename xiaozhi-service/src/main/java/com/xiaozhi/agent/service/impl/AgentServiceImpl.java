@@ -3,6 +3,7 @@ package com.xiaozhi.agent.service.impl;
 import com.xiaozhi.agent.AgentProviders;
 import com.xiaozhi.agent.convert.AgentConvert;
 import com.xiaozhi.agent.service.AgentService;
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.common.exception.OperationFailedException;
 import com.xiaozhi.common.model.bo.AgentBO;
 import com.xiaozhi.common.model.bo.ConfigBO;
@@ -12,6 +13,7 @@ import com.xiaozhi.config.service.ConfigService;
 import com.xiaozhi.common.port.AgentPlatformClient;
 import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.utils.DateUtils;
+import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -69,8 +71,7 @@ public class AgentServiceImpl implements AgentService {
     /** 列表接口等同步的上限。平台变慢时宁可这一轮少几个平台侧字段，也不能让列表接口跟着卡住 */
     private static final Duration SYNC_WAIT_BUDGET = Duration.ofSeconds(3);
 
-    private static final ExecutorService SYNC_EXECUTOR = Executors.newThreadPerTaskExecutor(
-        Thread.ofVirtual().name("agent-sync-", 0).factory());
+    private final ExecutorService syncExecutor = AppVirtualThreads.newPerTaskExecutor("agent-sync-");
 
     @Resource
     private ConfigService configService;
@@ -92,6 +93,11 @@ public class AgentServiceImpl implements AgentService {
 
     /** 平台侧才有、sys_config 没有列可存的字段 */
     private record RemoteAgent(String name, String iconUrl, LocalDateTime publishTime) {}
+
+    @PreDestroy
+    public void shutdown() {
+        syncExecutor.shutdownNow();
+    }
 
     @Override
     public PageResult<AgentBO> page(int pageNo, int pageSize, String provider, String agentName, Integer userId) {
@@ -191,7 +197,7 @@ public class AgentServiceImpl implements AgentService {
                 return null;
             }
         }
-        return CompletableFuture.runAsync(() -> sync(provider, userId, snapshotKey), SYNC_EXECUTOR)
+        return CompletableFuture.runAsync(() -> sync(provider, userId, snapshotKey), syncExecutor)
             .whenComplete((ignored, error) -> {
                 if (error != null) {
                     log.error("同步{}智能体失败", provider, error);
@@ -246,7 +252,7 @@ public class AgentServiceImpl implements AgentService {
         Map<String, RemoteAgent> snapshot = new ConcurrentHashMap<>();
         CompletableFuture.allOf(pending.stream()
                 .map(credential -> CompletableFuture.runAsync(
-                    () -> materializeDifyAgent(userId, credential, snapshot), SYNC_EXECUTOR))
+                    () -> materializeDifyAgent(userId, credential, snapshot), syncExecutor))
                 .toArray(CompletableFuture[]::new))
             .join();
         return snapshot;

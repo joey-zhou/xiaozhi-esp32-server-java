@@ -108,18 +108,22 @@ public class TtsServiceFactory {
         final ConfigBO finalConfig = !ObjectUtils.isEmpty(config) ? config : new ConfigBO().setProvider(DEFAULT_PROVIDER);
         String provider = finalConfig.getProvider();
         String cacheKey = createCacheKey(finalConfig, provider, voiceName, pitch, speed);
+        TtsService cached = serviceCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
 
-        // 使用 computeIfAbsent 确保原子性操作，避免并发创建多个实例
-        return serviceCache.computeIfAbsent(cacheKey, k -> createApiService(finalConfig, voiceName, pitch, speed));
+        // 建目录放在锁外，锁里只 new
+        ensureOutputPath(runtimePathConfig.resolveAudioDir().toString());
+        return serviceCache.computeIfAbsent(cacheKey,
+                k -> createApiService(finalConfig, voiceName, pitch, speed));
     }
 
     /**
-     * 根据配置创建API类型的TTS服务（带pitch和speed参数）
+     * 根据配置创建API类型的TTS服务，只 new 不做 IO
      */
     public TtsService createApiService(ConfigBO config, String voiceName, Double pitch, Double speed) {
-        // Make sure output dir exists
         String outputPath = runtimePathConfig.resolveAudioDir().toString();
-        ensureOutputPath(outputPath);
 
         TtsService ttsService = switch (config.getProvider()) {
             case "aliyun" -> new AliyunTtsService(config, voiceName, pitch, speed, outputPath);
