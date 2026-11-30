@@ -1,6 +1,8 @@
 package com.xiaozhi.ai.llm.providers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaozhi.ai.llm.LlmCallFailedException;
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.JsonUtil;
 import okhttp3.*;
@@ -23,7 +25,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +51,7 @@ public class XingHuoChatModel implements ChatModel {
 
     private static final ObjectMapper objectMapper = new ObjectMapper();
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
+    private static final ExecutorService TOOL_EXECUTOR = AppVirtualThreads.newPerTaskExecutor("xinghuo-tool-");
     
     // 讯飞星火API地址
     private static final String SPARK_V1_API_URL = "https://spark-api-open.xf-yun.com/v1/chat/completions";
@@ -95,8 +100,7 @@ public class XingHuoChatModel implements ChatModel {
             
             try (Response response = httpClient.newCall(request).execute()) {
                 if (!response.isSuccessful()) {
-                    log.error("星火API请求失败: code={}, message={}", response.code(), response.message());
-                    return ChatResponse.builder().generations(Collections.emptyList()).build();
+                    throw new LlmCallFailedException("星火API请求失败: " + response.code() + " " + response.message());
                 }
                 
                 String responseBody = response.body().string();
@@ -123,12 +127,12 @@ public class XingHuoChatModel implements ChatModel {
                     }
                 }
                 
-                return ChatResponse.builder().generations(Collections.emptyList()).build();
-                
+                throw new LlmCallFailedException("星火没有返回内容");
             }
+        } catch (LlmCallFailedException e) {
+            throw e;
         } catch (Exception e) {
-            log.error("星火大模型调用失败", e);
-            return ChatResponse.builder().generations(Collections.emptyList()).build();
+            throw new LlmCallFailedException("星火大模型调用失败: " + e.getMessage(), e);
         }
     }
 
@@ -142,6 +146,8 @@ public class XingHuoChatModel implements ChatModel {
             
             // 累积工具调用信息 - 星火流式返回会分多次发送
             final Map<String, Map<String, Object>> toolCallsAccumulator = new HashMap<>();
+            // 工具已派到执行线程，收尾由那边做
+            final AtomicBoolean toolsDispatched = new AtomicBoolean();
             
             try {
                 // 构建请求体
@@ -185,49 +191,30 @@ public class XingHuoChatModel implements ChatModel {
                                     
                                     if (line.startsWith("data: ")) {
                                         String jsonData = line.substring(6);
-                                        processStreamLine(jsonData, sink, prompt, hasToolCall, toolCallsAccumulator);
+                                        processStreamLine(jsonData, sink, prompt, hasToolCall, toolsDispatched, toolCallsAccumulator);
                                     }
                                 }
                                 
                                 // 流读取完成后的处理
-                                if (!hasToolCall[0]) {
-                                    // 没有工具调用,正常结束
-                                    sink.complete();
-                                } else if (!toolCallsAccumulator.isEmpty()) {
-                                    // 验证累积的工具调用是否完整
-                                    boolean hasValidToolCall = toolCallsAccumulator.values().stream().anyMatch(tool -> {
-                                        
-                                        Map<String, Object> func = (Map<String, Object>) tool.get("function");
-                                        if (func == null) return false;
-                                        String name = (String) func.get("name");
-                                        return name != null && !name.isEmpty();
-                                    });
-                                    
-                                    if (hasValidToolCall) {
-                                        // 有工具调用且name不为空,执行工具调用
-                                        List<Map<String, Object>> finalToolCalls = new ArrayList<>(toolCallsAccumulator.values());
-                                        processToolCalls(finalToolCalls, sink, prompt);
-                                        sink.complete();
-                                    } else {
-                                        // name为空,说明工具调用不完整,发送错误提示并结束
-                                        String errorMessage = "抱歉,工具调用失败了。请重新描述您的需求。";
-                                        AssistantMessage assistantMessage = new AssistantMessage(errorMessage);
-                                        ChatResponse errorResponse = new ChatResponse(
-                                                List.of(new Generation(assistantMessage))
-                                        );
-                                        sink.next(errorResponse);
-                                        sink.complete();
-                                    }
-                                } else {
-                                    // 有hasToolCall标记但accumulator为空,异常情况
-                                    String errorMessage = "抱歉,工具调用失败了。请重新描述您的需求。";
-                                    AssistantMessage assistantMessage = new AssistantMessage(errorMessage);
-                                    ChatResponse errorResponse = new ChatResponse(
-                                            List.of(new Generation(assistantMessage))
-                                    );
-                                    sink.next(errorResponse);
-                                    sink.complete();
+                                if (toolsDispatched.get()) {
+                                    return;
                                 }
+                                if (!hasToolCall[0]) {
+                                    sink.complete();
+                                    return;
+                                }
+                                // 验证累积的工具调用是否完整
+                                boolean hasValidToolCall = toolCallsAccumulator.values().stream().anyMatch(tool -> {
+                                    Map<String, Object> func = (Map<String, Object>) tool.get("function");
+                                    String name = func == null ? null : (String) func.get("name");
+                                    return name != null && !name.isEmpty();
+                                });
+                                if (!hasValidToolCall) {
+                                    sink.error(new LlmCallFailedException("星火返回的工具调用不完整"));
+                                    return;
+                                }
+                                toolsDispatched.set(true);
+                                dispatchToolCalls(new ArrayList<>(toolCallsAccumulator.values()), sink, prompt);
                             }
                         } catch (Exception e) {
                             log.error("处理流式响应失败", e);
@@ -246,8 +233,8 @@ public class XingHuoChatModel implements ChatModel {
     /**
      * 处理流式响应的每一行
      */
-    private void processStreamLine(String jsonData, FluxSink<ChatResponse> sink, 
-                                   Prompt prompt, boolean[] hasToolCall,
+    private void processStreamLine(String jsonData, FluxSink<ChatResponse> sink,
+                                   Prompt prompt, boolean[] hasToolCall, AtomicBoolean toolsDispatched,
                                    Map<String, Map<String, Object>> toolCallsAccumulator) {
         try {
             // 添加原始JSON日志
@@ -317,11 +304,10 @@ public class XingHuoChatModel implements ChatModel {
                     
                     if (allToolsComplete) {
                         List<Map<String, Object>> finalToolCalls = new ArrayList<>(toolCallsAccumulator.values());
-                        processToolCalls(finalToolCalls, sink, prompt);
-                        // 工具已执行，清空累积状态，防止流读完后在 onResponse 里被再执行一次
+                        // 清空累积状态，防止流读完后在 onResponse 里被再执行一次
                         toolCallsAccumulator.clear();
-                        hasToolCall[0] = false;
-                        sink.complete();
+                        toolsDispatched.set(true);
+                        dispatchToolCalls(finalToolCalls, sink, prompt);
                     }
                 } else if (!hasToolCall[0]) {
                     // 没有工具调用,正常结束
@@ -402,6 +388,11 @@ public class XingHuoChatModel implements ChatModel {
         } catch (Exception e) {
             log.error("❌ 累积工具调用失败", e);
         }
+    }
+
+    /** 工具可能阻塞，不能占着 OkHttp 的回调线程；执行完由那边收尾 */
+    private void dispatchToolCalls(List<Map<String, Object>> toolCalls, FluxSink<ChatResponse> sink, Prompt prompt) {
+        TOOL_EXECUTOR.execute(() -> processToolCalls(toolCalls, sink, prompt));
     }
 
     /**

@@ -20,12 +20,12 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.xiaozhi.ai.llm.LlmCallFailedException;
 import com.xiaozhi.ai.tool.session.ToolSession;
 import lombok.extern.slf4j.Slf4j;
 
@@ -81,10 +81,8 @@ public class DifyChatModel implements ChatModel {
                     .build())));
 
         } catch (IOException e) {
-            log.error("错误: ", e);
-            return ChatResponse.builder().generations(Collections.emptyList()).build();
+            throw new LlmCallFailedException("调用 Dify 失败: " + e.getMessage(), e);
         }
-
     }
 
     @Override
@@ -164,7 +162,7 @@ public class DifyChatModel implements ChatModel {
 
                 });
             } catch (IOException e) {
-                throw new RuntimeException(e);
+                sink.error(new LlmCallFailedException("调用 Dify 失败: " + e.getMessage(), e));
             }
         });
         return responseFlux;

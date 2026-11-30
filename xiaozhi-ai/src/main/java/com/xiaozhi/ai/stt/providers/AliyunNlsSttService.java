@@ -6,6 +6,7 @@ import com.alibaba.nls.client.protocol.SampleRateEnum;
 import com.alibaba.nls.client.protocol.asr.SpeechTranscriber;
 import com.alibaba.nls.client.protocol.asr.SpeechTranscriberListener;
 import com.alibaba.nls.client.protocol.asr.SpeechTranscriberResponse;
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.common.annotation.MonitoredOperation;
 import com.xiaozhi.ai.stt.SttResult;
 import com.xiaozhi.ai.stt.SttService;
@@ -13,6 +14,7 @@ import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import reactor.core.publisher.Flux;
 
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -28,6 +30,8 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class AliyunNlsSttService implements SttService {
+
+    private static final ThreadFactory SEND_THREADS = AppVirtualThreads.factory("nls-stt-send-");
     private static final String PROVIDER_NAME = "aliyun-nls";
 
     // 阿里云NLS服务的默认URL
@@ -99,7 +103,7 @@ public class AliyunNlsSttService implements SttService {
     private CachedNlsClient acquireClient() throws Exception {
         String currentToken = tokenClient.getToken(config);
         if (currentToken == null) {
-            throw new RuntimeException("无法获取阿里云Token");
+            throw new IllegalStateException("无法获取阿里云Token");
         }
 
         Integer configId = config.getConfigId();
@@ -276,7 +280,7 @@ public class AliyunNlsSttService implements SttService {
 
             // 在新线程中发送音频数据
             final SpeechTranscriber finalTranscriber = transcriber;
-            Thread sendThread = new Thread(() -> {
+            Thread sendThread = SEND_THREADS.newThread(() -> {
                 try {
                     // 订阅音频流并发送数据
                     audioSink.subscribe(
@@ -312,22 +316,19 @@ public class AliyunNlsSttService implements SttService {
             });
             sendThread.start();
 
-            // 等待识别完成或超时
-            if (!latch.await(RECOGNITION_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                log.error("NLS实时识别超时");
-                return SttResult.failure(SttResult.FAILURE_TIMEOUT);
-            }
-
-            // 检查识别是否失败
-            if (recognitionFailed.get() || errorHolder[0].get()) {
-                log.error("识别过程中发生错误");
-                return SttResult.failure(SttResult.FAILURE_UPSTREAM_ERROR);
-            }
-
-            // 返回识别结果
+            // 等待识别完成或超时；失败时带上失败前已识别的文本
+            boolean finished = latch.await(RECOGNITION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             String result;
             synchronized (resultBuilder) {
                 result = resultBuilder.toString().trim();
+            }
+            if (!finished) {
+                log.error("NLS实时识别超时，已识别: {}", result);
+                return SttResult.textOnly(result).withFailureIfEmpty(SttResult.FAILURE_TIMEOUT);
+            }
+            if (recognitionFailed.get() || errorHolder[0].get()) {
+                log.error("识别过程中发生错误，已识别: {}", result);
+                return SttResult.textOnly(result).withFailure(SttResult.FAILURE_UPSTREAM_ERROR);
             }
             log.debug("阿里云NLS识别结果: {}", result);
             return SttResult.textOnly(result);

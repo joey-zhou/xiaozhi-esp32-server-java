@@ -1,5 +1,7 @@
 package com.xiaozhi.ai.llm.providers;
 
+import com.xiaozhi.ai.llm.LlmCallFailedException;
+import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.ai.llm.providers.xingchen.*;
 import com.xiaozhi.utils.JsonUtil;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -14,12 +16,15 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
 
 import java.io.IOException;
+import java.util.concurrent.ExecutorService;
 import java.util.*;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class XingChenChatModel implements ChatModel {
+
+    private static final ExecutorService TOOL_EXECUTOR = AppVirtualThreads.newPerTaskExecutor("xingchen-tool-");
 
     private XingChenClient chatClient;
     private final ToolCallingManager toolCallingManager;
@@ -74,8 +79,7 @@ public class XingChenChatModel implements ChatModel {
             // 安全检查: 确保 choices 不为空,与 stream() 保持一致
             if (response.getChoices() == null || response.getChoices().isEmpty()
                     || response.getChoices().get(0).getDelta() == null) {
-                log.warn("收到空的 choices/delta,跳过此消息");
-                return ChatResponse.builder().generations(Collections.emptyList()).build();
+                throw new LlmCallFailedException("星辰没有返回内容");
             }
             return new ChatResponse(List.of(new Generation(
                     AssistantMessage.builder()
@@ -85,10 +89,8 @@ public class XingChenChatModel implements ChatModel {
             )));
 
         } catch (IOException e) {
-            log.error("错误: ", e);
-            return ChatResponse.builder().generations(Collections.emptyList()).build();
+            throw new LlmCallFailedException("调用星辰失败: " + e.getMessage(), e);
         }
-
     }
 
     @Override
@@ -216,25 +218,27 @@ public class XingChenChatModel implements ChatModel {
                                 .generations(List.of(generation))
                                 .build();
 
-                        var toolExecutionResult = toolCallingManager.executeToolCalls(prompt, chatResponse);
-                        
-                        if (toolExecutionResult.returnDirect()) {
-                            // Return tool execution result directly to the client.
-                            sink.next(ChatResponse.builder().from(chatResponse)
-                                    .generations(ToolExecutionResult.buildGenerations(toolExecutionResult))
-                                    .build());
-                            // 如果直接返回,需要完成流
-                            sink.complete();
-                        } else {
-                            // Send the tool execution result back to the model.
-                            XingChenResume resume = XingChenResume.builder()
-                                    .eventId(eventData.getEventId())
-                                    .eventType("resume")
-                                    .content("操作成功")
-                                    .build();
-                            // 将sink传递给resume方法,让resume的响应也能发送给客户端
-                            resume(resume, sink);
-                        }
+                        // 工具可能阻塞，不能占着 SDK 的回调线程
+                        TOOL_EXECUTOR.execute(() -> {
+                            try {
+                                var toolExecutionResult = toolCallingManager.executeToolCalls(prompt, chatResponse);
+                                if (toolExecutionResult.returnDirect()) {
+                                    sink.next(ChatResponse.builder().from(chatResponse)
+                                            .generations(ToolExecutionResult.buildGenerations(toolExecutionResult))
+                                            .build());
+                                    sink.complete();
+                                } else {
+                                    // 工具结果送回模型继续，resume 的响应同样发给下游
+                                    resume(XingChenResume.builder()
+                                            .eventId(eventData.getEventId())
+                                            .eventType("resume")
+                                            .content("操作成功")
+                                            .build(), sink);
+                                }
+                            } catch (RuntimeException e) {
+                                sink.error(e);
+                            }
+                        });
                     }
 
                     @Override
@@ -249,7 +253,7 @@ public class XingChenChatModel implements ChatModel {
                     }
                 }, call -> sink.onCancel(call::cancel));
             } catch (IOException e) {
-                throw new RuntimeException(e);
+                sink.error(new LlmCallFailedException("调用星辰失败: " + e.getMessage(), e));
             }
         });
         return responseFlux;
