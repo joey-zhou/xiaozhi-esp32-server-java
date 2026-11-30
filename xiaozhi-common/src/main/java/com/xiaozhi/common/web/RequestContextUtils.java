@@ -1,4 +1,4 @@
-package com.xiaozhi.utils;
+package com.xiaozhi.common.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.RequestAttributes;

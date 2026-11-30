@@ -1,4 +1,10 @@
-package com.xiaozhi.utils;
+package com.xiaozhi.communication;
+
+import com.xiaozhi.common.AppVirtualThreads;
+import com.xiaozhi.common.web.RequestContextUtils;
+import com.xiaozhi.utils.DateUtils;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -12,7 +18,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
  * 查询任意 IP 地址的地理位置与运营商归属信息，并探测本机所在环境是否为服务器。
  */
 @Slf4j
+@Component
 public class IpLocationClient {
 
     private static final String[] IP_INFO_SERVICES = {
@@ -49,7 +55,7 @@ public class IpLocationClient {
     private static final int IP_INFO_MAX_INFLIGHT = 16;
 
     /** IP 归属缓存，被请求线程与后台补查线程共同访问，全部走 synchronizedMap 包装 */
-    private static final Map<String, IPInfoCacheEntry> IP_INFO_CACHE = Collections.synchronizedMap(
+    private final Map<String, IPInfoCacheEntry> ipInfoCache = Collections.synchronizedMap(
             new LinkedHashMap<>(256, 0.75f, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, IPInfoCacheEntry> eldest) {
@@ -58,10 +64,9 @@ public class IpLocationClient {
             });
 
     /** 正在后台补查的 IP，用于去重与限制并发 */
-    private static final Set<String> IP_INFO_INFLIGHT = ConcurrentHashMap.newKeySet();
+    private final Set<String> inflight = ConcurrentHashMap.newKeySet();
 
-    private static final ExecutorService IP_INFO_EXECUTOR = Executors.newThreadPerTaskExecutor(
-            Thread.ofVirtual().name("ip-info-", 0).factory());
+    private final ExecutorService executor = AppVirtualThreads.newPerTaskExecutor("ip-info-");
 
     /** IP 归属缓存条目 */
     private record IPInfoCacheEntry(IPInfo info, long expireAtMillis) {
@@ -118,7 +123,9 @@ public class IpLocationClient {
             "bytedance.com"
     };
 
-    private IpLocationClient() {
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdownNow();
     }
 
     /**
@@ -221,12 +228,12 @@ public class IpLocationClient {
      * 根据指定IP地址获取地理位置信息。
      * 命中缓存直接返回，未命中时同步查询第三方服务，调用方需自行承担外呼耗时。
      */
-    public static IPInfo getIPInfoByAddress(String ipAddress) {
+    public IPInfo getIPInfoByAddress(String ipAddress) {
         if (!isQueryableIp(ipAddress)) {
             return offlineIPInfo(ipAddress);
         }
 
-        IPInfoCacheEntry cached = IP_INFO_CACHE.get(ipAddress);
+        IPInfoCacheEntry cached = ipInfoCache.get(ipAddress);
         if (cached != null && cached.isValid()) {
             return cached.info();
         }
@@ -237,12 +244,12 @@ public class IpLocationClient {
      * 只读本地缓存的 IP 归属信息，未命中时返回 null 并在后台补查，结果供后续请求使用。
      * 不做任何阻塞的外部调用，可用于请求主链路。
      */
-    public static IPInfo getIPInfoFromCache(String ipAddress) {
+    public IPInfo getIPInfoFromCache(String ipAddress) {
         if (!isQueryableIp(ipAddress)) {
             return offlineIPInfo(ipAddress);
         }
 
-        IPInfoCacheEntry cached = IP_INFO_CACHE.get(ipAddress);
+        IPInfoCacheEntry cached = ipInfoCache.get(ipAddress);
         if (cached != null && cached.isValid()) {
             return cached.info();
         }
@@ -254,8 +261,8 @@ public class IpLocationClient {
      * 有超时上限地探测本机公网 IP 信息，供 {@link ServerIpProbe} 判断本机是否处于服务器环境。
      * 超时或异常返回 null，调用方按约定回落到本地 IP。
      */
-    public static IPInfo probeOwnPublicIp(long timeoutMs) {
-        Future<IPInfo> future = IP_INFO_EXECUTOR.submit(IpLocationClient::getIPInfo);
+    public IPInfo probeOwnPublicIp(long timeoutMs) {
+        Future<IPInfo> future = executor.submit(IpLocationClient::getIPInfo);
         try {
             return future.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -296,27 +303,27 @@ public class IpLocationClient {
     /**
      * 后台补查 IP 归属，同一 IP 同时只补查一次，整体并发不超过 IP_INFO_MAX_INFLIGHT
      */
-    private static void refreshIPInfoAsync(String ipAddress) {
-        if (IP_INFO_INFLIGHT.size() >= IP_INFO_MAX_INFLIGHT || !IP_INFO_INFLIGHT.add(ipAddress)) {
+    private void refreshIPInfoAsync(String ipAddress) {
+        if (inflight.size() >= IP_INFO_MAX_INFLIGHT || !inflight.add(ipAddress)) {
             return;
         }
         try {
-            IP_INFO_EXECUTOR.execute(() -> {
+            executor.execute(() -> {
                 try {
                     queryIPInfo(ipAddress);
                 } finally {
-                    IP_INFO_INFLIGHT.remove(ipAddress);
+                    inflight.remove(ipAddress);
                 }
             });
         } catch (RejectedExecutionException e) {
-            IP_INFO_INFLIGHT.remove(ipAddress);
+            inflight.remove(ipAddress);
         }
     }
 
     /**
      * 外呼查询 IP 归属并写入缓存，查询失败按较短有效期缓存兜底结果
      */
-    private static IPInfo queryIPInfo(String ipAddress) {
+    private IPInfo queryIPInfo(String ipAddress) {
         HttpURLConnection connection = null;
         BufferedReader reader = null;
 
@@ -346,7 +353,7 @@ public class IpLocationClient {
                 if (ipInfo != null) {
                     // 强制设置IP地址为指定的IP（因为服务可能返回的是其他IP）
                     IPInfo result = new IPInfo(ipAddress, ipInfo.getLocation(), ipInfo.getIsp());
-                    IP_INFO_CACHE.put(ipAddress,
+                    ipInfoCache.put(ipAddress,
                             new IPInfoCacheEntry(result, DateUtils.millis() + IP_INFO_TTL_MS));
                     return result;
                 }
@@ -364,7 +371,7 @@ public class IpLocationClient {
 
         // 如果现有服务都无法查询，返回基本的IP信息
         IPInfo unknown = new IPInfo(ipAddress, "未知位置", "未知运营商");
-        IP_INFO_CACHE.put(ipAddress,
+        ipInfoCache.put(ipAddress,
                 new IPInfoCacheEntry(unknown, DateUtils.millis() + IP_INFO_FAILURE_TTL_MS));
         return unknown;
     }

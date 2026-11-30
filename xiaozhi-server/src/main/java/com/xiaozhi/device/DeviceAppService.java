@@ -25,8 +25,7 @@ import com.xiaozhi.message.service.MessageService;
 import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.summary.service.SummaryService;
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.IpLocationClient;
-import com.xiaozhi.utils.CommonUtils;
+import com.xiaozhi.communication.IpLocationClient;
 import com.xiaozhi.verifycode.service.VerifyCodeService;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Value;
@@ -71,6 +70,9 @@ public class DeviceAppService {
 
     @Resource
     private ServerAddressProvider serverAddressProvider;
+
+    @Resource
+    private IpLocationClient ipLocationClient;
 
     @Resource
     private DialogueServerRegistry dialogueServerRegistry;
@@ -156,7 +158,7 @@ public class DeviceAppService {
     @Transactional
     public DeviceResp scanBind(DeviceScanBindReq req, Integer userId) {
         String deviceId = normalizeDeviceId(req.getDeviceId());
-        if (!CommonUtils.isMacAddressValid(deviceId)) {
+        if (!DeviceBO.isMacAddress(deviceId)) {
             throw new IllegalArgumentException("设备ID不正确");
         }
 
@@ -311,13 +313,13 @@ public class DeviceAppService {
      * @throws IllegalStateException    生成验证码失败等内部错误
      */
     public Map<String, Object> handleOta(OtaReq req) {
-        if (!StringUtils.hasText(req.getDeviceId()) || !CommonUtils.isMacAddressValid(req.getDeviceId())) {
+        if (!StringUtils.hasText(req.getDeviceId()) || !DeviceBO.isMacAddress(req.getDeviceId())) {
             throw new IllegalArgumentException("设备ID不正确");
         }
 
         // IP 归属只读本地缓存：未命中时由 IpLocationClient 后台补查，本次不落地址，下一次 OTA 再写
         if (StringUtils.hasText(req.getIp())) {
-            var ipInfo = IpLocationClient.getIPInfoFromCache(req.getIp());
+            var ipInfo = ipLocationClient.getIPInfoFromCache(req.getIp());
             if (ipInfo != null && StringUtils.hasText(ipInfo.getLocation())) {
                 req.setLocation(ipInfo.getLocation());
             }
@@ -398,7 +400,7 @@ public class DeviceAppService {
      * @return true 表示设备已激活，false 表示未激活或设备ID无效
      */
     public boolean checkOtaActivation(String rawDeviceId) {
-        if (!StringUtils.hasText(rawDeviceId) || !CommonUtils.isMacAddressValid(rawDeviceId)) {
+        if (!StringUtils.hasText(rawDeviceId) || !DeviceBO.isMacAddress(rawDeviceId)) {
             return false;
         }
         String deviceId = normalizeDeviceId(rawDeviceId);

@@ -1,4 +1,4 @@
-package com.xiaozhi.utils;
+package com.xiaozhi.common.web;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;

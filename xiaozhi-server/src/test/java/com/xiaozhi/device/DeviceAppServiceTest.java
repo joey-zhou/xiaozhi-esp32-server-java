@@ -22,14 +22,13 @@ import com.xiaozhi.message.service.MessageService;
 import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.summary.service.SummaryService;
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.IpLocationClient;
+import com.xiaozhi.communication.IpLocationClient;
 import com.xiaozhi.verifycode.service.VerifyCodeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mapstruct.factory.Mappers;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -50,9 +49,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,6 +60,9 @@ class DeviceAppServiceTest {
     private static final String DEVICE_ID = "aa:bb:cc:dd:ee:ff";
     private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 1, 1, 8, 0);
     private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 9, 5, 12, 0);
+
+    @Mock
+    private IpLocationClient ipLocationClient;
 
     @Mock
     private DeviceService deviceService;
@@ -87,6 +89,7 @@ class DeviceAppServiceTest {
     @BeforeEach
     void setUp() {
         deviceAppService = new DeviceAppService();
+        ReflectionTestUtils.setField(deviceAppService, "ipLocationClient", ipLocationClient);
         ReflectionTestUtils.setField(deviceAppService, "deviceService", deviceService);
         ReflectionTestUtils.setField(deviceAppService, "deviceRepository", deviceRepository);
         ReflectionTestUtils.setField(deviceAppService, "deviceConvert", deviceConvert);
@@ -152,13 +155,11 @@ class DeviceAppServiceTest {
         req.setDeviceId("not-a-mac");
         req.setIp("203.0.113.7");
 
-        try (MockedStatic<IpLocationClient> ipLocationClient = mockStatic(IpLocationClient.class)) {
-            assertThatThrownBy(() -> deviceAppService.handleOta(req))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("设备ID不正确");
-            // 设备 ID 先过校验再解析 IP 归属，未注册请求带不动 OTA 主链路
-            ipLocationClient.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> deviceAppService.handleOta(req))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("设备ID不正确");
+        // 设备 ID 先过校验再解析 IP 归属，未注册请求带不动 OTA 主链路
+        verifyNoInteractions(ipLocationClient);
     }
 
     @Test
@@ -166,16 +167,14 @@ class DeviceAppServiceTest {
         OtaReq req = otaRequest();
         req.setIp("203.0.113.7");
 
-        try (MockedStatic<IpLocationClient> ipLocationClient = mockStatic(IpLocationClient.class)) {
-            ipLocationClient.when(() -> IpLocationClient.getIPInfoFromCache("203.0.113.7"))
-                    .thenReturn(new IpLocationClient.IPInfo("203.0.113.7", "广东省深圳市", "电信"));
+        when(ipLocationClient.getIPInfoFromCache("203.0.113.7"))
+                .thenReturn(new IpLocationClient.IPInfo("203.0.113.7", "广东省深圳市", "电信"));
 
-            deviceAppService.handleOta(req);
+        deviceAppService.handleOta(req);
 
-            assertThat(req.getLocation()).isEqualTo("广东省深圳市");
-            // 主链路只读本地缓存，阻塞版外呼不能出现在 OTA 上
-            ipLocationClient.verify(() -> IpLocationClient.getIPInfoByAddress(any()), never());
-        }
+        assertThat(req.getLocation()).isEqualTo("广东省深圳市");
+        // 主链路只读本地缓存，阻塞版外呼不能出现在 OTA 上
+        verify(ipLocationClient, never()).getIPInfoByAddress(any());
     }
 
     @Test

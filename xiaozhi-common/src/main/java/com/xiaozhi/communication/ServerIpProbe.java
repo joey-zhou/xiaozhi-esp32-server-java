@@ -1,5 +1,6 @@
-package com.xiaozhi.utils;
+package com.xiaozhi.communication;
 
+import com.xiaozhi.utils.DateUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -12,6 +13,7 @@ import java.net.NetworkInterface;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,6 +30,14 @@ public class ServerIpProbe {
     // 双检锁读的这两个字段，不加 volatile 的话另一个线程在同步块外的首次判断可能看不到已经写完的值
     private volatile String serverIp = null;
     private volatile boolean initializing = false;
+    /** 探测含外呼，不能放在 synchronized 里 */
+    private final ReentrantLock initLock = new ReentrantLock();
+
+    private final IpLocationClient ipLocationClient;
+
+    public ServerIpProbe(IpLocationClient ipLocationClient) {
+        this.ipLocationClient = ipLocationClient;
+    }
 
     /** 探测公网IP的总耗时上限（毫秒），超时直接走本地IP兜底，避免拖慢应用启动 */
     private static final long SERVER_IP_DETECT_TIMEOUT_MS = 2000;
@@ -78,7 +88,8 @@ public class ServerIpProbe {
         }
 
         // 防止多线程同时初始化
-        synchronized (ServerIpProbe.class) {
+        initLock.lock();
+        try {
             // 再次检查是否已初始化
             if (serverIp != null) {
                 return serverIp;
@@ -86,20 +97,20 @@ public class ServerIpProbe {
 
             initializing = true;
             try {
-                // 执行IP地址检测逻辑
                 serverIp = determineServerIp();
-
                 return serverIp;
             } finally {
                 initializing = false;
             }
+        } finally {
+            initLock.unlock();
         }
     }
 
     /**
      * 确定服务器IP地址
      */
-    private static String determineServerIp() {
+    private String determineServerIp() {
         try {
             boolean isDocker = isRunningInDocker();
 
@@ -110,7 +121,7 @@ public class ServerIpProbe {
             }
 
             // 2. 获取公网IP信息（有超时上限，探测服务响应慢也不会拖住应用启动）
-            IpLocationClient.IPInfo ipInfo = IpLocationClient.probeOwnPublicIp(SERVER_IP_DETECT_TIMEOUT_MS);
+            IpLocationClient.IPInfo ipInfo = ipLocationClient.probeOwnPublicIp(SERVER_IP_DETECT_TIMEOUT_MS);
 
             // 3. 如果获取到了公网IP信息并且判断为服务器环境，使用该IP
             if (ipInfo != null && ipInfo.isServerEnvironment()) {

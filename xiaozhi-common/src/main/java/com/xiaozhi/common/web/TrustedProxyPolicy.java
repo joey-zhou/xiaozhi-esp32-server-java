@@ -1,6 +1,5 @@
 package com.xiaozhi.common.web;
 
-import com.xiaozhi.utils.RequestContextUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.context.properties.ConfigurationProperties;

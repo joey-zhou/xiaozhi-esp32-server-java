@@ -3,7 +3,7 @@ package com.xiaozhi.file;
 import com.xiaozhi.common.web.ApiResponse;
 import com.xiaozhi.common.web.LocalFileUrlPolicy;
 import com.xiaozhi.common.web.ResultStatus;
-import com.xiaozhi.utils.RequestContextUtils;
+import com.xiaozhi.common.web.RequestContextUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

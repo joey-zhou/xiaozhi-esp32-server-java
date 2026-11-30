@@ -2,7 +2,7 @@ package com.xiaozhi.server.web;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.RequestContextUtils;
+import com.xiaozhi.common.web.RequestContextUtils;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;

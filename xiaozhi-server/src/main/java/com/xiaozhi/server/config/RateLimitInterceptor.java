@@ -8,7 +8,7 @@ import com.xiaozhi.common.WindowCounterRegistry;
 import com.xiaozhi.common.web.ApiResponse;
 import com.xiaozhi.common.web.ResultStatus;
 import com.xiaozhi.common.web.TrustedProxyPolicy;
-import com.xiaozhi.utils.RequestContextUtils;
+import com.xiaozhi.common.web.RequestContextUtils;
 
 import jakarta.annotation.Resource;
 import jakarta.servlet.FilterChain;

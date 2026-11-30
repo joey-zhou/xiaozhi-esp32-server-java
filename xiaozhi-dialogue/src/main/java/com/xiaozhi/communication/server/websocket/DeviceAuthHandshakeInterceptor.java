@@ -1,10 +1,10 @@
 package com.xiaozhi.communication.server.websocket;
 
+import com.xiaozhi.common.model.bo.DeviceBO;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xiaozhi.communication.WebChatDevice;
 import com.xiaozhi.communication.auth.DeviceAuthService;
 import com.xiaozhi.common.web.CurrentUser;
-import com.xiaozhi.utils.CommonUtils;
 import jakarta.annotation.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
@@ -67,7 +67,7 @@ public class DeviceAuthHandshakeInterceptor implements HandshakeInterceptor {
         if (!StringUtils.hasText(token)) {
             return reject(response, "缺少token", deviceId);
         }
-        if (CommonUtils.isMacAddressValid(deviceId)) {
+        if (DeviceBO.isMacAddress(deviceId)) {
             if (deviceAuthService.verifyDeviceToken(token, deviceId)) {
                 return accept(attributes, deviceId);
             }

@@ -1,6 +1,5 @@
 package com.xiaozhi.communication;
 
-import com.xiaozhi.utils.ServerIpProbe;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Value;

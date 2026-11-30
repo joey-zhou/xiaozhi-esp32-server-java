@@ -207,6 +207,8 @@ class OpusRecorderTest {
             running.set(false);
             sender.join();
         }
+        // 最后一次收尾可能摘到的是前一条的文件，发送线程又为当前这条开了新文件；会话里由下一次开播或停播收尾，这里补一次
+        recorder.closeOpusFile();
 
         assertThat(senderError.get()).isNull();
         for (Instant createdAt : recorded) {
