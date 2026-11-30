@@ -7,7 +7,7 @@ import com.xiaozhi.storage.UploadPolicy;
 import com.xiaozhi.storage.service.StorageService;
 import com.xiaozhi.storage.service.StorageServiceFactory;
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.FileHashUtil;
+import com.xiaozhi.utils.HashUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,7 +50,7 @@ public class FileUploadAppService {
                 stored = storageService.upload(content, file.getSize(), relativePath, fileName);
             }
             try (InputStream content = file.getInputStream()) {
-                hash = FileHashUtil.sha256(content);
+                hash = HashUtil.sha256(content);
             }
         } catch (IOException e) {
             throw new OperationFailedException("文件上传失败，请稍后重试", e);

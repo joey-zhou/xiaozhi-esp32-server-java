@@ -2,16 +2,22 @@ package com.xiaozhi.utils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** 文件内容的 SHA-256，十六进制小写 */
-public final class FileHashUtil {
+/** SHA-256 摘要，十六进制小写 */
+public final class HashUtil {
 
     private static final int BUFFER_SIZE = 8192;
 
-    private FileHashUtil() {
+    private HashUtil() {
+    }
+
+    /** 按 UTF-8 编码后取摘要 */
+    public static String sha256(String text) {
+        return sha256(text.getBytes(StandardCharsets.UTF_8));
     }
 
     public static String sha256(byte[] content) {

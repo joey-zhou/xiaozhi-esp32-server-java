@@ -3,6 +3,7 @@ package com.xiaozhi.server.config;
 import cn.dev33.satoken.stp.StpUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaozhi.utils.HashUtil;
 import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.common.WindowCounterRegistry;
 import com.xiaozhi.common.web.ApiResponse;
@@ -28,11 +29,8 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -187,13 +185,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     /** 账号维度的 key 只存摘要，手机号/邮箱不进 Redis 也不进日志 */
     private static String accountKey(String account) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(account.getBytes(StandardCharsets.UTF_8));
-            return "account:" + HexFormat.of().formatHex(digest, 0, 12);
-        } catch (NoSuchAlgorithmException e) {
-            return "account:" + Integer.toHexString(account.hashCode());
-        }
+        return "account:" + HashUtil.sha256(account).substring(0, 24);
     }
 
     /** 登录端点本身是匿名的，取不到登录态属正常情况 */
