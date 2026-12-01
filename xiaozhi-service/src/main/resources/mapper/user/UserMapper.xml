@@ -58,7 +58,7 @@
         <if test="authRoleId != null">
             AND u.authRoleId = #{authRoleId}
         </if>
-        ORDER BY u.createTime DESC
+        ORDER BY u.createTime DESC, u.userId DESC
     </select>
 
 </mapper>

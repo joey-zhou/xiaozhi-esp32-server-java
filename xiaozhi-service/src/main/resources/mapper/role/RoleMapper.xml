@@ -65,7 +65,7 @@
         SELECT
         <include refid="Role_Select_Columns"/>
         <include refid="Role_From_And_Where"/>
-        ORDER BY r.createTime DESC
+        ORDER BY r.createTime DESC, r.roleId DESC
     </select>
 
 </mapper>

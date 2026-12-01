@@ -256,7 +256,7 @@ public class ConfigServiceImpl implements ConfigService {
         } else {
             queryWrapper.notIn(ConfigDO::getProvider, EXCLUDED_PROVIDERS);
         }
-        return queryWrapper.orderByDesc(ConfigDO::getIsDefault, ConfigDO::getCreateTime);
+        return queryWrapper.orderByDesc(ConfigDO::getIsDefault, ConfigDO::getCreateTime, ConfigDO::getConfigId);
     }
 
 }

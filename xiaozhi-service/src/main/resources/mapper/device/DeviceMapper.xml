@@ -46,7 +46,7 @@
         SELECT
         <include refid="Device_Select_Columns"/>
         <include refid="Device_From_And_Where"/>
-        ORDER BY d.createTime DESC
+        ORDER BY d.createTime DESC, d.deviceId
     </select>
 
 </mapper>

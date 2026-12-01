@@ -3,9 +3,9 @@
 <mapper namespace="com.xiaozhi.authrolepermission.dal.mysql.mapper.AuthRolePermissionMapper">
 
     <insert id="insertBatch">
-        INSERT INTO sys_auth_role_permission (authRoleId, permissionId) VALUES
+        INSERT INTO sys_auth_role_permission (authRoleId, permissionId, createTime) VALUES
         <foreach collection="list" item="item" separator=",">
-            (#{item.authRoleId}, #{item.permissionId})
+            (#{item.authRoleId}, #{item.permissionId}, #{item.createTime})
         </foreach>
     </insert>
 

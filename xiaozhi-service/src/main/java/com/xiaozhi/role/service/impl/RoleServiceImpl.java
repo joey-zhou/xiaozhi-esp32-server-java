@@ -83,7 +83,7 @@ public class RoleServiceImpl implements RoleService {
         List<RoleBO> roles = roleMapper.selectList(new LambdaQueryWrapper<RoleDO>()
                 .eq(RoleDO::getUserId, userId)
                 .eq(RoleDO::getState, RoleBO.STATE_ENABLED)
-                .orderByDesc(RoleDO::getIsDefault, RoleDO::getCreateTime)
+                .orderByDesc(RoleDO::getIsDefault, RoleDO::getCreateTime, RoleDO::getRoleId)
                 .last("LIMIT " + limit))
             .stream()
             .map(roleConvert::toBO)

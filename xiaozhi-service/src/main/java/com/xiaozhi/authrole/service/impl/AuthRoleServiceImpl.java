@@ -14,11 +14,13 @@ import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.bo.AuthRoleBO;
 import com.xiaozhi.permission.service.PermissionService;
+import com.xiaozhi.utils.DateUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -80,12 +82,14 @@ public class AuthRoleServiceImpl implements AuthRoleService {
         authRolePermissionMapper.delete(new LambdaUpdateWrapper<AuthRolePermissionDO>()
             .eq(AuthRolePermissionDO::getAuthRoleId, authRoleId));
         if (permissionIds != null && !permissionIds.isEmpty()) {
+            LocalDateTime now = DateUtils.now();
             List<AuthRolePermissionDO> list = permissionIds.stream()
                 .filter(Objects::nonNull)
                 .map(permissionId -> {
                     AuthRolePermissionDO relation = new AuthRolePermissionDO();
                     relation.setAuthRoleId(authRoleId);
                     relation.setPermissionId(permissionId);
+                    relation.setCreateTime(now);
                     return relation;
                 })
                 .toList();

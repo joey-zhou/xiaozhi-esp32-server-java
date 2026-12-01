@@ -18,6 +18,6 @@
         <if test="roleId != null">
             AND c.roleId = #{roleId}
         </if>
-        ORDER BY c.updateTime DESC
+        ORDER BY c.updateTime DESC, c.sessionId
     </select>
 </mapper>

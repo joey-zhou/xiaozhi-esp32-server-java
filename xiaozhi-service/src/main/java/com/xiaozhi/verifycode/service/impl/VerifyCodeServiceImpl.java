@@ -61,7 +61,7 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
             return null;
         }
         VerifyCodeDO verifyCode = verifyCodeMapper.selectOne(deviceCodeQuery(code, deviceId, sessionId)
-            .orderByDesc(VerifyCodeDO::getCreateTime)
+            .orderByDesc(VerifyCodeDO::getCreateTime, VerifyCodeDO::getCodeId)
             .last("LIMIT 1"));
         return verifyCodeConvert.toBO(verifyCode);
     }

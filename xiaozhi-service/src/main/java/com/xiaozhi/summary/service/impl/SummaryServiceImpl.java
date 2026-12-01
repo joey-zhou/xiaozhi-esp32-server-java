@@ -133,7 +133,7 @@ public class SummaryServiceImpl implements SummaryService {
         SummaryDO summaryDO = summaryMapper.selectOne(new LambdaQueryWrapper<SummaryDO>()
             .eq(SummaryDO::getDeviceId, deviceId)
             .eq(SummaryDO::getRoleId, roleId)
-            .orderByDesc(SummaryDO::getCreateTime)
+            .orderByDesc(SummaryDO::getCreateTime, SummaryDO::getLastMessageTimestamp)
             .last("LIMIT 1"));
         return summaryConvert.toBO(summaryDO);
     }
@@ -145,7 +145,7 @@ public class SummaryServiceImpl implements SummaryService {
         }
         SummaryDO summaryDO = summaryMapper.selectOne(new LambdaQueryWrapper<SummaryDO>()
             .eq(SummaryDO::getSessionId, sessionId)
-            .orderByDesc(SummaryDO::getCreateTime)
+            .orderByDesc(SummaryDO::getCreateTime, SummaryDO::getLastMessageTimestamp)
             .last("LIMIT 1"));
         return summaryConvert.toBO(summaryDO);
     }

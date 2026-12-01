@@ -17,16 +17,16 @@ V{版本号}__{描述}.sql
 - `V1__init.sql` - 初始化数据库
 - `V2__add_xxx.sql` - 添加某个字段
 
-## 当前迁移
-
-- `V1__init.sql` - 完整数据库初始化（基线版本）
-
 ## 新增迁移
 
-1. 创建新脚本，版本号从 V2 开始递增：`V2__description.sql`
-2. 编写 SQL（只包含变更，不要包含完整建表）
-3. 提交到 Git
-4. 启动应用，Flyway 自动执行
+1. 版本号取当前最大值加一
+2. 只写变更，不写完整建表
+3. 写法：
+   - 可重入：加减列或索引先查 `information_schema` 再 `PREPARE`，建表用 `CREATE TABLE IF NOT EXISTS`
+   - 不写库名前缀，用当前库
+   - 布尔语义的 enum 写 `enum('0','1')`
+   - 授权按 `roleKey` JOIN，并用 `LEFT JOIN … IS NULL` 防重
+4. 已执行的脚本发现问题，新增一个版本纠正
 
 ## 已有数据库
 

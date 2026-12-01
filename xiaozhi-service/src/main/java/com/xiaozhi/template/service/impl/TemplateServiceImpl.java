@@ -65,7 +65,7 @@ public class TemplateServiceImpl implements TemplateService {
         if (StringUtils.hasText(category)) {
             queryWrapper.eq(TemplateDO::getCategory, category);
         }
-        return queryWrapper.orderByDesc(TemplateDO::getIsDefault, TemplateDO::getCreateTime);
+        return queryWrapper.orderByDesc(TemplateDO::getIsDefault, TemplateDO::getCreateTime, TemplateDO::getTemplateId);
     }
 
     private TemplateDO getTemplate(Integer templateId) {

@@ -31,6 +31,6 @@
                 AND s.roleId = #{roleId}
             </if>
         </where>
-        ORDER BY s.createTime DESC
+        ORDER BY s.createTime DESC, s.deviceId, s.roleId, s.lastMessageTimestamp DESC
     </select>
 </mapper>

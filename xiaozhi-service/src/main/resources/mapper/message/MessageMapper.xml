@@ -63,6 +63,6 @@
         LEFT JOIN sys_device d ON m.deviceId = d.deviceId
         LEFT JOIN sys_role r ON m.roleId = r.roleId
         <include refid="Message_Query_Where"/>
-        ORDER BY m.createTime DESC, m.sender DESC
+        ORDER BY m.createTime DESC, m.sender DESC, m.messageId DESC
     </select>
 </mapper>
