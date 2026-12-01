@@ -2,7 +2,7 @@ package com.xiaozhi.communication.protocol;
 
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
-import com.xiaozhi.enums.ListenMode;
+import com.xiaozhi.communication.domain.ListenMode;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;

@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.dialogue.runtime.TimeoutMessageSupplier;
-import com.xiaozhi.enums.DeviceState;
 import com.xiaozhi.utils.DateUtils;
 
 import java.time.Duration;

@@ -3,7 +3,7 @@ package com.xiaozhi.dialogue;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
-import com.xiaozhi.enums.DeviceState;
+import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.dialogue.event.ChatAbortedEvent;
 import com.xiaozhi.ai.llm.service.AddresseeClassifier;
 import com.xiaozhi.ai.llm.service.AddresseeClassifier.Verdict;

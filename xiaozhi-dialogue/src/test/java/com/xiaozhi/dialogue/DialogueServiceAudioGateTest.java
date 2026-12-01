@@ -12,7 +12,7 @@ import com.xiaozhi.dialogue.audio.VadService.VadResult;
 import com.xiaozhi.dialogue.audio.VadService.VadStatus;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.Persona;
-import com.xiaozhi.enums.DeviceState;
+import com.xiaozhi.communication.common.DeviceState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

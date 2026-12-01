@@ -1,6 +1,6 @@
 package com.xiaozhi.communication.server.websocket;
 
-import com.xiaozhi.enums.DeviceState;
+import com.xiaozhi.communication.common.DeviceState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

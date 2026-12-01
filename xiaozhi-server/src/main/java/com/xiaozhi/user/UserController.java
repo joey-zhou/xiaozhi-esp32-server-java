@@ -20,7 +20,7 @@ import com.xiaozhi.common.model.resp.LoginResp;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.resp.UserResp;
 import com.xiaozhi.common.web.ApiResponse;
-import com.xiaozhi.common.web.TrustedProxyPolicy;
+import com.xiaozhi.server.web.TrustedProxyPolicy;
 import com.xiaozhi.user.service.UserService;
 import com.xiaozhi.verifycode.VerifyCodeAppService;
 import com.xiaozhi.common.web.CurrentUser;

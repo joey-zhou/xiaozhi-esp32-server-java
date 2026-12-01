@@ -4,7 +4,7 @@ import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.dialogue.playback.Player;
-import com.xiaozhi.enums.ListenMode;
+import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.utils.OpusProcessor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

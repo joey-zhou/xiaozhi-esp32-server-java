@@ -8,7 +8,7 @@ import com.xiaozhi.common.model.resp.LoginResp;
 import com.xiaozhi.common.model.resp.UserResp;
 import com.xiaozhi.common.model.req.UserSendCaptchaReq;
 import com.xiaozhi.common.web.ResultStatus;
-import com.xiaozhi.common.web.TrustedProxyPolicy;
+import com.xiaozhi.server.web.TrustedProxyPolicy;
 import com.xiaozhi.support.ControllerTestSupport;
 import com.xiaozhi.user.service.UserService;
 import com.xiaozhi.verifycode.VerifyCodeAppService;

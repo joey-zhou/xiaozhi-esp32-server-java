@@ -3,7 +3,7 @@ package com.xiaozhi.operationlog.aspect;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xiaozhi.common.annotation.AuditLog;
 import com.xiaozhi.common.model.bo.OperationLogBO;
-import com.xiaozhi.common.web.TrustedProxyPolicy;
+import com.xiaozhi.server.web.TrustedProxyPolicy;
 import com.xiaozhi.operationlog.service.OperationLogService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;

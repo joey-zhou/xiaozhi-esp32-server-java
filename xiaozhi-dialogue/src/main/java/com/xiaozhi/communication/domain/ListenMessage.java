@@ -1,7 +1,5 @@
 package com.xiaozhi.communication.domain;
 
-import com.xiaozhi.enums.ListenMode;
-import com.xiaozhi.enums.ListenState;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 

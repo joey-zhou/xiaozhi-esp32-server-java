@@ -2,7 +2,7 @@ package com.xiaozhi.server.config;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.xiaozhi.common.WindowCounterRegistry;
-import com.xiaozhi.common.web.TrustedProxyPolicy;
+import com.xiaozhi.server.web.TrustedProxyPolicy;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

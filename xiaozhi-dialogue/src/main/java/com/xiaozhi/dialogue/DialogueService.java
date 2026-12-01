@@ -23,7 +23,7 @@ import com.xiaozhi.dialogue.runtime.GoodbyeMessageSupplier;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.dialogue.runtime.SpeechTurn;
 import com.xiaozhi.dialogue.runtime.UserSpeechAudio;
-import com.xiaozhi.enums.DeviceState;
+import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.event.ChatAbortedEvent;
 import com.xiaozhi.dialogue.event.SpeechRecognizedEvent;

@@ -2,7 +2,7 @@ package com.xiaozhi.communication.protocol;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.xiaozhi.communication.domain.AudioParams;
-import com.xiaozhi.enums.ListenMode;
+import com.xiaozhi.communication.domain.ListenMode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

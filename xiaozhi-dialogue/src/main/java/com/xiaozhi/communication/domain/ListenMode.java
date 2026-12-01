@@ -1,19 +1,18 @@
-package com.xiaozhi.enums;
+package com.xiaozhi.communication.domain;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 @Getter
-public enum ListenState {
-    START("start"),
-    STOP("stop"),
-    TEXT("text"),
-    DETECT("detect");
+public enum ListenMode {
+    AUTO("auto"),
+    MANUAL("manual"),
+    REAL_TIME("realtime");
 
     @JsonValue
     private final String value;
 
-    ListenState(String value) {
+    ListenMode(String value) {
         this.value = value;
     }
 }

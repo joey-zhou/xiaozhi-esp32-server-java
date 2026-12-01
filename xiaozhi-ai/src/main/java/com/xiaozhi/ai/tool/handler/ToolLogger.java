@@ -1,6 +1,6 @@
 package com.xiaozhi.ai.tool.handler;
 
-import com.xiaozhi.event.ToolCallCompletedEvent;
+import com.xiaozhi.ai.tool.ToolCallCompletedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 

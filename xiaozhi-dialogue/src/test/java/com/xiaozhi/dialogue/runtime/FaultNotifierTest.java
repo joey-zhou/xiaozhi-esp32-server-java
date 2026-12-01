@@ -4,7 +4,7 @@ import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.TtsServiceFactory;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.playback.Player;
-import com.xiaozhi.enums.DeviceState;
+import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.utils.DateUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.AfterEach;

@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
 import com.xiaozhi.common.annotation.AuditLog;
 import com.xiaozhi.common.annotation.Sensitive;
 import com.xiaozhi.common.model.bo.OperationLogBO;
-import com.xiaozhi.common.web.TrustedProxyPolicy;
+import com.xiaozhi.server.web.TrustedProxyPolicy;
 import com.xiaozhi.operationlog.service.OperationLogService;
 import com.xiaozhi.common.web.CurrentUser;
 import com.xiaozhi.utils.DateUtils;

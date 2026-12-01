@@ -2,7 +2,7 @@ package com.xiaozhi.dialogue;
 
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
-import com.xiaozhi.enums.DeviceState;
+import com.xiaozhi.communication.common.DeviceState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

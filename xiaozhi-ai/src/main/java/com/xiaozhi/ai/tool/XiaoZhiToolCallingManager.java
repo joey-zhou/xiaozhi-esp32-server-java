@@ -3,7 +3,6 @@ package com.xiaozhi.ai.tool;
 import com.xiaozhi.ai.tool.session.ToolSession;
 import com.xiaozhi.ai.tool.session.ToolSessionProvider;
 import com.xiaozhi.common.AppVirtualThreads;
-import com.xiaozhi.event.ToolCallCompletedEvent;
 import com.xiaozhi.utils.DateUtils;
 
 import io.micrometer.core.instrument.Gauge;

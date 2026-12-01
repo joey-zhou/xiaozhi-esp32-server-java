@@ -12,7 +12,7 @@ import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.Persona;
-import com.xiaozhi.enums.ListenMode;
+import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.storage.service.StorageServiceFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

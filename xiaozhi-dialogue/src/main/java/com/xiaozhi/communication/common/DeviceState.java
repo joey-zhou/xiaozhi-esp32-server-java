@@ -1,4 +1,4 @@
-package com.xiaozhi.enums;
+package com.xiaozhi.communication.common;
 
 /**
  * 设备服务端状态机
