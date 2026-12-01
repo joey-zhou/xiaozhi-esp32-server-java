@@ -5,6 +5,10 @@ import lombok.Data;
 @Data
 public class RoleBO {
 
+    /** sys_role.state：启用；禁用的记录保留 */
+    public static final String STATE_ENABLED = "1";
+    public static final String STATE_DISABLED = "0";
+
     /*
      * 角色参数的默认值只在这里定义：service 的值对象补默认、读路径补 NULL 列、对话侧兜底、
      * 前端表单展示（经 /api/role/defaults）都引用它们，库表列默认与它们一致

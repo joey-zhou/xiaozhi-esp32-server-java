@@ -33,7 +33,7 @@ class AiConfigPatchTest {
         assertThat(merged.getConfigType()).isEqualTo("llm");
         assertThat(merged.getModelType()).isEqualTo("chat");
         assertThat(merged.getProvider()).isEqualTo("aliyun");
-        assertThat(merged.getState()).isEqualTo(AiConfig.STATE_ENABLED);
+        assertThat(merged.getState()).isEqualTo(ConfigBO.STATE_ENABLED);
         assertThat(merged.getEnableThinking()).isFalse();
         assertThat(merged.getIsDefault()).isEqualTo(ConfigBO.DEFAULT_YES);
     }
@@ -58,7 +58,7 @@ class AiConfigPatchTest {
         assertThat(snapshot.getAk()).isEqualTo("saved-ak");
         assertThat(snapshot.getSk()).isEqualTo("saved-sk");
         assertThat(snapshot.getApiUrl()).isEqualTo("https://saved.example.com");
-        assertThat(snapshot.getState()).isEqualTo(AiConfig.STATE_DISABLED);
+        assertThat(snapshot.getState()).isEqualTo(ConfigBO.STATE_DISABLED);
         assertThat(snapshot.getIsDefault()).isEqualTo(ConfigBO.DEFAULT_YES);
         assertThat(snapshot.getEnableThinking()).isTrue();
         assertThat(snapshot.getCreateTime()).isEqualTo(CREATE_TIME);
@@ -81,7 +81,7 @@ class AiConfigPatchTest {
                 .setAk("form-ak")
                 .setSk("form-sk")
                 .setApiUrl("https://form.example.com")
-                .setState(AiConfig.STATE_DISABLED)
+                .setState(ConfigBO.STATE_DISABLED)
                 .setEnableThinking(true)
                 .setIsDefault(ConfigBO.DEFAULT_NO));
 
@@ -96,7 +96,7 @@ class AiConfigPatchTest {
         assertThat(merged.getAk()).isEqualTo("form-ak");
         assertThat(merged.getSk()).isEqualTo("form-sk");
         assertThat(merged.getApiUrl()).isEqualTo("https://form.example.com");
-        assertThat(merged.getState()).isEqualTo(AiConfig.STATE_DISABLED);
+        assertThat(merged.getState()).isEqualTo(ConfigBO.STATE_DISABLED);
         assertThat(merged.getEnableThinking()).isTrue();
         assertThat(merged.getIsDefault()).isEqualTo(ConfigBO.DEFAULT_NO);
     }
@@ -204,7 +204,7 @@ class AiConfigPatchTest {
                 "我的模型", "备注", "chat",
                 "saved-app", "saved-key", "saved-secret",
                 "saved-ak", "saved-sk", "https://saved.example.com",
-                true, null, null, AiConfig.STATE_DISABLED, true,
+                true, null, null, ConfigBO.STATE_DISABLED, true,
                 CREATE_TIME, UPDATE_TIME);
     }
 
@@ -213,7 +213,7 @@ class AiConfigPatchTest {
                 "我的模型", "备注", "chat",
                 "saved-app", "saved-key", "saved-secret",
                 "saved-ak", "saved-sk", "https://saved.example.com",
-                false, null, true, AiConfig.STATE_ENABLED, isDefault,
+                false, null, true, ConfigBO.STATE_ENABLED, isDefault,
                 CREATE_TIME, UPDATE_TIME);
     }
 }

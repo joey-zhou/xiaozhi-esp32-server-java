@@ -56,8 +56,6 @@ public class AgentServiceImpl implements AgentService {
     private static final Set<String> SUPPORTED_PROVIDERS = AgentProviders.ALL;
 
     /** 智能体落库后的配置类型 */
-    private static final String MODEL_CONFIG_TYPE = "llm";
-    private static final String CREDENTIAL_CONFIG_TYPE = AgentProviders.CREDENTIAL_CONFIG_TYPE;
 
     private static final String DIFY_DEFAULT_NAME = "DIFY Agent";
     private static final String XINGCHEN_DEFAULT_NAME = "XingChen Agent";
@@ -131,7 +129,7 @@ public class AgentServiceImpl implements AgentService {
     /** 库里存得下的字段一律读库，剩下的从上一轮同步的快照里补 */
     private List<AgentBO> listStoredAgents(String provider, Integer userId, String snapshotKey) {
         List<ConfigBO> models = configService.listBO(
-            userId, MODEL_CONFIG_TYPE, provider, null, null, ConfigBO.STATE_ENABLED);
+            userId, ConfigBO.TYPE_LLM, provider, null, null, ConfigBO.STATE_ENABLED);
         Map<String, RemoteAgent> remote = remoteSnapshots.getOrDefault(snapshotKey, Map.of());
 
         List<AgentBO> result = new ArrayList<>();
@@ -308,12 +306,12 @@ public class AgentServiceImpl implements AgentService {
     /** 平台凭据里还没落成 llm 配置的那些，就是本轮要补的智能体 */
     private static List<ConfigBO> pendingCredentials(List<ConfigBO> allConfigs) {
         Set<String> storedKeys = allConfigs.stream()
-            .filter(config -> MODEL_CONFIG_TYPE.equals(config.getConfigType()))
+            .filter(config -> ConfigBO.TYPE_LLM.equals(config.getConfigType()))
             .map(ConfigBO::getApiKey)
             .filter(StringUtils::hasText)
             .collect(Collectors.toSet());
         return allConfigs.stream()
-            .filter(config -> CREDENTIAL_CONFIG_TYPE.equals(config.getConfigType()))
+            .filter(config -> ConfigBO.TYPE_AGENT.equals(config.getConfigType()))
             .filter(config -> StringUtils.hasText(config.getApiKey()))
             .filter(config -> !storedKeys.contains(config.getApiKey()))
             .toList();
@@ -350,7 +348,7 @@ public class AgentServiceImpl implements AgentService {
 
         Map<String, ConfigBO> storedByBotId = new HashMap<>();
         for (ConfigBO stored : configService.listBO(
-            userId, MODEL_CONFIG_TYPE, PROVIDER_COZE, null, null, ConfigBO.STATE_ENABLED)) {
+            userId, ConfigBO.TYPE_LLM, PROVIDER_COZE, null, null, ConfigBO.STATE_ENABLED)) {
             if (StringUtils.hasText(stored.getConfigName())) {
                 storedByBotId.put(stored.getConfigName(), stored);
             }

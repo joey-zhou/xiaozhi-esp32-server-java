@@ -22,7 +22,7 @@ public class ConfigConverter {
                 d.getAppId(), d.getApiKey(), d.getApiSecret(),
                 d.getAk(), d.getSk(), d.getApiUrl(),
                 d.getEnableThinking(), d.getContextLength(), d.getImageInput(),
-                d.getState(), "1".equals(d.getIsDefault()),
+                d.getState(), ConfigBO.DEFAULT_YES.equals(d.getIsDefault()),
                 d.getCreateTime(), d.getUpdateTime());
     }
 
@@ -42,7 +42,7 @@ public class ConfigConverter {
         d.setAk(c.getAk());
         d.setSk(c.getSk());
         d.setApiUrl(c.getApiUrl());
-        d.setState(StringUtils.hasText(c.getState()) ? c.getState() : AiConfig.STATE_ENABLED);
+        d.setState(StringUtils.hasText(c.getState()) ? c.getState() : ConfigBO.STATE_ENABLED);
         d.setIsDefault(c.isDefault() ? "1" : "0");
         d.setEnableThinking(c.getEnableThinking());
         d.setContextLength(c.getContextLength());

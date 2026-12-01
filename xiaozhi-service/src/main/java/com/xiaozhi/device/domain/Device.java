@@ -1,5 +1,6 @@
 package com.xiaozhi.device.domain;
 
+import com.xiaozhi.common.model.bo.DeviceBO;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
@@ -18,11 +19,6 @@ public class Device {
 
     /** 领域信号：由 Repository.save() 转译为 Spring ApplicationEvent 发布 */
     public enum DomainSignal { UPDATED, ROLE_CHANGED, SESSION_CLOSED }
-
-    /** 持久化设备状态常量 */
-    public static final String STATE_OFFLINE = "0";
-    public static final String STATE_ONLINE  = "1";
-    public static final String STATE_STANDBY = "2";
 
     // --- Identity ---
     private final String deviceId;
@@ -76,7 +72,7 @@ public class Device {
                 deviceId,
                 deviceName != null && !deviceName.isBlank() ? deviceName : (type != null ? type : "小智"),
                 userId, roleId, null, null, null, null, null, type,
-                null, STATE_OFFLINE, null, null);
+                null, DeviceBO.DEVICE_STATE_OFFLINE, null, null);
         device.signals.add(DomainSignal.UPDATED);
         device.signals.add(DomainSignal.SESSION_CLOSED);
         return device;

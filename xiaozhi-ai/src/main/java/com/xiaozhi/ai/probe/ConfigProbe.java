@@ -179,7 +179,7 @@ public class ConfigProbe {
      */
     public ConfigProbeResultBO probe(ConfigBO config) {
         String configType = config.getConfigType();
-        if (!"llm".equals(configType) && !"stt".equals(configType)) {
+        if (!ConfigBO.TYPE_LLM.equals(configType) && !ConfigBO.TYPE_STT.equals(configType)) {
             return ConfigProbeResultBO.failure("暂不支持测试该类型配置");
         }
         String unsupportedEndpoint = unsupportedEndpointMessage(config.getApiUrl());
@@ -187,7 +187,7 @@ public class ConfigProbe {
             return ConfigProbeResultBO.failure(unsupportedEndpoint);
         }
         try {
-            if ("stt".equals(configType)) {
+            if (ConfigBO.TYPE_STT.equals(configType)) {
                 return testStt(config);
             }
             if (ConfigBO.ModelType.embedding.getValue().equals(config.getModelType())) {

@@ -22,7 +22,8 @@
     </sql>
 
     <sql id="Message_Query_Where">
-        WHERE m.state = '1'
+        <bind name="messageEnabled" value="@com.xiaozhi.common.model.bo.MessageBO@STATE_ENABLED"/>
+        WHERE m.state = #{messageEnabled}
         <if test="userId != null">
             AND m.userId = #{userId}
         </if>

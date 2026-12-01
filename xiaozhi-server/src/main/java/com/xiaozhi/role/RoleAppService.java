@@ -1,5 +1,6 @@
 package com.xiaozhi.role;
 
+import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.common.model.req.RoleCreateReq;
 import com.xiaozhi.common.model.req.RolePageReq;
 import com.xiaozhi.common.model.req.RoleUpdateReq;
@@ -82,9 +83,9 @@ public class RoleAppService {
                 req.getIsDefault() == null ? null : "1".equals(req.getIsDefault()),
                 req.getInactiveTimeoutSeconds());
         
-        if (Role.STATE_ENABLED.equals(req.getState())) {
+        if (RoleBO.STATE_ENABLED.equals(req.getState())) {
             role.enable();
-        } else if (Role.STATE_DISABLED.equals(req.getState())) {
+        } else if (RoleBO.STATE_DISABLED.equals(req.getState())) {
             role.disable();
         }
         roleRepository.save(role);

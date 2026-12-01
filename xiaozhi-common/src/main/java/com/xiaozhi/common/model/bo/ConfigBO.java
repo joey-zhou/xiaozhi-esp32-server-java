@@ -16,6 +16,13 @@ public class ConfigBO {
     public static final String DEFAULT_YES = "1";
     public static final String DEFAULT_NO = "0";
 
+    /** configType 取值；前端 types/config.ts 的 ConfigType 镜像这里 */
+    public static final String TYPE_LLM = "llm";
+    public static final String TYPE_STT = "stt";
+    public static final String TYPE_TTS = "tts";
+    public static final String TYPE_AGENT = "agent";
+    public static final String TYPE_OSS = "oss";
+
     @Getter
     public enum ModelType {
         chat("chat"),

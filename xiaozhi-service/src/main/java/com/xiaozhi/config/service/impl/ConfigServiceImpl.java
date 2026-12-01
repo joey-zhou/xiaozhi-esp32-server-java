@@ -34,7 +34,6 @@ public class ConfigServiceImpl implements ConfigService {
     private static final List<String> EXCLUDED_PROVIDERS = List.copyOf(AgentProviders.ALL);
 
     /** 第三方平台的智能体在本系统里只以 llm 配置的形态存在 */
-    private static final String AGENT_MODEL_CONFIG_TYPE = "llm";
 
     @Resource
     private ConfigMapper configMapper;
@@ -159,7 +158,7 @@ public class ConfigServiceImpl implements ConfigService {
         Assert.notNull(agentModel, "同步智能体配置不能为空");
         Assert.notNull(agentModel.getUserId(), "同步智能体配置必须指定用户");
         // 智能体只会落成 llm 配置，类型不由调用方决定
-        ConfigBO model = agentModel.setConfigType(AGENT_MODEL_CONFIG_TYPE);
+        ConfigBO model = agentModel.setConfigType(ConfigBO.TYPE_LLM);
         AiConfig config;
         if (model.getConfigId() == null) {
             config = AiConfig.newConfig(model.getUserId(), model);
@@ -198,7 +197,7 @@ public class ConfigServiceImpl implements ConfigService {
     @Override
     public List<ConfigBO> listAgentModels(ConfigBO credential) {
         Assert.notNull(credential.getUserId(), "查询智能体配置必须指定用户");
-        List<ConfigBO> models = listBO(credential.getUserId(), AGENT_MODEL_CONFIG_TYPE, credential.getProvider(),
+        List<ConfigBO> models = listBO(credential.getUserId(), ConfigBO.TYPE_LLM, credential.getProvider(),
             null, null, ConfigBO.STATE_ENABLED);
         if (AgentProviders.COZE.equals(credential.getProvider())) {
             return models;
@@ -215,7 +214,7 @@ public class ConfigServiceImpl implements ConfigService {
     @Transactional
     public void followAgentCredential(ConfigBO before, ConfigBO after) {
         // coze 的智能体配置不带凭据字段，没有要跟的
-        if (!AgentProviders.CREDENTIAL_CONFIG_TYPE.equals(after.getConfigType())
+        if (!ConfigBO.TYPE_AGENT.equals(after.getConfigType())
                 || AgentProviders.COZE.equals(after.getProvider())
                 || !StringUtils.hasText(before.getApiKey())) {
             return;
@@ -229,7 +228,7 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     private List<ConfigBO> listCredentials(Integer userId, String provider) {
-        return listBO(userId, AgentProviders.CREDENTIAL_CONFIG_TYPE, provider, null, null, ConfigBO.STATE_ENABLED);
+        return listBO(userId, ConfigBO.TYPE_AGENT, provider, null, null, ConfigBO.STATE_ENABLED);
     }
 
     private LambdaQueryWrapper<ConfigDO> buildQuery(Integer userId, String configType, String provider,

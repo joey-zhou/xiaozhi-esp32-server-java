@@ -16,9 +16,6 @@ import java.util.Objects;
 @Getter
 public class AiConfig {
 
-    public static final String STATE_ENABLED  = "1";
-    public static final String STATE_DISABLED = "0";
-
     public enum DomainSignal { DEFAULT_CHANGED, UPDATED, DISABLED }
 
     // ── 标识 ─────────────────────────────────────────────────────────────────
@@ -82,7 +79,7 @@ public class AiConfig {
         c.enableThinking = enableThinking;
         c.contextLength = contextLength;
         c.imageInput = imageInput;
-        c.state      = STATE_ENABLED;
+        c.state      = ConfigBO.STATE_ENABLED;
         c.isDefault  = isDefault;
         if (isDefault) c.signals.add(DomainSignal.DEFAULT_CHANGED);
         return c;
@@ -205,7 +202,7 @@ public class AiConfig {
 
     /** 软删除：禁用并取消默认。 */
     public void disable() {
-        this.state     = STATE_DISABLED;
+        this.state     = ConfigBO.STATE_DISABLED;
         this.isDefault = false;
         signals.add(DomainSignal.DISABLED);
     }

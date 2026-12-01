@@ -2,6 +2,7 @@ package com.xiaozhi.common.model.req;
 
 import com.xiaozhi.common.annotation.Sensitive;
 import com.xiaozhi.common.annotation.SignedFileUrl;
+import com.xiaozhi.common.annotation.Tel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
@@ -17,7 +18,7 @@ public class UserUpdateReq {
     private String email;
 
     @Schema(description = "新手机号")
-    @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
+    @Tel
     private String tel;
 
     @Schema(description = "原密码（填了新密码时必填）")

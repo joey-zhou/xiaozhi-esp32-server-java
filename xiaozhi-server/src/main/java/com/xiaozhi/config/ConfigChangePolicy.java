@@ -19,9 +19,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ConfigChangePolicy {
 
-    private static final String OSS_CONFIG_TYPE = "oss";
 
-    private static final String LLM_CONFIG_TYPE = "llm";
 
     @Resource
     private StorageReferenceService storageReferenceService;
@@ -98,11 +96,11 @@ public class ConfigChangePolicy {
     }
 
     private static boolean isLlm(String configType) {
-        return LLM_CONFIG_TYPE.equals(configType);
+        return ConfigBO.TYPE_LLM.equals(configType);
     }
 
     private static boolean isOss(String configType) {
-        return OSS_CONFIG_TYPE.equals(configType);
+        return ConfigBO.TYPE_OSS.equals(configType);
     }
 
     private static boolean isDefault(String isDefault) {

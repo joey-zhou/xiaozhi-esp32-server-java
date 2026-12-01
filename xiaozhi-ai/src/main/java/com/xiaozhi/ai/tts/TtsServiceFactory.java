@@ -175,7 +175,7 @@ public class TtsServiceFactory {
     /** 本进程内的配置变更；对话进程那侧由 RedisSubscriber 转调 {@link #removeCache} */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAiConfigChanged(AiConfigChangedEvent event) {
-        if ("tts".equals(event.getConfigType())) {
+        if (ConfigBO.TYPE_TTS.equals(event.getConfigType())) {
             removeCache(event.getConfigId());
         }
     }

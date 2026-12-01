@@ -21,11 +21,6 @@ import java.util.List;
 @Service
 public class TemplateServiceImpl implements TemplateService {
 
-    private static final String STATE_ENABLED = "1";
-    private static final String STATE_DISABLED = "0";
-    private static final String IS_DEFAULT = "1";
-    private static final String NOT_DEFAULT = "0";
-
     @Resource
     private TemplateMapper templateMapper;
 
@@ -96,11 +91,11 @@ public class TemplateServiceImpl implements TemplateService {
     public TemplateBO create(Integer userId, TemplateBO bo) {
         TemplateDO d = templateConvert.toDO(bo);
         d.setUserId(userId);
-        d.setState(STATE_ENABLED);
+        d.setState(TemplateBO.STATE_ENABLED);
         if (d.getIsDefault() == null) {
-            d.setIsDefault(NOT_DEFAULT);
+            d.setIsDefault(TemplateBO.DEFAULT_NO);
         }
-        if (IS_DEFAULT.equals(d.getIsDefault())) {
+        if (TemplateBO.DEFAULT_YES.equals(d.getIsDefault())) {
             resetDefault(userId, null);
         }
         templateMapper.insert(d);
@@ -114,7 +109,7 @@ public class TemplateServiceImpl implements TemplateService {
         if (d == null) {
             throw new ResourceNotFoundException("模板不存在或已删除");
         }
-        boolean turningDefault = IS_DEFAULT.equals(bo.getIsDefault()) && !IS_DEFAULT.equals(d.getIsDefault());
+        boolean turningDefault = TemplateBO.DEFAULT_YES.equals(bo.getIsDefault()) && !TemplateBO.DEFAULT_YES.equals(d.getIsDefault());
         templateConvert.updateDO(bo, d);
         if (turningDefault) {
             resetDefault(d.getUserId(), templateId);
@@ -128,16 +123,16 @@ public class TemplateServiceImpl implements TemplateService {
     public void delete(Integer templateId) {
         templateMapper.update(null, new LambdaUpdateWrapper<TemplateDO>()
             .eq(TemplateDO::getTemplateId, templateId)
-            .eq(TemplateDO::getState, STATE_ENABLED)
-            .set(TemplateDO::getState, STATE_DISABLED));
+            .eq(TemplateDO::getState, TemplateBO.STATE_ENABLED)
+            .set(TemplateDO::getState, TemplateBO.STATE_DISABLED));
     }
 
     private void resetDefault(Integer userId, Integer excludeTemplateId) {
         LambdaUpdateWrapper<TemplateDO> w = new LambdaUpdateWrapper<TemplateDO>()
             .eq(TemplateDO::getUserId, userId)
-            .eq(TemplateDO::getState, STATE_ENABLED)
-            .eq(TemplateDO::getIsDefault, IS_DEFAULT)
-            .set(TemplateDO::getIsDefault, NOT_DEFAULT);
+            .eq(TemplateDO::getState, TemplateBO.STATE_ENABLED)
+            .eq(TemplateDO::getIsDefault, TemplateBO.DEFAULT_YES)
+            .set(TemplateDO::getIsDefault, TemplateBO.DEFAULT_NO);
         if (excludeTemplateId != null) {
             w.ne(TemplateDO::getTemplateId, excludeTemplateId);
         }

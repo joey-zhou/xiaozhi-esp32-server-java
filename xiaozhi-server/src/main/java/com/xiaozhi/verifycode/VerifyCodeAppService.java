@@ -1,6 +1,7 @@
 package com.xiaozhi.verifycode;
 
 import com.xiaozhi.common.exception.OperationFailedException;
+import com.xiaozhi.common.model.bo.VerifyCodeBO;
 import com.xiaozhi.common.model.req.UserSendCaptchaReq;
 import com.xiaozhi.user.service.UserService;
 import com.xiaozhi.verifycode.sender.AliyunSmsSender;
@@ -58,7 +59,7 @@ public class VerifyCodeAppService {
     private void deliverEmail(String email, String code) {
         try {
             String subject = "小智ESP32-智能物联网管理平台";
-            String content = "尊敬的用户您好!您的验证码为:<h3>" + code + "</h3>如不是您操作,请忽略此邮件.(有效期10分钟)";
+            String content = "尊敬的用户您好!您的验证码为:<h3>" + code + "</h3>如不是您操作,请忽略此邮件.(有效期" + VerifyCodeBO.VALID_MINUTES + "分钟)";
             boolean success = smtpEmailSender.send(email, subject, content, "小智物联网管理平台");
             if (!success) {
                 log.error("邮箱验证码发送失败: {}", maskEmail(email));

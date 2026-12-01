@@ -1,7 +1,6 @@
 package com.xiaozhi.role.domain;
 
 import com.xiaozhi.common.model.bo.RoleBO;
-
 import com.xiaozhi.role.domain.vo.AudioConfig;
 import com.xiaozhi.role.domain.vo.LlmConfig;
 import com.xiaozhi.role.domain.vo.VoiceConfig;
@@ -22,11 +21,6 @@ import java.util.stream.Collectors;
  */
 @Getter
 public class Role {
-
-    /** 启用，与 sys_role.state 列取值一致 */
-    public static final String STATE_ENABLED = "1";
-    /** 禁用，记录保留 */
-    public static final String STATE_DISABLED = "0";
 
     /** 领域信号 */
     public enum DomainSignal { UPDATED }
@@ -112,13 +106,13 @@ public class Role {
 
     /** 启用角色 */
     public void enable() {
-        this.state = STATE_ENABLED;
+        this.state = RoleBO.STATE_ENABLED;
         signals.add(DomainSignal.UPDATED);
     }
 
     /** 禁用角色，前端「删除智能体」走这里，记录保留 */
     public void disable() {
-        this.state = STATE_DISABLED;
+        this.state = RoleBO.STATE_DISABLED;
         signals.add(DomainSignal.UPDATED);
     }
 

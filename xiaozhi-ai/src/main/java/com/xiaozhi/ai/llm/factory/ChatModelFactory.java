@@ -4,7 +4,6 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.RoleBO;
-import com.xiaozhi.agent.AgentProviders;
 import com.xiaozhi.config.service.ConfigService;
 import com.xiaozhi.event.AiConfigChangedEvent;
 import io.micrometer.observation.ObservationRegistry;
@@ -93,7 +92,7 @@ public class ChatModelFactory {
         if (config != null && !ConfigBO.STATE_DISABLED.equals(config.getState())) {
             return config;
         }
-        ConfigBO fallback = configService.getDefaultConfig("llm", ConfigBO.ModelType.chat.getValue());
+        ConfigBO fallback = configService.getDefaultConfig(ConfigBO.TYPE_LLM, ConfigBO.ModelType.chat.getValue());
         if (fallback == null) {
             throw new IllegalStateException("角色「" + role.getRoleName() + "」绑定的模型配置已停用，也没有可用的默认模型，"
                     + "请在配置管理里启用该配置或给角色改绑模型");
@@ -114,9 +113,9 @@ public class ChatModelFactory {
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAiConfigChanged(AiConfigChangedEvent event) {
-        if ("llm".equals(event.getConfigType())) {
+        if (ConfigBO.TYPE_LLM.equals(event.getConfigType())) {
             removeCache(event.getConfigId());
-        } else if (AgentProviders.CREDENTIAL_CONFIG_TYPE.equals(event.getConfigType())) {
+        } else if (ConfigBO.TYPE_AGENT.equals(event.getConfigType())) {
             removeAgentModels(event.getConfigId());
         }
     }
@@ -163,7 +162,7 @@ public class ChatModelFactory {
     }
 
     public ChatModel getVisionModel() {
-        ConfigBO config = configService.getDefaultConfig("llm", ConfigBO.ModelType.vision.getValue());
+        ConfigBO config = configService.getDefaultConfig(ConfigBO.TYPE_LLM, ConfigBO.ModelType.vision.getValue());
         Assert.notNull(config, "没有可用的视觉模型，请在模型配置里添加一个视觉模型并设为默认");
         // 走同一份缓存，避免每次多模态调用都新建 ChatModel(连带新建 HttpClient)
         String cacheKey = config.getConfigId() + ":vision";
@@ -171,7 +170,7 @@ public class ChatModelFactory {
     }
 
     public ChatModel getIntentModel() {
-        ConfigBO config = configService.getDefaultConfig("llm", ConfigBO.ModelType.intent.getValue());
+        ConfigBO config = configService.getDefaultConfig(ConfigBO.TYPE_LLM, ConfigBO.ModelType.intent.getValue());
         Assert.notNull(config, "未配置意图识别模型");
         return createChatModel(config, new RoleBO());
     }

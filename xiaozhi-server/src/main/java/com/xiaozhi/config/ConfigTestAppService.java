@@ -37,7 +37,7 @@ public class ConfigTestAppService {
      */
     public String test(ConfigTestReq req, Integer userId) {
         String configType = req.getConfigType();
-        if (!"llm".equals(configType) && !"stt".equals(configType)) {
+        if (!ConfigBO.TYPE_LLM.equals(configType) && !ConfigBO.TYPE_STT.equals(configType)) {
             throw new IllegalArgumentException("暂不支持测试该类型配置");
         }
         ConfigBO form = configConvert.toBO(req).setUserId(userId);

@@ -3,6 +3,8 @@
 <mapper namespace="com.xiaozhi.user.dal.mysql.mapper.UserMapper">
 
     <select id="selectPage" resultType="com.xiaozhi.user.model.UserProjection">
+        <bind name="messageEnabled" value="@com.xiaozhi.common.model.bo.MessageBO@STATE_ENABLED"/>
+        <bind name="deviceOnline" value="@com.xiaozhi.common.model.bo.DeviceBO@DEVICE_STATE_ONLINE"/>
         SELECT
             u.userId,
             u.username,
@@ -30,13 +32,13 @@
                 SELECT COUNT(*)
                 FROM sys_message m
                 WHERE m.userId = u.userId
-                  AND m.state = '1'
+                  AND m.state = #{messageEnabled}
             ) AS totalMessage,
             (
                 SELECT COUNT(*)
                 FROM sys_device d
                 WHERE d.userId = u.userId
-                  AND d.state = '1'
+                  AND d.state = #{deviceOnline}
             ) AS aliveNumber
         FROM sys_user u
         LEFT JOIN sys_auth_role ar ON ar.authRoleId = u.authRoleId

@@ -1,6 +1,7 @@
 package com.xiaozhi.common.model.req;
 
 import com.xiaozhi.common.annotation.Sensitive;
+import com.xiaozhi.common.annotation.Tel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -34,7 +35,7 @@ public class UserRegisterReq {
     private String email;
 
     @Schema(description = "手机号")
-    @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
+    @Tel
     private String tel;
 
     @Schema(description = "验证码", requiredMode = Schema.RequiredMode.REQUIRED)

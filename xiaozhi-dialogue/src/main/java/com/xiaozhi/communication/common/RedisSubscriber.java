@@ -16,7 +16,6 @@ import com.xiaozhi.common.model.bo.ConfigChangeBO;
 import com.xiaozhi.common.model.bo.MemoryScopeBO;
 import com.xiaozhi.common.model.bo.SessionCloseBO;
 import com.xiaozhi.storage.service.StorageServiceFactory;
-import com.xiaozhi.agent.AgentProviders;
 import com.xiaozhi.config.service.ConfigService;
 import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.device.service.DeviceService;
@@ -290,7 +289,7 @@ public class RedisSubscriber {
             Integer configId = payload.configId();
 
             // OSS 默认配置切换：清空存储工厂缓存，下次按最新配置重建（不依赖 configId 对应记录是否存在）
-            if ("oss".equals(configType)) {
+            if (ConfigBO.TYPE_OSS.equals(configType)) {
                 storageServiceFactory.refresh();
                 log.info("已清除存储工厂缓存 - configType: oss, configId: {}", configId);
                 return;
@@ -298,14 +297,14 @@ public class RedisSubscriber {
 
             ConfigBO config = configService.getBO(configId);
             if (config != null) {
-                if ("stt".equals(configType)) {
+                if (ConfigBO.TYPE_STT.equals(configType)) {
                     sttServiceFactory.removeCache(configId);
-                } else if ("tts".equals(configType)) {
+                } else if (ConfigBO.TYPE_TTS.equals(configType)) {
                     ttsServiceFactory.removeCache(configId);
-                } else if ("llm".equals(configType)) {
+                } else if (ConfigBO.TYPE_LLM.equals(configType)) {
                     personaFactory.clearPersonasByModelId(configId);
                     chatModelFactory.removeCache(configId);
-                } else if (AgentProviders.CREDENTIAL_CONFIG_TYPE.equals(configType)) {
+                } else if (ConfigBO.TYPE_AGENT.equals(configType)) {
                     // 平台凭据变了，挂在它下面的智能体按各自的模型配置清
                     for (ConfigBO model : configService.listAgentModels(config)) {
                         personaFactory.clearPersonasByModelId(model.getConfigId());

@@ -1,8 +1,8 @@
 package com.xiaozhi.common.model.req;
 
+import com.xiaozhi.common.annotation.Tel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
@@ -17,6 +17,6 @@ public class UserCheckReq {
     private String email;
 
     @Schema(description = "手机号")
-    @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
+    @Tel
     private String tel;
 }

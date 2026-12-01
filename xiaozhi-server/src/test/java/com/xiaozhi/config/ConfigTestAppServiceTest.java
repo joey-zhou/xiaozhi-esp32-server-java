@@ -76,7 +76,7 @@ class ConfigTestAppServiceTest {
         // 整条取库里那条，连归属与元数据都是库里的，表单一个字段都不参与
         assertThat(used.getUserId()).isEqualTo(ADMIN_USER_ID);
         assertThat(used.getConfigName()).isEqualTo("语音配置");
-        assertThat(used.getState()).isEqualTo(AiConfig.STATE_ENABLED);
+        assertThat(used.getState()).isEqualTo(ConfigBO.STATE_ENABLED);
         assertThat(used.getIsDefault()).isEqualTo(ConfigBO.DEFAULT_NO);
     }
 
@@ -168,7 +168,7 @@ class ConfigTestAppServiceTest {
                 "语音配置", null, null,
                 null, "saved-key", null,
                 null, null, "https://saved.example.com",
-                null, null, null, AiConfig.STATE_ENABLED, false,
+                null, null, null, ConfigBO.STATE_ENABLED, false,
                 LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 2, 0, 0));
     }
 

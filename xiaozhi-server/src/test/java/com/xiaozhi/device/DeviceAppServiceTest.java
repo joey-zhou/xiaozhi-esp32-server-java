@@ -348,7 +348,7 @@ class DeviceAppServiceTest {
         assertThat(result.getRoleId()).isEqualTo(3);
         assertThat(result.getRoleName()).isEqualTo("小智");
         assertThat(result.getType()).isEqualTo("toy-v1");
-        assertThat(result.getState()).isEqualTo(Device.STATE_OFFLINE);
+        assertThat(result.getState()).isEqualTo(DeviceBO.DEVICE_STATE_OFFLINE);
         assertThat(result.getCreateTime()).isEqualTo(CREATED_AT);
         assertThat(result.getUpdateTime()).isEqualTo(CREATED_AT);
         // 新设备还没上报过硬件信息，这几列本来就是空的
@@ -380,7 +380,7 @@ class DeviceAppServiceTest {
         assertThat(result.getRoleId()).isEqualTo(3);
         assertThat(result.getRoleName()).isEqualTo("小智");
         assertThat(result.getType()).isEqualTo("toy-v1");
-        assertThat(result.getState()).isEqualTo(Device.STATE_OFFLINE);
+        assertThat(result.getState()).isEqualTo(DeviceBO.DEVICE_STATE_OFFLINE);
         assertThat(result.getCreateTime()).isEqualTo(CREATED_AT);
         assertThat(result.getUpdateTime()).isEqualTo(CREATED_AT);
         assertThat(result.getIp()).isNull();

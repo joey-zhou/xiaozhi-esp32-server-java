@@ -108,9 +108,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         LambdaQueryWrapper<ConfigDO> selectQuery = new LambdaQueryWrapper<ConfigDO>()
                 .select(ConfigDO::getConfigId)
                 .eq(ConfigDO::getConfigType, configType)
-                .eq(ConfigDO::getState, AiConfig.STATE_ENABLED)
+                .eq(ConfigDO::getState, ConfigBO.STATE_ENABLED)
                 .eq(ConfigDO::getIsDefault, "1");
-        if ("llm".equals(configType)) {
+        if (ConfigBO.TYPE_LLM.equals(configType)) {
             // 唯一约束键是 IFNULL(modelType,'')，null 和空串同属一个默认桶，
             // 必须一起圈进过滤条件，否则未带 modelType 的默认会把其他 modelType 的默认全部清空
             if (StringUtils.hasText(modelType)) {
@@ -155,7 +155,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
             defaultKeys.add(ConfigCacheKeys.defaultKey(config.getConfigType(), config.getModelType()));
         }
         // llm 配置的 modelType 可以被改掉，改之前那个 modelType 下缓存的默认配置同样失效，按全部 modelType 淘汰
-        if ("llm".equals(config.getConfigType())) {
+        if (ConfigBO.TYPE_LLM.equals(config.getConfigType())) {
             for (ConfigBO.ModelType modelType : ConfigBO.ModelType.values()) {
                 defaultKeys.add(ConfigCacheKeys.defaultKey(config.getConfigType(), modelType.getValue()));
             }

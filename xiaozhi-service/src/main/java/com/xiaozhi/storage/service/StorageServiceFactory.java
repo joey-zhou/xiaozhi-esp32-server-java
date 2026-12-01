@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 /**
  * 存储服务工厂。
- * 从 sys_config（configType="oss"）读取默认 OSS 配置，按 provider 创建对应实现。
+ * 从 sys_config（configType 为 oss）读取默认 OSS 配置，按 provider 创建对应实现。
  * 无配置或配置显式为 local 时才 fallback 到本地存储；读取/初始化中途出错一律抛异常，
  * 不能悄悄退回本地存储——否则写入的文件只落在当次实例磁盘上，其它实例按 OSS 路径读会 404。
  * <p>
@@ -164,7 +164,7 @@ public class StorageServiceFactory {
         if (cached != null && DateUtils.millis() - cachedOssConfigAt < OSS_CONFIG_CACHE_MILLIS) {
             return cached;
         }
-        ConfigBO result = configService.getDefaultBO("oss");
+        ConfigBO result = configService.getDefaultBO(ConfigBO.TYPE_OSS);
         cachedOssConfig = result;
         cachedOssConfigAt = DateUtils.millis();
         return result;
@@ -179,7 +179,7 @@ public class StorageServiceFactory {
      */
     public synchronized void refresh() {
         // 先清除 default:oss 的 Redis 缓存，避免下面重建时又命中其它实例回填的旧默认配置
-        configService.evictDefaultCache("oss");
+        configService.evictDefaultCache(ConfigBO.TYPE_OSS);
         cachedOssConfig = null;
         cachedOssConfigAt = 0;
         scheduleShutdown(cachedCloudService);

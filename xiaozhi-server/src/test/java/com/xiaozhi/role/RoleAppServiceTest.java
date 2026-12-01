@@ -1,5 +1,6 @@
 package com.xiaozhi.role;
 
+import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.req.RoleCreateReq;
 import com.xiaozhi.common.model.req.RoleUpdateReq;
@@ -165,7 +166,7 @@ class RoleAppServiceTest {
         assertThat(resp.getVadSilenceMs()).isEqualTo(500);
         assertThat(resp.getInactiveTimeoutSeconds()).isEqualTo(120);
         assertThat(resp.getIsDefault()).isEqualTo("1");
-        assertThat(resp.getState()).isEqualTo(Role.STATE_ENABLED);
+        assertThat(resp.getState()).isEqualTo(RoleBO.STATE_ENABLED);
         // JOIN 出来的展示列与时间戳本来就不在这个接口的返回里
         assertThat(resp.getModelName()).isNull();
         assertThat(resp.getModelProvider()).isNull();
@@ -200,7 +201,7 @@ class RoleAppServiceTest {
         assertThat(resp.getSttHotwords()).isEqualTo("泽宇\n小米音箱 11");
         assertThat(resp.getVadSilenceMs()).isEqualTo(500);
         assertThat(resp.getInactiveTimeoutSeconds()).isEqualTo(120);
-        assertThat(resp.getState()).isEqualTo(Role.STATE_ENABLED);
+        assertThat(resp.getState()).isEqualTo(RoleBO.STATE_ENABLED);
         assertThat(resp.getIsDefault()).isEqualTo("0");
         verify(roleService, never()).getBO(any());
     }
@@ -212,14 +213,14 @@ class RoleAppServiceTest {
         RoleUpdateReq req = new RoleUpdateReq();
         req.setTemperature(1.1);
         req.setIsDefault("1");
-        req.setState(Role.STATE_DISABLED);
+        req.setState(RoleBO.STATE_DISABLED);
 
         RoleResp resp = roleAppService.update(ROLE_ID, req);
 
         assertThat(resp.getTemperature()).isEqualTo(1.1);
         assertThat(resp.getTopP()).isEqualTo(0.5);
         assertThat(resp.getIsDefault()).isEqualTo("1");
-        assertThat(resp.getState()).isEqualTo(Role.STATE_DISABLED);
+        assertThat(resp.getState()).isEqualTo(RoleBO.STATE_DISABLED);
         // 传空数组是清空绑定，与「不传」区分开
     }
 
@@ -250,7 +251,7 @@ class RoleAppServiceTest {
 
     /** 库里已有的一个角色，字段全带值，用于钉住局部更新的出参一个字段都不少 */
     private static Role storedRole() {
-        return new Role(ROLE_ID, 7, "avatar/role.png", "小智", "语音助手", Role.STATE_ENABLED,
+        return new Role(ROLE_ID, 7, "avatar/role.png", "小智", "语音助手", RoleBO.STATE_ENABLED,
                 false, 120,
                 new LlmConfig(5, 0.2, 0.5),
                 new VoiceConfig(3, 4, "xiaoyun", 1.3, 0.8, "泽宇\n小米音箱 11"),
@@ -260,7 +261,7 @@ class RoleAppServiceTest {
 
     /** 建库早期落下的行：五个可空列都是 NULL */
     private static Role legacyRole() {
-        return new Role(ROLE_ID, 7, null, "小智", null, Role.STATE_ENABLED, false, null,
+        return new Role(ROLE_ID, 7, null, "小智", null, RoleBO.STATE_ENABLED, false, null,
                 new LlmConfig(5, null, null),
                 new VoiceConfig(3, null, null, null, null, null),
                 new AudioConfig(null, null, null, null),

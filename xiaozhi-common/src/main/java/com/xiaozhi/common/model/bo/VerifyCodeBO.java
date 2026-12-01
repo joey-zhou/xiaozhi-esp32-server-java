@@ -16,6 +16,9 @@ import java.time.LocalDateTime;
 @Data
 public class VerifyCodeBO {
 
+    /** 账号验证码的有效期（分钟），校验与发给用户的文案共用 */
+    public static final int VALID_MINUTES = 10;
+
     /** 收码账号：邮箱或手机号，两种渠道共用一列；设备激活场景为 null */
     private String account;
 

@@ -29,15 +29,13 @@ import java.util.Objects;
 @Slf4j
 public class VerifyCodeServiceImpl implements VerifyCodeService {
 
-    private static final int VALID_MINUTES = 10;
-
     /** 验证码是凭据，不能用可预测的随机数 */
     private static final SecureRandom CODE_RANDOM = new SecureRandom();
 
     /** 同一账号在有效期窗口内允许的校验次数，达到即作废该账号所有未过期的码。 */
     private static final int MAX_ATTEMPTS = 5;
 
-    private static final Duration ATTEMPT_WINDOW = Duration.ofMinutes(VALID_MINUTES);
+    private static final Duration ATTEMPT_WINDOW = Duration.ofMinutes(VerifyCodeBO.VALID_MINUTES);
 
     private static final String ATTEMPT_KEY_PREFIX = "xiaozhi:captcha:attempt:";
 
@@ -225,7 +223,7 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
 
     /** 验证码有效期起点。 */
     private LocalDateTime validSince() {
-        return DateUtils.now().minusMinutes(VALID_MINUTES);
+        return DateUtils.now().minusMinutes(VerifyCodeBO.VALID_MINUTES);
     }
 
     @Override
