@@ -14,7 +14,7 @@ import com.xiaozhi.dialogue.playback.Synthesizer;
 import com.xiaozhi.ai.stt.SttService;
 import com.xiaozhi.ai.tts.SpeechTokenFilter;
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.EmojiUtils;
+import com.xiaozhi.ai.tts.SpeechText;
 import lombok.Builder;
 import lombok.NonNull;
 import lombok.Getter;
@@ -264,7 +264,7 @@ public class Persona {
         if (text == null) {
             return message;
         }
-        String cleaned = EmojiUtils.stripMetaTags(text);
+        String cleaned = SpeechText.stripMetaTags(text);
         if (cleaned.equals(text)) {
             return message;
         }

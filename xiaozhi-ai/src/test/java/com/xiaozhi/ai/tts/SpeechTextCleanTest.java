@@ -1,4 +1,4 @@
-package com.xiaozhi.utils;
+package com.xiaozhi.ai.tts;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,10 +11,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 送 TTS 的文本要去掉 Markdown 结构，否则星号、反引号、URL 都会被念出来。
  * 只影响 text4Speech，设备端显示的原文不变。
  */
-class EmojiUtilsSpeechCleanTest {
+class SpeechTextCleanTest {
 
     private static String speech(String text) {
-        return EmojiUtils.processSentence(text, new ArrayList<>());
+        return SpeechText.processSentence(text, new ArrayList<>());
     }
 
     @Test
@@ -75,7 +75,7 @@ class EmojiUtilsSpeechCleanTest {
     @Test
     void metaTagsAreRemoved() {
         assertThat(speech("[neutral] 你刚刚在说什么？")).isEqualTo("你刚刚在说什么？");
-        assertThat(speech("[2026-09-02T13:51:42][说话人:张三][happy] 今天真开心")).isEqualTo("今天真开心");
+        assertThat(speech("[2026-09-02T13:51:42][happy] 今天真开心")).isEqualTo("今天真开心");
     }
 
     @Test
@@ -96,10 +96,10 @@ class EmojiUtilsSpeechCleanTest {
     @Test
     void emojiStillExtractedAsMood() {
         List<String> moods = new ArrayList<>();
-        String result = EmojiUtils.processSentence("**太好了**😀", moods);
+        String result = SpeechText.processSentence("**太好了**😀", moods);
 
         assertThat(result).isEqualTo("太好了");
-        // 😀 在 EmojiUtils 的映射表里唯一属于 laughing
+        // 😀 在 SpeechText 的映射表里唯一属于 laughing
         assertThat(moods).containsExactly("laughing");
     }
 
@@ -108,7 +108,7 @@ class EmojiUtilsSpeechCleanTest {
         // 𝐀(U+1D400) 与 𫝀(U+2A740) 都是增补平面字符且不属于任何表情区段，
         // 逐 char 而非逐码点推进会把它们拆成孤立代理项，导致输出比输入还长
         String input = "公式𝐀和𫝀结束";
-        String result = EmojiUtils.processSentence(input, new ArrayList<>());
+        String result = SpeechText.processSentence(input, new ArrayList<>());
 
         assertThat(result).isEqualTo(input);
         // 拆错时增补平面字符会退化成落在 U+D800-U+DFFF 的孤立代理项，正确配对时合成单个码点不落在这个区间
@@ -119,10 +119,10 @@ class EmojiUtilsSpeechCleanTest {
     @Test
     void cjkExtensionBIdeographIsKeptNotTreatedAsEmoji() {
         // U+20000 属于 CJK 扩展 B（生僻汉字），不是表情，不能被当作表情删掉
-        assertThat(EmojiUtils.isEmoji(0x20000)).isFalse();
+        assertThat(SpeechText.isEmoji(0x20000)).isFalse();
 
         List<String> moods = new ArrayList<>();
-        String result = EmojiUtils.processSentence("名字𠀋结束", moods);
+        String result = SpeechText.processSentence("名字𠀋结束", moods);
 
         assertThat(result).isEqualTo("名字𠀋结束");
         assertThat(moods).isEmpty();

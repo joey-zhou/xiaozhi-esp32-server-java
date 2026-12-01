@@ -1,6 +1,5 @@
 package com.xiaozhi.ai.tts;
 
-import com.xiaozhi.utils.EmojiUtils;
 import org.springframework.util.StringUtils;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
@@ -90,7 +89,7 @@ public class SentenceHelper {
             boolean isPauseMark = isPauseChar(codePoint);
             boolean isSpecialMark = isSpecialChar(codePoint);
             boolean isNewline = isNewlineChar(codePoint);
-            boolean isEmoji = EmojiUtils.isEmoji(codePoint);
+            boolean isEmoji = SpeechText.isEmoji(codePoint);
 
             if (isEndMark && charStr.equals(".")) {
                 String context = contextBuffer.toString();
@@ -105,7 +104,7 @@ public class SentenceHelper {
                 shouldSendSentence = true;
             } else if (currentSentence.length() >= MIN_SENTENCE_LENGTH) {
                 shouldSendSentence = isPauseMark || isSpecialMark || isEmoji
-                        || EmojiUtils.containsKaomoji(currentSentence.toString());
+                        || SpeechText.containsKaomoji(currentSentence.toString());
             }
 
             if (shouldSendSentence && currentSentence.length() >= MIN_SENTENCE_LENGTH) {
@@ -187,7 +186,7 @@ public class SentenceHelper {
             return;
         }
         List<String> moods = new ArrayList<>();
-        String cleanSentence = EmojiUtils.processSentence(rawSentence, moods);
+        String cleanSentence = SpeechText.processSentence(rawSentence, moods);
         if (containsSubstantialContent(cleanSentence)) {
             String mood = moods.isEmpty() ? null : moods.get(0);
             sentences.add(new SentenceResult(cleanSentence, mood));
@@ -204,7 +203,7 @@ public class SentenceHelper {
             return new SentenceResult("", null);
         }
         List<String> moods = new ArrayList<>();
-        String cleanSentence = EmojiUtils.processSentence(rawSentence, moods);
+        String cleanSentence = SpeechText.processSentence(rawSentence, moods);
         String mood = moods.isEmpty() ? null : moods.get(0);
         return new SentenceResult(cleanSentence, mood);
     }

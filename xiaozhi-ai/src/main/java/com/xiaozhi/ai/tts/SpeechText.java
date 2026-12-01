@@ -1,4 +1,4 @@
-package com.xiaozhi.utils;
+package com.xiaozhi.ai.tts;
 
 import org.springframework.util.Assert;
 import lombok.extern.slf4j.Slf4j;
@@ -11,14 +11,13 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
 /**
- * 表情符号处理工具类
- * 用于从文本中提取表情符号、过滤表情符号并映射为情感词
+ * 送 TTS 前的文本清洗与情绪识别：去掉表情、颜文字、Markdown 与元数据标签，表情映射为情绪词
  *
  * @author yuchen
  * @date 2025/4/14
  */
 @Slf4j
-public class EmojiUtils {
+public class SpeechText {
 
     // 定义表情符号的Unicode范围
     private static final int[][] EMOJI_RANGES = {
@@ -58,11 +57,11 @@ public class EmojiUtils {
      */
     private static final Map<String, String[]> EMOTION_TO_EMOJIS = emotionToEmojis();
 
-    // 方括号元数据标签：[yyyy-MM-ddT..]、[说话人:..]、[neutral]。
+    // 方括号元数据标签：[yyyy-MM-ddT..]、[neutral]。
     // 情绪标签只认 EMOTION_TO_EMOJIS 里那批：写成任意小写词的话，
     // 模型回答里的 [apple]、arr[index] 也会被静默删掉，而且清洗后的文本还会入库进模型自己的历史
     private static final Pattern META_TAG_PATTERN = Pattern.compile(
-        "\\[(?:\\d{4}-\\d{2}-\\d{2}T[^\\]]{0,20}|说话人[:：][^\\]]{0,30}|"
+        "\\[(?:\\d{4}-\\d{2}-\\d{2}T[^\\]]{0,20}|"
             + String.join("|", EMOTION_TO_EMOJIS.keySet()) + ")\\]\\s*");
 
     // 颜文字模式 - 匹配常见的颜文字组合

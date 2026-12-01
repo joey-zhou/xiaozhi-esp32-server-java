@@ -1,7 +1,7 @@
 package com.xiaozhi.dialogue.runtime;
 
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.EmojiUtils;
+import com.xiaozhi.ai.tts.SpeechText;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,7 +47,7 @@ public class Sentence implements Comparable<Sentence>{
     public List<String> getMoods() {
         if(moods==null){
             moods = new ArrayList<>();
-            this.text4Speech = EmojiUtils.processSentence(text,moods);
+            this.text4Speech = SpeechText.processSentence(text,moods);
         }
         return Collections.unmodifiableList(moods);
     }
@@ -55,7 +55,7 @@ public class Sentence implements Comparable<Sentence>{
     public String getText4Speech() {
         if(text4Speech ==null){
             moods = new ArrayList<>();
-            this.text4Speech = EmojiUtils.processSentence(text,moods);
+            this.text4Speech = SpeechText.processSentence(text,moods);
         }
         return text4Speech;
     }

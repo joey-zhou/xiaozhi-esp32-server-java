@@ -2,7 +2,7 @@ package com.xiaozhi.dialogue.playback;
 
 import com.xiaozhi.common.Speech;
 import com.xiaozhi.utils.DateUtils;
-import com.xiaozhi.utils.EmojiUtils;
+import com.xiaozhi.ai.tts.SpeechText;
 
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.message.MessageSender;
@@ -650,7 +650,7 @@ public class ScheduledPlayer extends Player {
         String text = speech.getText();
         if (StringUtils.hasText(text)) {
             String mood = speech.getMood();
-            sendEmotion(StringUtils.hasText(mood) ? mood : EmojiUtils.getRandomEmotion());
+            sendEmotion(StringUtils.hasText(mood) ? mood : SpeechText.getRandomEmotion());
             sendSentenceStart(text, queued.reply());
         }
 

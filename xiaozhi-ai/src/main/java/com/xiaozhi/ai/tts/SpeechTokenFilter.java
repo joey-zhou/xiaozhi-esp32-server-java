@@ -1,6 +1,5 @@
 package com.xiaozhi.ai.tts;
 
-import com.xiaozhi.utils.EmojiUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -46,7 +45,7 @@ public final class SpeechTokenFilter {
     }
 
     private static String clean(String text) {
-        return EmojiUtils.stripParentheses(EmojiUtils.stripMetaTags(EmojiUtils.stripLinks(text)));
+        return SpeechText.stripParentheses(SpeechText.stripMetaTags(SpeechText.stripLinks(text)));
     }
 
     /**
