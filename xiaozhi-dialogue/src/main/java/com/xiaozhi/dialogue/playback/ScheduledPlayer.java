@@ -226,7 +226,7 @@ public class ScheduledPlayer extends Player {
                         }
                     },
                     throwable -> {
-                        log.error("TTS模型生成输出内容时发生错误：{}", throwable.getMessage());
+                        log.error("TTS模型生成输出内容时发生错误", throwable);
                         // 代次已变：本轮已作废，不再推进队列
                         if (myGeneration != generation.get()) {
                             return;
@@ -328,7 +328,7 @@ public class ScheduledPlayer extends Player {
             runSendLoop(myGeneration);
         } catch (RuntimeException e) {
             // 发送失败（连接已断等）：结束本轮，不让 running 卡在 true
-            log.error("音频发送线程异常退出 - SessionId: {}: {}", session.getSessionId(), e.getMessage());
+            log.error("音频发送线程异常退出 - SessionId: {}", session.getSessionId(), e);
             synchronized (fluxDisposable) {
                 if (generation.get() == myGeneration) {
                     running = false;

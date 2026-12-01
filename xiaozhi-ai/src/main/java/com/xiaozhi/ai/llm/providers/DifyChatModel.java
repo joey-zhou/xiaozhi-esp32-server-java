@@ -156,7 +156,7 @@ public class DifyChatModel implements ChatModel {
 
                     @Override
                     public void onException(Throwable throwable) {
-                        log.error("异常: {}", throwable.getMessage());
+                        log.error("Dify 调用出错", throwable);
                         sink.error(throwable);
                     }
 

@@ -89,9 +89,9 @@ public class VoskSttService implements SttService {
                 // 如果是 macOS 并且是 ARM 架构（M 系列芯片）
                 Path libPath = Path.of(nativeLibDir).toAbsolutePath().normalize().resolve("libvosk.dylib");
                 System.load(libPath.toString());
-                log.info("Vosk library loaded for macOS M-series chip.");
+                log.info("已为 macOS M 系列芯片加载 Vosk 库");
             } else {
-                log.info("Not macOS M-series chip, skipping Vosk library load.");
+                log.info("不是 macOS M 系列芯片，跳过加载 Vosk 库");
             }
             // 禁用Vosk日志输出
             LibVosk.setLogLevel(LogLevel.WARNINGS);
@@ -106,7 +106,7 @@ public class VoskSttService implements SttService {
             log.info("Vosk 模型加载成功！路径: {}", voskModelPath);
         } catch (Exception e) {
             modelLoaded = false;
-            log.warn("Vosk 模型加载失败！将使用其他STT服务: {}", e.getMessage());
+            log.info("Vosk 模型加载失败！将使用其他STT服务: {}", e.getMessage());
             throw new Exception("Vosk model loading failed: " + e.getMessage(), e);
         }
     }

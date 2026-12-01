@@ -84,7 +84,7 @@ public class DialogueServerRegistrar {
                 log.warn("当前 StorageService 为 local 模式，音频文件仅存储在本地。集群部署请配置 COS/OSS，否则跨实例音频不可用。");
             }
         } catch (Exception e) {
-            log.warn("检测 StorageService 配置失败: {}", e.getMessage());
+            log.warn("检测 StorageService 配置失败", e);
         }
     }
 

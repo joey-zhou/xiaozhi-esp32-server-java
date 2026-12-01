@@ -316,7 +316,7 @@ public class XingHuoChatModel implements ChatModel {
             }
             
         } catch (Exception e) {
-            log.error("❌ 解析流式响应失败: {}", jsonData, e);
+            log.error("解析流式响应失败: {}", jsonData, e);
         }
     }
     
@@ -386,7 +386,7 @@ public class XingHuoChatModel implements ChatModel {
                 }
             }
         } catch (Exception e) {
-            log.error("❌ 累积工具调用失败", e);
+            log.error("累积工具调用失败", e);
         }
     }
 
@@ -476,7 +476,7 @@ public class XingHuoChatModel implements ChatModel {
                 }
             }
         } catch (Exception e) {
-            log.error("❌ 处理工具调用失败", e);
+            log.error("处理工具调用失败", e);
             sink.error(e);
         }
     }

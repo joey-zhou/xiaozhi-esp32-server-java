@@ -37,7 +37,7 @@ public class StpInterfaceImpl implements StpInterface {
         try {
             return permissionService.listKeysByUserId(CurrentUser.parse(loginId));
         } catch (Exception e) {
-            log.error("获取用户权限失败: {}", e.getMessage());
+            log.error("获取用户权限失败", e);
             return new ArrayList<>();
         }
     }
@@ -60,7 +60,7 @@ public class StpInterfaceImpl implements StpInterface {
                 roleKeys.add(roleKey);
             }
         } catch (Exception e) {
-            log.error("获取用户角色失败: {}", e.getMessage());
+            log.error("获取用户角色失败", e);
         }
         return roleKeys;
     }

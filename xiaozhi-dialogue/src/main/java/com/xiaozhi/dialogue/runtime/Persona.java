@@ -374,7 +374,7 @@ public class Persona {
         try {
             player.stop();
         } catch (Exception e) {
-            log.warn("停止播放器失败 - SessionId: {}: {}", sessionId, e.getMessage());
+            log.warn("停止播放器失败 - SessionId: {}", sessionId, e);
         }
     }
 

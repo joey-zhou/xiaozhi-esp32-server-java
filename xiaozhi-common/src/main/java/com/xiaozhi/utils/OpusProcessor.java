@@ -139,7 +139,7 @@ public class OpusProcessor {
                 frames.add(new EncodedFrame(Arrays.copyOf(opusBuf, opusLen), toPcmBytes(shortBuf, FRAME_SIZE)));
             }
         } catch (OpusException e) {
-            log.warn("残留数据编码失败: {}", e.getMessage());
+            log.warn("残留数据编码失败", e);
         }
 
         // 清空缓存
@@ -160,7 +160,7 @@ public class OpusProcessor {
             int samples = decoder().decode(data, 0, data.length, buf, 0, buf.length, false);
             return toPcmBytes(buf, samples);
         } catch (OpusException e) {
-            log.warn("解码失败: {}", e.getMessage());
+            log.warn("解码失败", e);
             // 重置解码器
             synchronized (initLock) {
                 decoder = initDecoder();
@@ -242,7 +242,7 @@ public class OpusProcessor {
                     frames.add(new EncodedFrame(Arrays.copyOf(opusBuf, opusLen), toPcmBytes(shortBuf, frameSize)));
                 }
             } catch (Exception | AssertionError e) {
-                log.warn("帧 #{} 编码失败: {}", i, e.getMessage());
+                log.warn("帧 #{} 编码失败", i, e);
             }
         }
 
@@ -267,7 +267,7 @@ public class OpusProcessor {
                     frames.add(new EncodedFrame(Arrays.copyOf(opusBuf, opusLen), toPcmBytes(shortBuf, frameSize)));
                 }
             } catch (Exception | AssertionError e) {
-                log.warn("尾帧编码失败: {}", e.getMessage());
+                log.warn("尾帧编码失败", e);
             }
         }
         return frames;

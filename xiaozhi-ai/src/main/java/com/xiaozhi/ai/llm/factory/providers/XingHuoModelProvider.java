@@ -37,7 +37,7 @@ public class XingHuoModelProvider implements ChatModelProvider {
 
         var chatModel = new XingHuoChatModel(apiPassword, model, toolCallingManager);
 
-        log.info("Created XingHuo ChatModel: model={}", model);
+        log.info("已创建星火对话模型: model={}", model);
         return chatModel;
     }
 }

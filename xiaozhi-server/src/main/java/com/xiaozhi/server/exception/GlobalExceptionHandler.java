@@ -49,7 +49,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UnauthorizedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ApiResponse<Void> handleUnauthorizedException(UnauthorizedException e, WebRequest request) {
-        log.warn("权限不足: {}", e.getMessage());
+        log.info("权限不足: {}", e.getMessage());
         return ApiResponse.forbidden(e.getMessage());
     }
 
@@ -62,21 +62,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NotPermissionException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ApiResponse<Void> handleNotPermissionException(NotPermissionException e, WebRequest request) {
-        log.warn("权限不足: {}", e.getMessage());
+        log.info("权限不足: {}", e.getMessage());
         return ApiResponse.forbidden("权限不足");
     }
 
     @ExceptionHandler(NotRoleException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ApiResponse<Void> handleNotRoleException(NotRoleException e, WebRequest request) {
-        log.warn("角色权限不足: {}", e.getMessage());
+        log.info("角色权限不足: {}", e.getMessage());
         return ApiResponse.forbidden("角色权限不足");
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiResponse<Void> handleResourceNotFoundException(ResourceNotFoundException e, WebRequest request) {
-        log.warn("资源不存在: {}", e.getMessage());
+        log.info("资源不存在: {}", e.getMessage());
         return ApiResponse.notFound(e.getMessage());
     }
 
@@ -151,7 +151,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
-        log.warn("请求体解析失败: {}", e.getMessage());
+        log.info("请求体解析失败: {}", e.getMessage());
         return ApiResponse.badRequest("请求体格式不正确");
     }
 

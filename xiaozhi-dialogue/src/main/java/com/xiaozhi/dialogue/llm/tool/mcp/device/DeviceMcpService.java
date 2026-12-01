@@ -159,7 +159,7 @@ public class DeviceMcpService {
 
         DeviceMcpMessage result = sendMcpRequest(chatSession, message);
         if (result != null) {
-            log.debug("SessionId: {}, MCP initialized successfully", chatSession.getSessionId());
+            log.debug("SessionId: {}, 设备 MCP 初始化完成", chatSession.getSessionId());
             return result;
         }
         return null;
@@ -264,7 +264,7 @@ public class DeviceMcpService {
                             return callOutcome.failureReason();
                         }
                         DeviceMcpMessage resp = callOutcome.response();
-                        log.info("SessionId: {}, MCP function call response: {}", chatSession.getSessionId(), resp);
+                        log.info("SessionId: {}, 设备 MCP 工具调用返回: {}", chatSession.getSessionId(), resp);
                         Map<String, Object> callResult = resp.getPayload().getResult();
                         if (callResult == null || isError(callResult)) {
                             return deviceErrorMessage(resp);
@@ -308,9 +308,9 @@ public class DeviceMcpService {
         try {
             deviceWriter.updateMcpList(deviceId, mcpList);
             chatSession.getDevice().setMcpList(mcpList);
-            log.info("DeviceId: {}, mcp_list updated: {}", deviceId, mcpList);
+            log.info("DeviceId: {}, 设备工具清单已更新: {}", deviceId, mcpList);
         } catch (Exception e) {
-            log.warn("DeviceId: {}, failed to persist mcp_list", deviceId, e);
+            log.warn("DeviceId: {}, 设备工具清单落库失败", deviceId, e);
         }
     }
 

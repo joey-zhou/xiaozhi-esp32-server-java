@@ -248,7 +248,7 @@ public class XingChenChatModel implements ChatModel {
 
                     @Override
                     public void onException(Throwable throwable) {
-                        log.error("异常: {}", throwable.getMessage());
+                        log.error("星辰调用出错", throwable);
                         sink.error(throwable);
                     }
                 }, call -> sink.onCancel(call::cancel));
@@ -312,7 +312,7 @@ public class XingChenChatModel implements ChatModel {
 
                 @Override
                 public void onException(Throwable throwable) {
-                    log.error("Resume异常: {}", throwable.getMessage());
+                    log.error("星辰续接出错", throwable);
                     sink.error(throwable);
                 }
             }, call -> sink.onCancel(call::cancel));

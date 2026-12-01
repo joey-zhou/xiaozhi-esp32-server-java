@@ -41,7 +41,7 @@ public class PersonaCleanup {
             try {
                 player.stop();
             } catch (Exception e) {
-                log.warn("停止播放器失败 - SessionId: {}: {}", session.getSessionId(), e.getMessage());
+                log.warn("停止播放器失败 - SessionId: {}", session.getSessionId(), e);
             }
         }
     }

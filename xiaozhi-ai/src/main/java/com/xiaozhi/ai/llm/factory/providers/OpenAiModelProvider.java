@@ -100,7 +100,7 @@ public class OpenAiModelProvider implements ChatModelProvider {
                 .observationRegistry(observationRegistry)
                 .build();
         
-        log.info("Created OpenAI ChatModel: model={}, endpoint={}, thinking={}", model, endpoint, enableThinking);
+        log.info("已创建 OpenAI 兼容对话模型: model={}, endpoint={}, thinking={}", model, endpoint, enableThinking);
         return chatModel;
     }
 

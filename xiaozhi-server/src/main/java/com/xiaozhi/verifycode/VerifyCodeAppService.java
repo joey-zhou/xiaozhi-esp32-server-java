@@ -115,7 +115,7 @@ public class VerifyCodeAppService {
         try {
             delivery.run();
         } catch (RuntimeException e) {
-            log.warn("找回密码验证码后台发送失败: {}", e.getMessage());
+            log.warn("找回密码验证码后台发送失败", e);
         }
     }
 

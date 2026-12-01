@@ -194,7 +194,7 @@ public abstract class Synthesizer {
             }
             return speech;
         } catch (Exception e) {
-            log.warn("兜底音色也没能合成 - SessionId: {}, 原因: {}", chatSession.getSessionId(), e.getMessage());
+            log.warn("兜底音色也没能合成 - SessionId: {}", chatSession.getSessionId(), e);
             return List.of();
         }
     }

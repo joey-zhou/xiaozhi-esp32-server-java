@@ -157,7 +157,7 @@ public class IotService {
      */
     public boolean sendIotMessage(String sessionId, String iotName, String methodName, Map<String, Object> parameters) {
         try {
-            log.info("[{}] - SessionId: {}, message send iotName: {}, methodName: {}, parameters: {}", TAG, sessionId,
+            log.info("[{}] - SessionId: {}, 下发 IoT 指令 iotName: {}, methodName: {}, parameters: {}", TAG, sessionId,
                     iotName, methodName, JsonUtil.toJson(parameters));
             ChatSession chatSession = sessionManager.getSession(sessionId);
             IotDescriptor iotDescriptor = chatSession.getIotDescriptors().get(iotName);
@@ -169,10 +169,10 @@ public class IotService {
                 messageService.sendIotCommandMessage(chatSession, Collections.singletonList(command));
                 return true;
             } else {
-                log.error("[{}] - SessionId: {}, {} method not found: {}", TAG, sessionId, iotName, methodName);
+                log.error("[{}] - SessionId: {}, {} 没有这个方法: {}", TAG, sessionId, iotName, methodName);
             }
         } catch (Exception e) {
-            log.error("[{}] - SessionId: {}, error sending Iot message", TAG, sessionId, e);
+            log.error("[{}] - SessionId: {}, 下发 IoT 指令失败", TAG, sessionId, e);
         }
         return false;
     }

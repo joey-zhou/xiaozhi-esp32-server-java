@@ -125,7 +125,7 @@ public class DatabaseChatMemory implements ChatMemory {
         try {
             toolCalls = ToolCallMessageCodec.decodeToolCalls(message.getToolCalls());
         } catch (Exception e) {
-            log.warn("反序列化 toolCalls 失败: {}", e.getMessage());
+            log.warn("反序列化 toolCalls 失败", e);
         }
         return AssistantMessage.builder()
                 .content(message.getMessage())
@@ -142,7 +142,7 @@ public class DatabaseChatMemory implements ChatMemory {
         try {
             responses = ToolCallMessageCodec.decodeToolResponses(message.getToolCalls(), message.getMessage());
         } catch (Exception e) {
-            log.warn("反序列化 tool response 信息失败: {}", e.getMessage());
+            log.warn("反序列化 tool response 信息失败", e);
             responses = new ArrayList<>();
             responses.add(new ToolResponseMessage.ToolResponse("", "", message.getMessage()));
         }

@@ -86,7 +86,7 @@ public class SttServiceFactory {
             serviceCache.put(SENSE_VOICE_PROVIDER, service);
             return service;
         } catch (Throwable e) {
-            log.warn("SenseVoice STT 服务初始化失败: {}", e.getMessage());
+            log.warn("SenseVoice STT 服务初始化失败", e);
         }
         return null;
     }
@@ -115,7 +115,7 @@ public class SttServiceFactory {
             log.info("Vosk STT服务初始化成功");
             return voskService;
         } catch (Throwable e) {
-            log.warn("Vosk STT服务初始化失败: {}", e.getMessage());
+            log.warn("Vosk STT服务初始化失败", e);
         }
         return null;
     }

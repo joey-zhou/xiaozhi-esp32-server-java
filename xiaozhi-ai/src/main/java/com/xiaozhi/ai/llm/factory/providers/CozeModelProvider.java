@@ -41,7 +41,7 @@ public class CozeModelProvider implements ChatModelProvider {
         }
         var chatModel = new CozeChatModel(() -> tokenClient.getToken(credential), model);
         
-        log.info("Created Coze ChatModel: model={}", model);
+        log.info("已创建 Coze 对话模型: model={}", model);
         return chatModel;
     }
 }

@@ -45,7 +45,7 @@ public class GlobalToolRedisRegistry {
             stringRedisTemplate.opsForValue().set(REDIS_KEY, json);
             log.info("已发布系统全局工具元数据到 Redis，数量: {}", tools.size());
         } catch (Exception e) {
-            log.warn("发布系统全局工具元数据到 Redis 失败: {}", e.getMessage());
+            log.warn("发布系统全局工具元数据到 Redis 失败", e);
         }
     }
 
@@ -61,7 +61,7 @@ public class GlobalToolRedisRegistry {
             List<ToolSummary> list = JsonUtil.fromJson(json, new TypeReference<List<ToolSummary>>() {});
             return list == null ? List.of() : list;
         } catch (Exception e) {
-            log.warn("从 Redis 读取系统全局工具元数据失败: {}", e.getMessage());
+            log.warn("从 Redis 读取系统全局工具元数据失败", e);
             return List.of();
         }
     }

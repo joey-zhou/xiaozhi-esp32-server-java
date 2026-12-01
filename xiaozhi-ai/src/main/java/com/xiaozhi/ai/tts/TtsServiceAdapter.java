@@ -44,7 +44,7 @@ public class TtsServiceAdapter implements TextToSpeechModel {
             Files.deleteIfExists(audioPath);
             return new TextToSpeechResponse(List.of(new Speech(audioBytes)));
         } catch (Exception e) {
-            log.error("TTS call failed for provider {}: {}", ttsService.getProviderName(), e.getMessage(), e);
+            log.error("语音合成失败，provider: {}", ttsService.getProviderName(), e);
             throw new TtsFailedException("TTS synthesis failed", e);
         }
     }

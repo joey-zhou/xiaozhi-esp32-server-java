@@ -45,7 +45,7 @@ public class XingChenModelProvider implements ChatModelProvider {
 
         var chatModel = new XingChenChatModel(endpoint, bearerToken, flowId, toolCallingManager);
         
-        log.info("Created XingChen ChatModel: endpoint={}", endpoint);
+        log.info("已创建星辰对话模型: endpoint={}", endpoint);
         return chatModel;
     }
 }

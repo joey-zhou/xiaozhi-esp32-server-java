@@ -55,7 +55,7 @@ public class OllamaModelProvider implements ChatModelProvider {
                 .toolCallingManager(toolCallingManager)
                 .build();
         
-        log.info("Created Ollama ChatModel: model={}, endpoint={}", model, endpoint);
+        log.info("已创建 Ollama 对话模型: model={}, endpoint={}", model, endpoint);
         return chatModel;
     }
 
@@ -63,7 +63,7 @@ public class OllamaModelProvider implements ChatModelProvider {
     public EmbeddingModel createEmbeddingModel(ConfigBO config) {
         var ollamaApi = OllamaApi.builder().baseUrl(config.getApiUrl()).build();
         var options = OllamaEmbeddingOptions.builder().model(config.getConfigName()).build();
-        log.info("Created Ollama EmbeddingModel: model={}, endpoint={}", config.getConfigName(), config.getApiUrl());
+        log.info("已创建 Ollama 向量模型: model={}, endpoint={}", config.getConfigName(), config.getApiUrl());
         return OllamaEmbeddingModel.builder().ollamaApi(ollamaApi).defaultOptions(options).build();
     }
 }

@@ -48,7 +48,7 @@ public class SileroVadModel implements VadModel {
 
             log.info("Silero VAD模型初始化成功, windowSize={}, contextSize={}, effectiveWindowSize={}", windowSize, CONTEXT_SIZE, effectiveWindowSize);
         } catch (UnsatisfiedLinkError e) {
-            log.error("ONNX Runtime native libraries加载失败，请安装Visual C++ Redistributable: {}", e.getMessage());
+            log.error("ONNX Runtime native libraries加载失败，请安装Visual C++ Redistributable", e);
             log.error("下载地址: https://aka.ms/vs/17/release/vc_redist.x64.exe");
             throw new RuntimeException("ONNX Runtime native libraries加载失败，请安装Visual C++ Redistributable", e);
         } catch (OrtException e) {

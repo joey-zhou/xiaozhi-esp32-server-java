@@ -36,7 +36,7 @@ public class DifyModelProvider implements ChatModelProvider {
 
         var chatModel = new DifyChatModel(endpoint, credential.getApiKey());
         
-        log.info("Created Dify ChatModel: endpoint={}", endpoint);
+        log.info("已创建 Dify 对话模型: endpoint={}", endpoint);
         return chatModel;
     }
 }

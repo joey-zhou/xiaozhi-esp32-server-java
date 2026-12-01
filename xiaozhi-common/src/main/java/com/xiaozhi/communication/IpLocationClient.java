@@ -269,7 +269,7 @@ public class IpLocationClient {
             log.warn("探测公网IP超过{}ms未返回，改用本地IP兜底", timeoutMs);
             return null;
         } catch (Exception e) {
-            log.warn("探测公网IP失败: {}", e.getMessage());
+            log.warn("探测公网IP失败", e);
             return null;
         } finally {
             future.cancel(true);
@@ -457,9 +457,9 @@ public class IpLocationClient {
                     log.warn("IP信息服务返回非200状态码: {} - {}", service, connection.getResponseCode());
                 }
             } catch (SocketTimeoutException e) {
-                log.warn("获取IP信息超时，切换到下一个服务: {} - {}", service, e.getMessage());
+                log.info("获取IP信息超时，切换到下一个服务: {} - {}", service, e.getMessage());
             } catch (Exception e) {
-                log.warn("获取IP信息失败: {} - {}", service, e.getMessage());
+                log.info("获取IP信息失败: {} - {}", service, e.getMessage());
             } finally {
                 // 关闭资源
                 try {
@@ -470,7 +470,7 @@ public class IpLocationClient {
                         connection.disconnect();
                     }
                 } catch (Exception e) {
-                    log.warn("关闭资源失败: {}", e.getMessage());
+                    log.warn("关闭资源失败", e);
                 }
             }
 
@@ -580,7 +580,7 @@ public class IpLocationClient {
                 }
             }
         } catch (Exception e) {
-            log.warn("解析IP信息失败: {}", e.getMessage());
+            log.warn("解析IP信息失败", e);
             // 解析异常，返回null
         }
 

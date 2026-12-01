@@ -49,11 +49,11 @@ public class ToolsSessionHolder {
      */
     public boolean unregisterFunction(String name) {
         if (functionRegistry.remove(name) == null) {
-            log.error("[{}] - SessionId:{} Function:{} not found", TAG, sessionId, name);
+            log.error("[{}] - SessionId:{} 没有这个工具: {}", TAG, sessionId, name);
             return false;
         }
         functionRegistry.remove(name);
-        log.info("[{}] - SessionId:{} Function:{} unregistered successfully", TAG, sessionId, name);
+        log.info("[{}] - SessionId:{} 已注销工具: {}", TAG, sessionId, name);
         return true;
     }
 

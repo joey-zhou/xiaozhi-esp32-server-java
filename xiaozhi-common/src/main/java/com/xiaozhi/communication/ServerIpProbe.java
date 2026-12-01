@@ -255,7 +255,7 @@ public class ServerIpProbe {
             }
 
         } catch (Exception e) {
-            log.warn("获取Docker宿主机IP失败: {}", e.getMessage());
+            log.info("获取Docker宿主机IP失败: {}", e.getMessage());
         }
 
         return null;
@@ -471,7 +471,7 @@ public class ServerIpProbe {
                 }
             }
         } catch (Exception e) {
-            log.warn("获取非Docker网络IP失败: {}", e.getMessage());
+            log.info("获取非Docker网络IP失败: {}", e.getMessage());
         }
 
         return null;
@@ -633,7 +633,7 @@ public class ServerIpProbe {
             }
 
         } catch (Exception e) {
-            log.warn("检测Docker环境时发生异常: {}", e.getMessage());
+            log.info("检测Docker环境时发生异常: {}", e.getMessage());
             // 忽略异常，继续检查其他方法
         }
 

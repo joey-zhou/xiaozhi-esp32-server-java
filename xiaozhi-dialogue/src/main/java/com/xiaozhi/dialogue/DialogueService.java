@@ -715,7 +715,7 @@ public class DialogueService{
                 storageServiceFactory.getStorageService().upload(path, key);
                 log.debug("唤醒词音频已采集: {}", key);
             } catch (Exception e) {
-                log.warn("采集唤醒词音频失败: {}", e.getMessage());
+                log.warn("采集唤醒词音频失败", e);
             }
         });
     }

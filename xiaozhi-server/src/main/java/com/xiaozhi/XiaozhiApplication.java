@@ -85,8 +85,6 @@ public class XiaozhiApplication {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onReady() {
-        log.info("==========================================================");
         log.info("OTA服务地址: {}", serverAddressProvider.getOtaAddress());
-        log.info("==========================================================");
     }
 }

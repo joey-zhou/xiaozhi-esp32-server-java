@@ -26,7 +26,7 @@ public class ToolCallingObservationHandler implements ObservationHandler<ToolCal
     public void onStart(ToolCallingObservationContext context) {
         ToolDefinition toolDefinition = context.getToolDefinition();
         String toolName = toolDefinition.name();
-        log.info("ToolCalling#onStart: {}", toolName);
+        log.info("开始调用工具: {}", toolName);
 
         if (!context.containsKey(SESSION_ID_KEY)) {
             return;
@@ -79,7 +79,7 @@ public class ToolCallingObservationHandler implements ObservationHandler<ToolCal
         ToolDefinition toolDefinition = context.getToolDefinition();
         String toolName = toolDefinition.name();
         Throwable error = context.getError();
-        log.error("ToolCalling#onError - toolName: {}, error: {}", toolName, error.getMessage(), error);
+        log.error("工具调用出错: {}", toolName, error);
 
         // 工具调用出错时也要清除toolCalling状态，防止播放器永远不sendStop
         if (context.containsKey(SESSION_ID_KEY)) {

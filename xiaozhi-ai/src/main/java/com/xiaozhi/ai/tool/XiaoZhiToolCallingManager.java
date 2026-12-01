@@ -501,9 +501,9 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                             toolResult = callWithTimeout(toolCallback, toolInputArguments, toolContext);
                         }
                         catch (ToolExecutionException ex) {
-                            log.error("Tool execution exception: ", ex);
+                            log.error("工具执行出错", ex);
                             toolResult = this.toolExecutionExceptionProcessor.process(ex);
-                            log.debug("Processed tool execution exception result: {}", toolResult);
+                            log.debug("工具出错后返回给模型的结果: {}", toolResult);
                             successRef[0] = false;
                         }
                         catch (ToolCallTimeoutException ex) {
@@ -512,7 +512,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                             successRef[0] = false;
                         }
                         catch (Exception ex) {
-                            log.error("Unexpected exception during tool execution: ", ex);
+                            log.error("工具执行出现意外错误", ex);
                             toolResult = "Error executing tool: " + ex.getMessage();
                             successRef[0] = false;
                         }

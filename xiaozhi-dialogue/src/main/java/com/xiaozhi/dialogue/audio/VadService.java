@@ -323,7 +323,7 @@ public class VadService {
                         return new VadResult(VadStatus.NO_SPEECH, null);
                     }
                 } catch (Exception e) {
-                    log.error("Opus解码失败: {}", e.getMessage());
+                    log.error("Opus解码失败", e);
                     return new VadResult(VadStatus.ERROR, null);
                 }
 
@@ -405,14 +405,6 @@ public class VadService {
                     }
                     return new VadResult(VadStatus.NO_SPEECH, null);
                 }
-
-                // log.debug("VAD[{}] prob:{} nrg:{} sil:{}ms({}) {}{}",
-                //         sessionId,
-                //         String.format("%.3f", speechProb),
-                //         String.format("%.4f", energy),
-                //         state.getSilenceDuration(), state.getConsecutiveSilenceFrames(),
-                //         isSilence ? "sil" : "SPK",
-                //         hasEnergy ? "+E" : "");
 
                 if (!state.isSpeaking() && isSpeech && speechStartAllowed) {
                     state.clearPcm();
@@ -507,7 +499,7 @@ public class VadService {
 
             return maxProb;
         } catch (Exception e) {
-            log.error("VAD推断失败: {}", e.getMessage());
+            log.error("VAD推断失败", e);
             return 0.0f;
         }
     }

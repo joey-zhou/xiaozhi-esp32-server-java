@@ -98,7 +98,7 @@ public class MessageSender {
             }
             chatSession.sendTextMessage(message);
         } catch (Exception e) {
-            log.error("发送消息时发生异常 - SessionId: {}, Error: {}", chatSession.getSessionId(), e.getMessage());
+            log.debug("发送消息时发生异常 - SessionId: {}, Error: {}", chatSession.getSessionId(), e.getMessage());
             throw new RuntimeException("发送消息失败, 消息内容: " + message, e);
         }
     }
@@ -110,7 +110,7 @@ public class MessageSender {
             }
             chatSession.sendBinaryMessage(opusFrame, timestamp);
         } catch (Exception e) {
-            log.error("发送消息时发生异常 - SessionId: {}, Error: {}", chatSession.getSessionId(), e.getMessage());
+            log.debug("发送消息时发生异常 - SessionId: {}, Error: {}", chatSession.getSessionId(), e.getMessage());
             throw new RuntimeException("发送音频消息失败, 消息内容", e);
         }
     }

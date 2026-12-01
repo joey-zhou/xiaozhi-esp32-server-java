@@ -66,7 +66,7 @@ public class ZhiPuModelProvider implements ChatModelProvider {
 
         var chatModel = new ZhiPuAiChatModel(zhiPuAiApi, zhipuAiChatOptions, toolCallingManager, RetryUtils.DEFAULT_RETRY_TEMPLATE, observationRegistry);
 
-        log.info("Created ZhiPu ChatModel: model={}, endpoint={}, thinking={}", model, endpoint, enableThinking);
+        log.info("已创建智谱对话模型: model={}, endpoint={}, thinking={}", model, endpoint, enableThinking);
         return chatModel;
     }
 
@@ -74,7 +74,7 @@ public class ZhiPuModelProvider implements ChatModelProvider {
     public EmbeddingModel createEmbeddingModel(ConfigBO config) {
         var zhiPuAiApi = ZhiPuAiApi.builder().baseUrl(config.getApiUrl()).apiKey(config.getApiKey()).build();
         var options = ZhiPuAiEmbeddingOptions.builder().model(config.getConfigName()).build();
-        log.info("Created ZhiPu EmbeddingModel: model={}, endpoint={}", config.getConfigName(), config.getApiUrl());
+        log.info("已创建智谱向量模型: model={}, endpoint={}", config.getConfigName(), config.getApiUrl());
         return new ZhiPuAiEmbeddingModel(zhiPuAiApi, MetadataMode.EMBED, options, RetryUtils.DEFAULT_RETRY_TEMPLATE);
     }
 }

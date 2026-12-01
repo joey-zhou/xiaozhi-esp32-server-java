@@ -64,7 +64,7 @@ public class LogInterceptor implements HandlerInterceptor {
 
             if (ex != null || response.getStatus() >= 500) {
                 log.error(
-                    "HTTP {} {} -> status={} cost={}ms ip={} userId={} handler={}",
+                    "HTTP {} {} -> 状态={} 耗时={}ms ip={} userId={} 处理方法={}",
                     request.getMethod(),
                     requestPath,
                     response.getStatus(),
@@ -79,7 +79,7 @@ public class LogInterceptor implements HandlerInterceptor {
 
             if (response.getStatus() >= 400) {
                 log.warn(
-                    "HTTP {} {} -> status={} cost={}ms ip={} userId={} handler={}",
+                    "HTTP {} {} -> 状态={} 耗时={}ms ip={} userId={} 处理方法={}",
                     request.getMethod(),
                     requestPath,
                     response.getStatus(),
@@ -92,7 +92,7 @@ public class LogInterceptor implements HandlerInterceptor {
             }
 
             log.debug(
-                "HTTP {} {} -> status={} cost={}ms ip={} userId={} handler={}",
+                "HTTP {} {} -> 状态={} 耗时={}ms ip={} userId={} 处理方法={}",
                 request.getMethod(),
                 requestPath,
                 response.getStatus(),

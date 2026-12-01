@@ -158,7 +158,7 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
                             if (message != null && MessageType.FOLLOW_UP.equals(message.getType())) {
                                 log.debug(message.getContent());
                             } else if (event.getChat() != null && event.getChat().getUsage() != null) {
-                                log.debug("Token usage:{}", event.getChat().getUsage().getTokenCount());
+                                log.debug("Coze token 用量: {}", event.getChat().getUsage().getTokenCount());
                             }
                         }
 

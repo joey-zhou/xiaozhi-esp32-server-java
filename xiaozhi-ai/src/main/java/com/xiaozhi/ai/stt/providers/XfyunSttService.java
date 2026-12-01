@@ -232,7 +232,7 @@ public class XfyunSttService implements SttService {
                 if (isClosed.get()) return;
                 IatResponse response = gson.fromJson(text, IatResponse.class);
                 if (response.getCode() != 0) {
-                    log.warn("code:{}, error:{}, sid:{}",
+                    log.warn("讯飞识别返回错误 code:{}, error:{}, sid:{}",
                             response.getCode(), response.getMessage(), response.getSid());
                     // 服务端返回非 0 码即本次会话终止，必须就地收尾，否则只能等识别超时兜底
                     fail(failureReason, SttResult.FAILURE_UPSTREAM_ERROR, latchReleased, recognitionLatch);

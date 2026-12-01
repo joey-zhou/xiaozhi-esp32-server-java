@@ -144,7 +144,7 @@ public class StorageSharingSelfCheck {
             stringRedisTemplate.opsForHash().delete(PROBE_REGISTRY_KEY, probeId);
             stringRedisTemplate.delete(PROBE_HEARTBEAT_KEY_PREFIX + probeId);
         } catch (Exception e) {
-            log.warn("注销存储探针登记失败: {}", e.getMessage());
+            log.warn("注销存储探针登记失败", e);
         }
     }
 
@@ -158,7 +158,7 @@ public class StorageSharingSelfCheck {
             }
             return true;
         } catch (Exception e) {
-            log.warn("读取存储配置失败，跳过本地存储共享性自检: {}", e.getMessage());
+            log.warn("读取存储配置失败，跳过本地存储共享性自检", e);
             return false;
         }
     }
@@ -172,7 +172,7 @@ public class StorageSharingSelfCheck {
                     + System.lineSeparator());
             return probe;
         } catch (Exception e) {
-            log.warn("写入存储探针失败，跳过本地存储共享性自检: path={}, {}", probe, e.getMessage());
+            log.warn("写入存储探针失败，跳过本地存储共享性自检: path={}", probe, e);
             return null;
         }
     }
@@ -184,7 +184,7 @@ public class StorageSharingSelfCheck {
                     PROBE_TTL_SECONDS, TimeUnit.SECONDS);
             return true;
         } catch (Exception e) {
-            log.warn("登记存储探针失败，跳过本地存储共享性自检: {}", e.getMessage());
+            log.warn("登记存储探针失败，跳过本地存储共享性自检", e);
             return false;
         }
     }
@@ -226,7 +226,7 @@ public class StorageSharingSelfCheck {
             }
             return peers;
         } catch (Exception e) {
-            log.warn("读取存储探针登记失败，跳过本地存储共享性自检: {}", e.getMessage());
+            log.warn("读取存储探针登记失败，跳过本地存储共享性自检", e);
             return null;
         }
     }
@@ -244,7 +244,7 @@ public class StorageSharingSelfCheck {
                 }
                 registerProbe(id, probe);
             } catch (Exception e) {
-                log.warn("续期存储探针失败: {}", e.getMessage());
+                log.warn("续期存储探针失败", e);
             }
         }, PROBE_REFRESH_SECONDS, PROBE_REFRESH_SECONDS, TimeUnit.SECONDS);
     }

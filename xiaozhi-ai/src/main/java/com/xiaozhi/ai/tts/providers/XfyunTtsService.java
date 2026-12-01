@@ -123,7 +123,7 @@ public class XfyunTtsService implements TtsService {
                 //授权失败通过throwable.getMessage()获取对应错误信息
                 @Override
                 public void onFail(WebSocket webSocket, Throwable throwable, Response response) {
-                    log.error("xfyun tts fail，原因：{}", throwable.getMessage());
+                    log.error("讯飞语音合成失败", throwable);
                     recognitionLatch.countDown();
                 }
 

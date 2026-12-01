@@ -87,7 +87,7 @@ public class WebSocketSession extends ChatSession {
      * 不主动断开就会留下一条「连着但永远不出声」的僵尸会话。
      */
     private void handleSendLimitExceeded(SessionLimitExceededException e) {
-        log.warn("下行发送超出限制，关闭会话 - SessionId: {}, 原因: {}", getSessionId(), e.getMessage());
+        log.info("下行发送超出限制，关闭会话 - SessionId: {}, 原因: {}", getSessionId(), e.getMessage());
         close();
     }
 

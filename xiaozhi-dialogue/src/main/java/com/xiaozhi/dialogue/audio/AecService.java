@@ -145,7 +145,7 @@ public class AecService {
                 state.feed.add(timestamp, pcm);
             }
         } catch (Exception e) {
-            log.warn("AEC feedReference 失败 - SessionId: {}: {}", sessionId, e.getMessage());
+            log.warn("AEC feedReference 失败 - SessionId: {}", sessionId, e);
         }
     }
 
@@ -196,7 +196,7 @@ public class AecService {
 
             return aecOutput;
         } catch (Exception e) {
-            log.warn("AEC process 失败 - SessionId: {}: {}", sessionId, e.getMessage());
+            log.warn("AEC process 失败 - SessionId: {}", sessionId, e);
             return micPcm;
         }
     }
@@ -320,7 +320,7 @@ public class AecService {
             try {
                 apm.dispose();
             } catch (Exception e) {
-                log.warn("AEC dispose 失败: {}", e.getMessage());
+                log.warn("AEC dispose 失败", e);
             }
         }
     }

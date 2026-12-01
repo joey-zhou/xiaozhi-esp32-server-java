@@ -48,9 +48,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
                 .addInterceptors(deviceAuthHandshakeInterceptor)
                 .setAllowedOrigins("*");
 
-        log.info("==========================================================");
         log.info("WebSocket服务地址: {}", serverAddressProvider.getWebsocketAddress());
-        log.info("==========================================================");
     }
 
     @Bean

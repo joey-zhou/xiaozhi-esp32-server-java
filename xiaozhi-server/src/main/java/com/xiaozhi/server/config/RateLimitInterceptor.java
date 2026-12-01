@@ -203,7 +203,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return windowCounterRegistry.increment(redisKey, WINDOW) > subject.maxRequests();
         } catch (Exception e) {
             // Redis 异常时放行，不影响正常使用
-            log.error("限流检查异常，已放行: {}", e.getMessage());
+            log.error("限流检查异常，已放行", e);
             return false;
         }
     }
