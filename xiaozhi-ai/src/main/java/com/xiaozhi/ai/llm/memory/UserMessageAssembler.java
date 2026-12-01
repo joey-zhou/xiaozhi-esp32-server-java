@@ -15,17 +15,17 @@ import java.util.Map;
 /**
  * 装配带元数据前缀的 UserMessage。
  *
- * <p>输出格式（F1 约定）：
+ * <p>输出格式：
  * <pre>
- * [2026-04-18T12:35:42][说话人:张三][neutral] 西游记主角是谁?
+ * [2026-04-18T12:35:42][neutral] 西游记主角是谁?
  * </pre>
  *
  * <p>设计原则：
  * <ul>
  *   <li>元数据以 UserMessage 前缀形式送 LLM（非 System Prompt、非 Tool Call），
  *       System Prompt 保持稳定利于前缀 KV cache；每条历史消息自带时空属性。</li>
- *   <li>字段顺序固定：时间戳 → 说话人 → 情绪；任一缺省跳过对应方括号。</li>
- *   <li>时间戳无 key；说话人带 <code>说话人:</code>；情绪无 key（沿用 <code>[neutral]</code> 约定）。</li>
+ *   <li>字段顺序固定：时间戳 → 情绪；任一缺省跳过对应方括号。</li>
+ *   <li>时间戳无 key；情绪无 key（沿用 <code>[neutral]</code> 约定）。</li>
  * </ul>
  *
  * <p>System Prompt 里需有解读规则，见
@@ -45,7 +45,7 @@ public final class UserMessageAssembler {
      * 高阶：根据 UserMessage.metadata 里的时间戳 / {@link MessageMetadataBO} 装配带前缀的新 UserMessage。
      * <ul>
      *   <li>非 UserMessage：原样返回。</li>
-     *   <li>三项元数据全缺：原样返回（兼容无 metadata 的历史老消息）。</li>
+     *   <li>两项元数据全缺：原样返回（兼容无 metadata 的历史老消息）。</li>
      * </ul>
      */
     public static Message assemble(Message m) {

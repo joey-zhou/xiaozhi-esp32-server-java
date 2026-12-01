@@ -60,7 +60,7 @@ class MessageConvertTest {
     @Test
     void messagesWithoutAttachmentsHaveNone() {
         MessageProjection projection = new MessageProjection();
-        projection.setMetadata("{\"speaker\":\"小明\"}");
+        projection.setMetadata("{\"emotion\":\"happy\"}");
 
         assertThat(convert.toResp(projection).getAttachments()).isNull();
         assertThat(convert.toResp(new MessageProjection()).getAttachments()).isNull();

@@ -20,7 +20,7 @@ public class MessageDO extends BaseDO {
     private String sender;
     private String message;
     /**
-     * UserMessage 附加元数据的 JSON 序列化字符串（speaker/emotion 等）。
+     * UserMessage 附加元数据的 JSON 序列化字符串（emotion/attachments 等）。
      * 仅 sender=user 的行可能有值，其他为 null。
      */
     private String metadata;

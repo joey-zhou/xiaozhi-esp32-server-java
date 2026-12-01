@@ -170,7 +170,7 @@ public class Conversation extends ConversationIdentifier {
 
     /**
      * 角色系统提示词：角色设定、设备对话约束、位置。只放会话期内稳定的内容，System Prompt 会话内必须保持不变；
-     * 逐条消息的元数据（时间戳、说话人、情绪）由 UserMessageAssembler 拼在每条 UserMessage 前缀里。
+     * 逐条消息的元数据（时间戳、情绪）由 UserMessageAssembler 拼在每条 UserMessage 前缀里。
      */
     public SystemMessage roleSystemMessage(ConversationContext context) {
         String roleSection = StringUtils.hasText(roleDesc)

@@ -30,7 +30,7 @@ class RoleSystemPromptTest {
 
         assertThat(text).startsWith("用户主要通过语音设备和你交谈");
         assertThat(text).doesNotContain("角色设定：").doesNotContain("当前位置：");
-        assertThat(text).contains("[yyyy-MM-ddTHH:mm:ss]").contains("[neutral]").doesNotContain("说话人");
+        assertThat(text).contains("[yyyy-MM-ddTHH:mm:ss]").contains("[neutral]");
         assertThat(text).contains("不用括号写动作");
     }
 

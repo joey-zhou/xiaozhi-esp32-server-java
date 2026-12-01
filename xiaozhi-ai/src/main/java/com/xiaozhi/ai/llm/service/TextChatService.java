@@ -101,7 +101,7 @@ public class TextChatService {
         ChatModel chatModel = chatModelFactory.getChatModel(role);
 
         // 裸文本 UserMessage + 时间戳 metadata；Conversation 投影层会在送 LLM 前拼出 [时间戳] 文本 的前缀。
-        // 无 speaker/emotion，故不挂 MessageMetadataBO。
+        // 无情绪等额外元数据，故不挂 MessageMetadataBO。
         Instant userInstant = DateUtils.toInstant(userCreatedAt);
         UserMessage userMessage = new UserMessage(userText);
         MessageTimeMetadata.setTimeMillis(userMessage, userInstant);
