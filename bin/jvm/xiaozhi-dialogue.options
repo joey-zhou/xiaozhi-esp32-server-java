@@ -1,0 +1,5 @@
+-Xms512m
+-Xmx768m
+-XX:MaxDirectMemorySize=256m
+-Dsherpa_onnx.native.path=lib
+-Djava.library.path=lib

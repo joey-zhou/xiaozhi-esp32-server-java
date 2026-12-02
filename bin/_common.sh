@@ -235,8 +235,9 @@ start_service() {
   # cd 到 ROOT_DIR 启动，确保:
   #   1. Logback 配置中的 ./logs 写到 $ROOT_DIR/logs/
   #   2. application.yml 中 lib/, models/silero_vad.onnx 等相对路径解析正确
+  # JVM 参数与镜像共用 bin/jvm 下的参数文件
   ( cd "$ROOT_DIR" && exec nohup "$java_bin" \
-      -Djava.library.path="$ROOT_DIR/lib" \
+      @"$ROOT_DIR/bin/jvm/$name.options" \
       -jar "$jar" \
       --spring.profiles.active="$profile" \
       >> "$LOGS_DIR/$name.out" 2>&1 ) &

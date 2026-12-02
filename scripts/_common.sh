@@ -6,12 +6,19 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
-# ---- 版本配置 ----
-# SHERPA_VERSION 是 native 库版本，需与 pom.xml 里 sherpa-onnx.version 的 Java 绑定版本保持兼容，
-# 两边升级要一起做，否则 JNI 符号对不上会在运行时报 UnsatisfiedLinkError
-SHERPA_VERSION="1.12.23"
-ONNXRUNTIME_VERSION="1.23.2"
-VOSK_VERSION="0.3.45"
+# ---- 版本配置：本地库版本只在 pom.xml 登记，这里读出来 ----
+pom_property() {
+    local value
+    value="$(sed -n "s:.*<$1>\(.*\)</$1>.*:\1:p" "${PROJECT_DIR}/pom.xml" | head -1)"
+    if [ -z "$value" ]; then
+        echo "pom.xml 里找不到 $1" >&2
+        exit 1
+    fi
+    echo "$value"
+}
+SHERPA_VERSION="$(pom_property sherpa-onnx.native.version)" || exit 1
+ONNXRUNTIME_VERSION="$(pom_property onnxruntime.version)" || exit 1
+VOSK_VERSION="$(pom_property vosk.version)" || exit 1
 
 # ---- 公共目录 ----
 LIB_DIR="${PROJECT_DIR}/lib"

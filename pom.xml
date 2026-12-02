@@ -67,6 +67,7 @@
         <coze.version>0.4.2</coze.version>
         <thumbnailator.version>0.4.21</thumbnailator.version>
         <sherpa-onnx.version>1.12.21</sherpa-onnx.version>
+        <sherpa-onnx.native.version>1.12.23</sherpa-onnx.native.version>
         <jlayer.version>1.0.1</jlayer.version>
         <!-- fastjson/Java-WebSocket 由讯飞SDK、tts-edge-java 传递引入且被代码直接 import，这里显式声明版本以便升级/锁版本 -->
         <fastjson.version>1.2.83</fastjson.version>

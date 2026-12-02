@@ -234,14 +234,14 @@ function Start-XzService {
     Write-XzInfo "  java: $javaBin"
     if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir | Out-Null }
 
-    $libPath = Join-Path $RootDir 'lib'
+    $optionsFile = Join-Path $RootDir "bin\jvm\$Name.options"
     $outFile = Join-Path $LogsDir "$Name.out"
 
     # 在 $RootDir 启动，确保:
     #   1. Logback 配置中的 .\logs 写到 $RootDir\logs\
     #   2. application.yml 中 lib\, models\silero_vad.onnx 等相对路径解析正确
     $proc = Start-Process -FilePath $javaBin `
-        -ArgumentList @("-Djava.library.path=$libPath", '-jar', $jar, "--spring.profiles.active=$SpringProfile") `
+        -ArgumentList @("`"@$optionsFile`"", '-jar', "`"$jar`"", "--spring.profiles.active=$SpringProfile") `
         -WorkingDirectory $RootDir `
         -RedirectStandardOutput $outFile `
         -RedirectStandardError "$outFile.err" `

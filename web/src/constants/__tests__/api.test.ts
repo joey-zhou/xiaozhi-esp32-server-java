@@ -45,8 +45,8 @@ describe('用户名/密码约束对齐后端校验注解', () => {
     expect(VALIDATION_RULES.PASSWORD_PATTERN.test(`${'a'.repeat(20)}1`)).toBe(false)
   })
 
-  // 真源 xiaozhi-common/.../req/UserRegisterReq.java:37 @Pattern(regexp = "^1[3-9]\\d{9}$")
-  it('手机号正则与 UserRegisterReq.tel 的 @Pattern 一致', () => {
+  // 真源 xiaozhi-common/.../annotation/Tel.java @Pattern(regexp = "^1[3-9]\\d{9}$")
+  it('手机号正则与 @Tel 一致', () => {
     expect(VALIDATION_RULES.PHONE_PATTERN.source).toBe('^1[3-9]\\d{9}$')
   })
 })

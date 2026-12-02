@@ -116,13 +116,11 @@ ENV TZ=Asia/Shanghai
 FROM runtime-base AS server
 
 COPY --from=builder /build/xiaozhi-server/target/xiaozhi-server-*.jar /app/xiaozhi-server.jar
+COPY bin/jvm/xiaozhi-server.options /app/xiaozhi-server.options
 
 RUN echo '#!/bin/bash\n\
 echo "Starting xiaozhi-server"\n\
-java -Xms512m -Xmx1024m -XX:MaxDirectMemorySize=256m \\\n\
-  -Dsherpa_onnx.native.path=/app/lib \\\n\
-  -Djava.library.path=/app/lib \\\n\
-  -jar /app/xiaozhi-server.jar\n\
+java @/app/xiaozhi-server.options -jar /app/xiaozhi-server.jar\n\
 ' > /app/start.sh && chmod +x /app/start.sh
 
 CMD ["/bin/bash", "/app/start.sh"]
@@ -134,13 +132,11 @@ CMD ["/bin/bash", "/app/start.sh"]
 FROM runtime-base AS dialogue
 
 COPY --from=builder /build/xiaozhi-dialogue/target/xiaozhi-dialogue-*-exec.jar /app/xiaozhi-dialogue.jar
+COPY bin/jvm/xiaozhi-dialogue.options /app/xiaozhi-dialogue.options
 
 RUN echo '#!/bin/bash\n\
 echo "Starting xiaozhi-dialogue"\n\
-java -Xms512m -Xmx768m -XX:MaxDirectMemorySize=256m \\\n\
-  -Dsherpa_onnx.native.path=/app/lib \\\n\
-  -Djava.library.path=/app/lib \\\n\
-  -jar /app/xiaozhi-dialogue.jar\n\
+java @/app/xiaozhi-dialogue.options -jar /app/xiaozhi-dialogue.jar\n\
 ' > /app/start.sh && chmod +x /app/start.sh
 
 CMD ["/bin/bash", "/app/start.sh"]

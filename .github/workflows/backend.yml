@@ -15,6 +15,9 @@ on:
       - 'web/src/constants/api.ts'
       - 'web/src/utils/fileValidators.ts'
       - '.github/workflows/docker.yml'
+      # LaunchOptionsContractTest 读镜像与启动脚本
+      - 'Dockerfile-server'
+      - 'bin/**'
       - '.github/workflows/backend.yml'
   pull_request:
     paths:
@@ -26,6 +29,9 @@ on:
       - 'web/src/constants/api.ts'
       - 'web/src/utils/fileValidators.ts'
       - '.github/workflows/docker.yml'
+      # LaunchOptionsContractTest 读镜像与启动脚本
+      - 'Dockerfile-server'
+      - 'bin/**'
       - '.github/workflows/backend.yml'
   workflow_dispatch:
 

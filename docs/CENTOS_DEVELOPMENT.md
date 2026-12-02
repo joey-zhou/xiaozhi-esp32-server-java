@@ -114,7 +114,7 @@ After=network.target
 WorkingDirectory=/opt/xiaozhi-esp32-server-java
 Environment=SPRING_PROFILES_ACTIVE=prod
 Environment=XIAOZHI_DEVICE_AUTH_SECRET=换成自己的随机值
-ExecStart=/usr/bin/java -Djava.library.path=/opt/xiaozhi-esp32-server-java/lib \
+ExecStart=/usr/bin/java @/opt/xiaozhi-esp32-server-java/bin/jvm/xiaozhi-server.options \
   -jar /opt/xiaozhi-esp32-server-java/xiaozhi-server/target/xiaozhi-server-6.0.0.jar
 Restart=always
 
@@ -122,7 +122,7 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-`xiaozhi-dialogue` 照抄一份换成 `xiaozhi-dialogue/target/xiaozhi-dialogue-*-exec.jar`，
+`xiaozhi-dialogue` 照抄一份，参数文件换成 `bin/jvm/xiaozhi-dialogue.options`、jar 换成 `xiaozhi-dialogue/target/xiaozhi-dialogue-*-exec.jar`，
 **两个服务的 `XIAOZHI_DEVICE_AUTH_SECRET` 必须一致**。
 
 ## 7. 访问
