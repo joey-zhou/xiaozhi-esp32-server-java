@@ -314,7 +314,6 @@ public class OpusProcessor {
             dec.setGain(0);
             return dec;
         } catch (OpusException e) {
-            log.error("创建解码器失败", e);
             throw new RuntimeException("创建解码器失败", e);
         }
     }
@@ -344,7 +343,6 @@ public class OpusProcessor {
 
             return enc;
         } catch (OpusException e) {
-            log.error("创建编码器失败: 采样率={}, 通道={}", SAMPLE_RATE, CHANNELS, e);
             throw new RuntimeException("创建编码器失败", e);
         }
     }

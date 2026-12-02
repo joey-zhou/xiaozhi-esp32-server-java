@@ -17,9 +17,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-import lombok.extern.slf4j.Slf4j;
-
-@Slf4j
 @Component
 public class AliyunTokenProvider implements TokenProvider {
 
@@ -62,7 +59,6 @@ public class AliyunTokenProvider implements TokenProvider {
             }
             return new TokenCache(token, expireTimeSeconds * 1000L);
         } catch (ClientException e) {
-            log.error("调用阿里云API失败: {}", e.getMessage(), e);
             throw new OperationFailedException("调用阿里云API失败: " + e.getMessage(), e);
         } catch (Exception e) {
             throw new OperationFailedException("获取阿里云Token失败: " + e.getMessage(), e);

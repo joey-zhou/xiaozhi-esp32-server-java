@@ -103,8 +103,8 @@ public class InactiveSessionChecker {
             return;
         }
 
-        log.info("会话 {} 已经 {} 秒没有有效活动，发送超时提示并自动关闭",
-                session.getSessionId(), inactiveDuration.getSeconds());
+        log.info("会话已 {} 秒没有有效活动，发送超时提示并关闭 - SessionId: {}",
+                inactiveDuration.getSeconds(), session.getSessionId());
         session.clearAudioSinks();
 
         // 告别语要查 TTS 缓存（可能连带 MySQL/OSS 下载），挪到虚拟线程；
@@ -120,7 +120,7 @@ public class InactiveSessionChecker {
                     persona.sendFarewell(timeoutMessages.get());
                     return;
                 } catch (Exception e) {
-                    log.warn("会话 {} 发送超时提示失败，直接关闭会话", session.getSessionId(), e);
+                    log.warn("发送超时提示失败，直接关闭会话 - SessionId: {}", session.getSessionId(), e);
                 }
             }
             sessionManager.closeSession(session);
@@ -140,7 +140,7 @@ public class InactiveSessionChecker {
             // 走 pipeline 一次性刷新，避免会话数变多后逐个同步请求 Redis 拖慢调度线程
             deviceRegistry.refreshAll(deviceIds);
         } catch (Exception e) {
-            log.error("批量刷新设备注册心跳失败，设备数: {}", deviceIds.size(), e);
+            log.warn("批量刷新设备注册心跳失败，设备数: {}", deviceIds.size(), e);
         }
     }
 }

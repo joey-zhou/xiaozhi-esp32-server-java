@@ -1,5 +1,6 @@
 package com.xiaozhi.ai.tts;
 
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.util.retry.Retry;
 
@@ -12,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * 厂商内重试的唯一定义：次数与间隔全部 provider 共用，外层不再套重试。
  */
+@Slf4j
 public final class TtsRetryPolicy {
 
     /** 含首次 */
@@ -42,6 +44,7 @@ public final class TtsRetryPolicy {
                 last = e;
             }
             if (attempt < MAX_ATTEMPTS) {
+                log.warn("语音合成第{}次失败，稍后重试", attempt, last);
                 Thread.sleep(DELAY_MS);
             }
         }
@@ -62,7 +65,9 @@ public final class TtsRetryPolicy {
             return source
                     .doOnNext(item -> emitted.set(true))
                     .retryWhen(Retry.fixedDelay(MAX_ATTEMPTS - 1, Duration.ofMillis(DELAY_MS))
-                            .filter(error -> !emitted.get()));
+                            .filter(error -> !emitted.get())
+                            .doBeforeRetry(signal -> log.warn("流式语音合成第{}次失败，稍后重试",
+                                    signal.totalRetries() + 1, signal.failure())));
         });
     }
 }

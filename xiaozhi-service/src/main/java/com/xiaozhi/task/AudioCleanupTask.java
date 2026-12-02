@@ -59,7 +59,6 @@ public class AudioCleanupTask {
         }
 
         int retentionDays = AudioUtils.AUDIO_RETENTION_DAYS;
-        log.info("========== 开始执行音频文件清理任务（保留{}天）==========", retentionDays);
         LocalDate expireDate = DateUtils.today().minusDays(retentionDays);
         int deletedDirs = 0;
 
@@ -80,7 +79,7 @@ public class AudioCleanupTask {
             log.error("音频文件清理任务执行失败", e);
         }
 
-        log.info("========== 音频文件清理完成，共清理{}个目录 ==========", deletedDirs);
+        log.info("音频文件清理完成：保留{}天，删除{}个目录", retentionDays, deletedDirs);
     }
 
     // ---- 对话录音清理（凌晨1点半）----
@@ -96,9 +95,8 @@ public class AudioCleanupTask {
 
     private void doPurgeExpiredMessageAudio() {
         int retentionDays = AudioUtils.AUDIO_RETENTION_DAYS;
-        log.info("========== 开始清理过期对话录音（保留{}天）==========", retentionDays);
         int purged = messageService.purgeExpiredAudio(retentionDays, BATCH_SIZE);
-        log.info("========== 过期对话录音清理完成，共{}条 ==========", purged);
+        log.info("过期对话录音清理完成：保留{}天，清理{}条", retentionDays, purged);
     }
 
 }

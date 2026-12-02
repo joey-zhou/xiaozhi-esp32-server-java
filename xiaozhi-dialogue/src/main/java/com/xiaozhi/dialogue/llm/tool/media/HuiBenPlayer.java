@@ -78,7 +78,7 @@ public class HuiBenPlayer  {
             session.getPlayer().play(speechFlux);
 
         } catch (Exception e) {
-            log.error("处理音频时发生错误 ", e);
+            log.error("播放绘本音频出错 - SessionId: {}", session.getSessionId(), e);
         }
     }
 
@@ -98,14 +98,14 @@ public class HuiBenPlayer  {
 
             try (Response response = okHttpClient.newCall(request).execute()) {
                 if (!response.isSuccessful()) {
-                    log.error("获取绘本信息失败，响应码: {}", response.code());
+                    log.warn("获取绘本信息失败，响应码: {}", response.code());
                     return null;
                 }
 
                 // 解析响应
                 String responseBody = response.body() != null ? response.body().string() : null;
                 if (responseBody == null) {
-                    log.error("获取绘本信息失败，响应体为空");
+                    log.warn("获取绘本信息失败，响应体为空");
                     return null;
                 }
 
@@ -115,7 +115,7 @@ public class HuiBenPlayer  {
                 return result;
             }
         } catch (Exception e) {
-            log.error("获取绘本信息时发生错误", e);
+            log.warn("获取绘本信息出错", e);
             return null;
         }
     }
@@ -148,7 +148,7 @@ public class HuiBenPlayer  {
 
             try (Response response = okHttpClient.newCall(request).execute()) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    log.error("下载文件失败，响应码: {}", response.code());
+                    log.warn("下载绘本音频失败，响应码: {}", response.code());
                     return null;
                 }
 
@@ -159,7 +159,7 @@ public class HuiBenPlayer  {
                 return outputPath;
             }
         } catch (Exception e) {
-            log.error("下载文件时发生错误", e);
+            log.warn("下载绘本音频出错", e);
             return null;
         }
     }

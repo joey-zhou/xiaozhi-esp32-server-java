@@ -112,7 +112,7 @@ public class XfyunTtsService implements TtsService {
                         succeeded.set(true);
 
                     } catch (Exception e) {
-                        log.error("写入音频文件失败", e);
+                        log.warn("写入讯飞合成的音频文件失败", e);
                         throw new TtsFailedException("写入音频文件失败", e);
                     } finally {
                         // 最后确保countDown被调用
@@ -123,19 +123,18 @@ public class XfyunTtsService implements TtsService {
                 //授权失败通过throwable.getMessage()获取对应错误信息
                 @Override
                 public void onFail(WebSocket webSocket, Throwable throwable, Response response) {
-                    log.error("讯飞语音合成失败", throwable);
+                    log.warn("讯飞语音合成失败", throwable);
                     recognitionLatch.countDown();
                 }
 
                 //业务失败通过ttsResponse获取错误码和错误信息
                 @Override
                 public void onBusinessFail(WebSocket webSocket, TtsResponse ttsResponse) {
-                    log.error(ttsResponse.toString());
+                    log.warn("讯飞语音合成返回业务错误: {}", ttsResponse);
                     recognitionLatch.countDown();
                 }
             });
         } catch (Exception e) {
-            log.error("发送TTS请求时发生错误", e);
             recognitionLatch.countDown();
             throw new Exception("发送TTS请求失败", e);
         }

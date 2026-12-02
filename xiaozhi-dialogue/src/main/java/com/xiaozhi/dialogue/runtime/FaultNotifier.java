@@ -67,7 +67,7 @@ public class FaultNotifier {
             return false;
         }
         String text = notice.pick();
-        log.info("播放故障提示 - SessionId: {}, 类别: {}, 内容: {}", session.getSessionId(), notice, text);
+        log.info("播放故障提示，类别: {}，内容: {} - SessionId: {}", notice, text, session.getSessionId());
         Persona persona = session.getPersona();
         if (persona != null) {
             persona.say(text);

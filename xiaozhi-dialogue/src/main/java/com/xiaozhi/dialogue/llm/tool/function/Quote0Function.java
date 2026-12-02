@@ -65,12 +65,12 @@ public class Quote0Function implements ToolsGlobalRegistry.GlobalFunction {
                             if (response.isSuccessful()) {
                                 return "墨水屏信息更新成功";
                             } else {
-                                log.error("墨水屏更新失败，HTTP状态码: {}", response.code());
+                                log.warn("墨水屏更新失败，HTTP 状态码: {}", response.code());
                                 return "墨水屏更新失败，状态码: " + response.code();
                             }
                         }
                     } catch (Exception e) {
-                        log.error("墨水屏更新异常", e);
+                        log.warn("墨水屏更新出错", e);
                         return "墨水屏更新异常: " + e.getMessage();
                     }
                 })

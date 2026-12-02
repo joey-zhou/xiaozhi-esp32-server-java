@@ -99,7 +99,7 @@ public class SummaryServiceImpl implements SummaryService {
         } catch (DuplicateKeyException e) {
             // 主键是设备、角色加批次最后一条消息的时间：同一段历史被两个对话实例各压缩了一次
             // （两个标签页续接同一会话、重连时上一实例还在收尾），先到的那份已经落库，这份不必再存，也不算失败
-            log.info("摘要已由另一个对话实例保存，跳过: deviceId={}, roleId={}, lastMessageTimestamp={}",
+            log.debug("摘要已由另一个对话实例保存，跳过: deviceId={}, roleId={}, lastMessageTimestamp={}",
                 summaryDO.getDeviceId(), summaryDO.getRoleId(), summaryDO.getLastMessageTimestamp());
         }
     }

@@ -62,14 +62,13 @@ public class VerifyCodeAppService {
             String content = "尊敬的用户您好!您的验证码为:<h3>" + code + "</h3>如不是您操作,请忽略此邮件.(有效期" + VerifyCodeBO.VALID_MINUTES + "分钟)";
             boolean success = smtpEmailSender.send(email, subject, content, "小智物联网管理平台");
             if (!success) {
-                log.error("邮箱验证码发送失败: {}", maskEmail(email));
                 throw new OperationFailedException("邮件发送失败，请检查邮箱配置");
             }
             log.info("邮箱验证码发送成功: {}", maskEmail(email));
         } catch (OperationFailedException e) {
             throw e;
         } catch (Exception e) {
-            log.error("发送邮箱验证码异常: {}", e.getMessage(), e);
+            log.error("发送邮箱验证码异常", e);
             throw new OperationFailedException("发送失败，请稍后重试");
         }
     }
@@ -98,14 +97,13 @@ public class VerifyCodeAppService {
         try {
             boolean success = aliyunSmsSender.sendVerificationCode(tel, code);
             if (!success) {
-                log.error("短信验证码发送失败: {}", maskPhone(tel));
                 throw new OperationFailedException("短信发送失败，请稍后重试");
             }
             log.info("短信验证码发送成功: {}", maskPhone(tel));
         } catch (OperationFailedException e) {
             throw e;
         } catch (Exception e) {
-            log.error("发送短信验证码异常: {}", e.getMessage(), e);
+            log.error("发送短信验证码异常", e);
             throw new OperationFailedException("短信发送失败，请联系管理员");
         }
     }

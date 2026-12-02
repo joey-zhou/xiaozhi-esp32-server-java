@@ -122,7 +122,7 @@ public class FunASRSttService implements SttService {
         audioSink.subscribe(
             data -> audioQueue.offer(data),
             error -> {
-                log.error("音频流处理错误", error);
+                log.warn("音频流处理错误", error);
                 isCompleted.set(true);
             },
             () -> isCompleted.set(true)
@@ -144,7 +144,7 @@ public class FunASRSttService implements SttService {
                             try {
                                 audioChunk = audioQueue.poll(QUEUE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
                             } catch (InterruptedException e) {
-                                log.warn("音频数据队列等待被中断", e);
+                                log.debug("音频数据队列等待被中断");
                                 Thread.currentThread().interrupt(); // 重新设置中断标志
                                 break;
                             }
@@ -170,7 +170,7 @@ public class FunASRSttService implements SttService {
                             send(SPEAKING_END);
                         }
                     } catch (Exception e) {
-                        log.error("发送音频数据时发生错误", e);
+                        log.warn("发送音频数据时发生错误", e);
                     }
                 });
             }
@@ -199,7 +199,7 @@ public class FunASRSttService implements SttService {
 
             @Override
             public void onClose(int code, String reason, boolean remote) {
-                log.info("FunASR WS关闭，原因：{}", reason);
+                log.debug("FunASR 连接关闭，原因：{}", reason);
                 // 连接关闭时，离线修正结果已全部收到，设置最终结果
                 finalResult.set(offlineResult.toString());
                 recognitionLatch.countDown();
@@ -207,7 +207,7 @@ public class FunASRSttService implements SttService {
 
             @Override
             public void onError(Exception ex) {
-                log.error("FunASR WS错误", ex);
+                log.warn("FunASR 连接出错", ex);
                 failureReason.set(SttResult.FAILURE_UPSTREAM_ERROR);
                 // 先设置已有的结果，再释放锁，避免主线程读到空结果
                 finalResult.set(offlineResult.toString());

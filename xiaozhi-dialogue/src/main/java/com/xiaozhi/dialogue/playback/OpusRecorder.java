@@ -177,7 +177,7 @@ public class OpusRecorder {
         Persona persona = session.getPersona();
         try {
             file.close();
-            log.info("Opus音频文件已生成: {}", closedKey);
+            log.debug("Opus音频文件已生成: {}", closedKey);
         } catch (Exception e) {
             log.error("无法关闭Opus音频文件: {}", closedKey, e);
             return;

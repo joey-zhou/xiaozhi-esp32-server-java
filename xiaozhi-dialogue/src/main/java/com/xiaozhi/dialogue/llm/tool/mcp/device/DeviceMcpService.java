@@ -159,7 +159,7 @@ public class DeviceMcpService {
 
         DeviceMcpMessage result = sendMcpRequest(chatSession, message);
         if (result != null) {
-            log.debug("SessionId: {}, 设备 MCP 初始化完成", chatSession.getSessionId());
+            log.debug("设备 MCP 初始化完成 - SessionId: {}", chatSession.getSessionId());
             return result;
         }
         return null;
@@ -206,8 +206,8 @@ public class DeviceMcpService {
 
         Map<String, Object> payloadResult = result.getPayload().getResult();
         if (payloadResult == null) {
-            log.warn("SessionId: {}, MCP tools/list 返回错误应答，跳过本次工具注册: {}",
-                    chatSession.getSessionId(), result.getPayload().getError());
+            log.warn("设备 MCP tools/list 返回错误，跳过本次工具注册: {} - SessionId: {}",
+                    result.getPayload().getError(), chatSession.getSessionId());
             return collectedNames;
         }
 
@@ -220,15 +220,15 @@ public class DeviceMcpService {
         int toolsCount = chatSession.getToolCallbacks().size();
         int remaining = maxToolsCount - toolsCount;
         if (remaining <= 0) {
-            log.warn("SessionId: {}, 工具数已达上限({})，本页 {} 个工具全部丢弃",
-                    chatSession.getSessionId(), maxToolsCount, tools.size());
+            log.warn("工具数已达上限({})，本页 {} 个工具全部丢弃 - SessionId: {}",
+                    maxToolsCount, tools.size(), chatSession.getSessionId());
             return collectedNames;
         }
         // 超出上限时只截断到剩余额度，尽量装下能装的部分，而不是整页丢弃
         boolean truncated = tools.size() > remaining;
         if (truncated) {
-            log.warn("SessionId: {}, 工具数超过上限({})，本页仅保留前 {} 个，丢弃 {} 个",
-                    chatSession.getSessionId(), maxToolsCount, remaining, tools.size() - remaining);
+            log.warn("工具数超过上限({})，本页仅保留前 {} 个，丢弃 {} 个 - SessionId: {}",
+                    maxToolsCount, remaining, tools.size() - remaining, chatSession.getSessionId());
             tools = tools.subList(0, remaining);
         }
 
@@ -264,7 +264,7 @@ public class DeviceMcpService {
                             return callOutcome.failureReason();
                         }
                         DeviceMcpMessage resp = callOutcome.response();
-                        log.info("SessionId: {}, 设备 MCP 工具调用返回: {}", chatSession.getSessionId(), resp);
+                        log.debug("设备 MCP 工具调用返回: {} - SessionId: {}", resp, chatSession.getSessionId());
                         Map<String, Object> callResult = resp.getPayload().getResult();
                         if (callResult == null || isError(callResult)) {
                             return deviceErrorMessage(resp);
@@ -308,9 +308,9 @@ public class DeviceMcpService {
         try {
             deviceWriter.updateMcpList(deviceId, mcpList);
             chatSession.getDevice().setMcpList(mcpList);
-            log.info("DeviceId: {}, 设备工具清单已更新: {}", deviceId, mcpList);
+            log.debug("设备工具清单已更新: {} - DeviceId: {}", mcpList, deviceId);
         } catch (Exception e) {
-            log.warn("DeviceId: {}, 设备工具清单落库失败", deviceId, e);
+            log.warn("设备工具清单落库失败 - DeviceId: {}", deviceId, e);
         }
     }
 
@@ -402,13 +402,13 @@ public class DeviceMcpService {
         Long id = mcpMessage.getPayload().getId();
         // 连接已断就不必等满超时，发送本身不抛异常，等下去只是白等
         if (!chatSession.isOpen()) {
-            log.warn("SessionId: {}, 连接已关闭，设备指令未下发, id: {}", chatSession.getSessionId(), id);
+            log.warn("连接已关闭，设备指令未下发，id: {} - SessionId: {}", id, chatSession.getSessionId());
             return new McpCallResult(null, "设备连接不可用，指令没有下发成功。请告诉用户设备当前无法控制");
         }
         // 池子里已经有足够多的线程在等设备了，再压进来只会挤掉同一个池上的 TTS 下行
         if (!inFlightPermits.tryAcquire()) {
-            log.warn("SessionId: {}, 并发设备指令已达上限 {}, 本次未下发, id: {}",
-                    chatSession.getSessionId(), maxConcurrentRequests, id);
+            log.warn("并发设备指令已达上限 {}，本次未下发，id: {} - SessionId: {}",
+                    maxConcurrentRequests, id, chatSession.getSessionId());
             return new McpCallResult(null, "同时执行的设备指令太多，这一条没有下发。请告诉用户稍后再试");
         }
         CompletableFuture<DeviceMcpMessage> future = new CompletableFuture<>();
@@ -421,15 +421,15 @@ public class DeviceMcpService {
             chatSession.sendTextMessage(JsonUtil.toJson(mcpMessage));
             return new McpCallResult(future.get(mcpRequestTimeoutSeconds, TimeUnit.SECONDS), null);
         } catch (TimeoutException e) {
-            log.warn("SessionId: {}, 设备指令等待超时, id: {}", chatSession.getSessionId(), id);
+            log.warn("设备指令等待超时，id: {} - SessionId: {}", id, chatSession.getSessionId());
             return new McpCallResult(null,
                     "设备在" + mcpRequestTimeoutSeconds + "秒内没有响应，可能不在线或正忙。可以稍后重试，或者告诉用户这次没能执行");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.warn("SessionId: {}, 设备指令被中断, id: {}", chatSession.getSessionId(), id);
+            log.warn("设备指令被中断，id: {} - SessionId: {}", id, chatSession.getSessionId());
             return new McpCallResult(null, "本次设备指令被中断，没有执行");
         } catch (Exception e) {
-            log.error("SessionId: {}, 设备指令下发失败, id: {}", chatSession.getSessionId(), id, e);
+            log.warn("设备指令下发失败，id: {} - SessionId: {}", id, chatSession.getSessionId(), e);
             return new McpCallResult(null, "设备连接不可用，指令没有下发成功。请告诉用户设备当前无法控制");
         } finally {
             pendingRequests.remove(id);

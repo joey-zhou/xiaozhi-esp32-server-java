@@ -162,7 +162,6 @@ public class XingHuoChatModel implements ChatModel {
                 call.enqueue(new Callback() {
                     @Override
                     public void onFailure(Call call, IOException e) {
-                        log.error("星火API流式请求失败", e);
                         sink.error(e);
                     }
 
@@ -217,14 +216,12 @@ public class XingHuoChatModel implements ChatModel {
                                 dispatchToolCalls(new ArrayList<>(toolCallsAccumulator.values()), sink, prompt);
                             }
                         } catch (Exception e) {
-                            log.error("处理流式响应失败", e);
                             sink.error(e);
                         }
                     }
                 });
                 
             } catch (Exception e) {
-                log.error("星火大模型流式调用失败", e);
                 sink.error(e);
             }
         });
@@ -316,7 +313,7 @@ public class XingHuoChatModel implements ChatModel {
             }
             
         } catch (Exception e) {
-            log.error("解析流式响应失败: {}", jsonData, e);
+            log.warn("解析星火流式响应失败，跳过这一行: {}", jsonData, e);
         }
     }
     
@@ -386,7 +383,7 @@ public class XingHuoChatModel implements ChatModel {
                 }
             }
         } catch (Exception e) {
-            log.error("累积工具调用失败", e);
+            log.warn("累积星火工具调用失败，跳过这一段", e);
         }
     }
 
@@ -476,7 +473,6 @@ public class XingHuoChatModel implements ChatModel {
                 }
             }
         } catch (Exception e) {
-            log.error("处理工具调用失败", e);
             sink.error(e);
         }
     }
@@ -549,7 +545,7 @@ public class XingHuoChatModel implements ChatModel {
                         }
                     }
                 } catch (Exception e) {
-                    log.warn("添加工具定义失败: {}", e.getMessage(), e);
+                    log.warn("添加工具定义失败，跳过这个工具", e);
                 }
             });
             

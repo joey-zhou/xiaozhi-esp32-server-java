@@ -84,7 +84,6 @@ public class XfyunSttService implements SttService {
                 for (int i = start; i <= end && i < resultSegments.size(); i++) {
                     resultSegments.get(i).setDeleted(true);
                 }
-                // log.info("替换操作，服务端返回结果为：" + textObject);
             }
 
             // 通用逻辑，添加当前文本到结果列表
@@ -207,15 +206,14 @@ public class XfyunSttService implements SttService {
                                             log.debug("xfyun开始发送音频首帧");
                                             frameQueue.offer(buildFirstFrame(chunk, chunk.length));
                                         } else {
-                                            // log.debug("xfyun继续发送音频帧");
                                             frameQueue.offer(buildContinueFrame(chunk, chunk.length));
                                         }
                                     } catch (Exception e) {
-                                        log.error("发送音频帧失败", e);
+                                        log.warn("发送音频帧失败", e);
                                     }
                                 },
                                 error -> {
-                                    log.error("音频流错误", error);
+                                    log.warn("音频流错误", error);
                                 },
                                 () -> {
                                     if (isClosed.get()) return;
@@ -258,7 +256,7 @@ public class XfyunSttService implements SttService {
 
             @Override
             public void onFailure(WebSocket webSocket, Throwable t, Response response) {
-                log.error("流式识别失败", t);
+                log.warn("流式识别失败", t);
                 wsClose(webSocketRef, isClosed); // 显式关闭
                 isClosed.set(true);
                 webSocketRef.set(null);
@@ -286,7 +284,7 @@ public class XfyunSttService implements SttService {
                         }
                     }
                 } catch (Exception e) {
-                    log.error("发送音频帧失败", e);
+                    log.warn("发送音频帧失败", e);
                 }
             }
         });

@@ -159,7 +159,7 @@ public class Conversation extends ConversationIdentifier {
     private void dropLeadingOrphans() {
         int orphans = MessageGroups.leadingOrphanSize(messages);
         if (orphans > 0) {
-            log.info("{}加载的历史从对话组中间开始，丢弃开头{}条无主消息", getOwnerId(), orphans);
+            log.debug("{}加载的历史从对话组中间开始，丢弃开头{}条无主消息", getOwnerId(), orphans);
             messages.subList(0, orphans).clear();
         }
     }
@@ -436,14 +436,14 @@ public class Conversation extends ConversationIdentifier {
         try {
             newSummary = summarizer.summarize(previous, batch);
         } catch (Exception | LinkageError e) {
-            log.error("{}对话摘要失败，本批消息保留在上下文里", getOwnerId(), e);
+            log.warn("{}对话摘要失败，本批消息保留在上下文里", getOwnerId(), e);
             synchronized (this) {
                 consecutiveFailures++;
                 long delaySeconds = Math.min(
                         RETRY_BASE_DELAY.getSeconds() << Math.min(consecutiveFailures - 1, 10),
                         RETRY_MAX_DELAY.getSeconds());
                 nextRetryAt = DateUtils.instant().plusSeconds(delaySeconds);
-                log.warn("{}对话摘要连续失败{}次，{}秒后才允许下一次重试", getOwnerId(), consecutiveFailures, delaySeconds);
+                log.info("{}对话摘要连续失败{}次，{}秒后才允许下一次重试", getOwnerId(), consecutiveFailures, delaySeconds);
             }
             return 0;
         }

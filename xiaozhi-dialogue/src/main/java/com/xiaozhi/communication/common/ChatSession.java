@@ -72,7 +72,7 @@ public abstract class ChatSession {
             return;
         }
         this.deviceState = newState;
-        log.debug("状态转换: {} -> {} (SessionId: {})", oldState, newState, sessionId);
+        log.debug("状态转换: {} -> {} - SessionId: {}", oldState, newState, sessionId);
     }
 
     /**

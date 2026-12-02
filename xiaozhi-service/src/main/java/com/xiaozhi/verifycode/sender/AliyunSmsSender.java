@@ -55,19 +55,19 @@ public class AliyunSmsSender {
             SendSmsResponse sendSmsResponse = client.sendSmsWithOptions(sendSmsRequest, runtime);
 
             // 记录请求ID
-            log.info("发送短信响应的requestID: {}", sendSmsResponse.getBody().getRequestId());
+            log.debug("短信接口 requestId: {}", sendSmsResponse.getBody().getRequestId());
 
             // 检查发送结果
             String resultCode = sendSmsResponse.getBody().getCode();
             if ("OK".equals(resultCode)) {
-                log.info("短信发送成功，手机号: {}", maskPhone(phoneNumber));
+                log.debug("短信发送成功，手机号: {}", maskPhone(phoneNumber));
                 return true;
             } else {
-                log.error("短信发送失败，错误码: {}, 错误信息: {}", resultCode, sendSmsResponse.getBody().getMessage());
+                log.warn("短信发送失败，错误码: {}, 错误信息: {}", resultCode, sendSmsResponse.getBody().getMessage());
                 return false;
             }
         } catch (Exception e) {
-            log.error("发送短信异常: {}", e.getMessage(), e);
+            log.warn("发送短信异常", e);
             return false;
         }
     }

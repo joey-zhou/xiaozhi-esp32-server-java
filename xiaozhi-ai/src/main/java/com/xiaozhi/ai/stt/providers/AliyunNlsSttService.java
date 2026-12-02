@@ -240,14 +240,14 @@ public class AliyunNlsSttService implements SttService {
 
                 @Override
                 public void onTranscriptionComplete(SpeechTranscriberResponse response) {
-                    log.info("NLS实时识别完成 - TaskId: {}", response.getTaskId());
+                    log.debug("NLS实时识别完成 - TaskId: {}", response.getTaskId());
                     recognitionCompleted.set(true);
                     latch.countDown();
                 }
 
                 @Override
                 public void onFail(SpeechTranscriberResponse response) {
-                    log.error("NLS实时识别失败 - TaskId: {}, Status: {}, StatusText: {}",
+                    log.warn("NLS实时识别失败 - TaskId: {}, Status: {}, StatusText: {}",
                             response.getTaskId(),
                             response.getStatus(),
                             response.getStatusText());
@@ -290,12 +290,12 @@ public class AliyunNlsSttService implements SttService {
                                         // 发送音频数据
                                         finalTranscriber.send(audioChunk);
                                     } catch (Exception e) {
-                                        log.error("发送音频数据失败", e);
+                                        log.warn("发送音频数据失败", e);
                                     }
                                 }
                             },
                             error -> {
-                                log.error("音频流处理错误", error);
+                                log.warn("音频流处理错误", error);
                                 errorHolder[0].set(true);
                                 latch.countDown();
                             },
@@ -304,7 +304,7 @@ public class AliyunNlsSttService implements SttService {
                                     // 音频流结束，停止识别
                                     finalTranscriber.stop();
                                 } catch (Exception e) {
-                                    log.error("停止识别失败", e);
+                                    log.warn("停止识别失败", e);
                                 }
                             }
                     );
@@ -323,14 +323,14 @@ public class AliyunNlsSttService implements SttService {
                 result = resultBuilder.toString().trim();
             }
             if (!finished) {
-                log.error("NLS实时识别超时，已识别: {}", result);
+                log.warn("NLS实时识别超时，已识别: {}", result);
                 return SttResult.textOnly(result).withFailureIfEmpty(SttResult.FAILURE_TIMEOUT);
             }
             if (recognitionFailed.get() || errorHolder[0].get()) {
-                log.error("识别过程中发生错误，已识别: {}", result);
+                log.debug("识别过程中发生错误，已识别: {}", result);
                 return SttResult.textOnly(result).withFailure(SttResult.FAILURE_UPSTREAM_ERROR);
             }
-            log.debug("阿里云NLS识别结果: {}", result);
+            log.debug("语音识别完成(aliyun-nls): {}", result);
             return SttResult.textOnly(result);
 
         } catch (Exception e) {

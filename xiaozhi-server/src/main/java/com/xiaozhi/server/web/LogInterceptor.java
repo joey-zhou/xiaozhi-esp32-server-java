@@ -78,7 +78,7 @@ public class LogInterceptor implements HandlerInterceptor {
             }
 
             if (response.getStatus() >= 400) {
-                log.warn(
+                log.info(
                     "HTTP {} {} -> 状态={} 耗时={}ms ip={} userId={} 处理方法={}",
                     request.getMethod(),
                     requestPath,

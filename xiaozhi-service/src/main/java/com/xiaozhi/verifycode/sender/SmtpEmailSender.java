@@ -38,7 +38,7 @@ public class SmtpEmailSender {
         try {
             // 验证邮箱格式
             if (!isValidEmail(to)) {
-                log.error("邮箱格式不正确: {}", maskEmail(to));
+                log.warn("邮箱格式不正确: {}", maskEmail(to));
                 return false;
             }
 
@@ -58,12 +58,11 @@ public class SmtpEmailSender {
                     .html(htmlContent)
                     .send();
 
-            log.info("邮件发送成功: {} -> {}", fromName, maskEmail(to));
             return true;
 
         } catch (Exception e) {
             String errorMsg = getErrorMessage(e);
-            log.error("邮件发送失败: {} -> {}, 错误: {}", fromName, maskEmail(to), errorMsg, e);
+            log.warn("邮件发送失败: {} -> {}, 错误: {}", fromName, maskEmail(to), errorMsg, e);
             return false;
         }
     }

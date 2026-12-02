@@ -127,7 +127,6 @@ public class MessageHandler {
             redisBroadcast.closeDeviceSession(deviceId, sessionId);
         }
 
-        log.info("开始查询设备信息 - DeviceId: {}", deviceId);
         DeviceBO device = Optional.ofNullable(deviceService.getBO(deviceId)).orElse(new DeviceBO());
         device.setDeviceId(deviceId);
         device.setSessionId(sessionId);
@@ -225,15 +224,13 @@ public class MessageHandler {
         Integer userId = WebChatDevice.userIdOf(deviceId);
         if (userId != null) {
             try {
-                log.info("检测到虚拟设备 {}，尝试自动绑定", deviceId);
-
                 RoleBO defaultRole = roleService.getDefaultOrFirstBO(userId);
                 Integer defaultRoleId = defaultRole != null ? defaultRole.getRoleId() : null;
                 
                 if (defaultRoleId != null) {
                     // 创建虚拟设备并绑定到默认角色
                     deviceService.registerWebChat(userId, defaultRoleId);
-                    log.info("虚拟设备 {} 自动绑定成功，角色ID: {}", deviceId, defaultRoleId);
+                    log.info("网页聊天设备已绑定默认角色，角色ID: {} - DeviceId: {}", defaultRoleId, deviceId);
                     
                     // 重新查询设备信息
                     DeviceBO boundDevice = deviceService.getBO(deviceId);
@@ -247,17 +244,16 @@ public class MessageHandler {
                         if (chatSession != null && chatSession.isOpen()) {
                             // 初始化设备会话（与afterConnection中的逻辑一致）
                             initializeBoundDevice(chatSession, boundDevice);
-                            log.info("虚拟设备 {} 初始化完成，可以开始对话", deviceId);
                         }
                         
                         // 设备已绑定并初始化完成，返回true表示可以继续处理消息
                         return true;
                     }
                 } else {
-                    log.warn("用户 {} 没有可用的角色，无法自动绑定虚拟设备", userId);
+                    log.warn("用户没有可用的角色，网页聊天设备无法自动绑定 - UserId: {}", userId);
                 }
             } catch (Exception e) {
-                log.error("自动绑定虚拟设备失败: {}", deviceId, e);
+                log.error("网页聊天设备自动绑定失败 - DeviceId: {}", deviceId, e);
             }
         }
         
@@ -314,7 +310,7 @@ public class MessageHandler {
                         deviceService.updateCodeAudioPath(deviceId, sessionId, codeResult.getCode(), storedPath);
                     } catch (Exception e) {
                         // 存不进共享存储就不落库，留空让下次重新合成，好过记下一个别处读不到的路径
-                        log.error("验证码语音上传失败，本次仍向设备播报 - DeviceId: {}, Code: {}", deviceId, codeResult.getCode(), e);
+                        log.warn("验证码语音上传失败，本次仍向设备播报 - DeviceId: {}, Code: {}", deviceId, codeResult.getCode(), e);
                     }
                 } else {
                     audioData = storageServiceFactory.downloadFrom(audioName);
@@ -335,7 +331,7 @@ public class MessageHandler {
                 captchaGenerationInProgress.remove(deviceId);
 
             } catch (Exception e) {
-                log.error("处理未绑定设备失败", e);
+                log.error("处理未绑定设备失败 - DeviceId: {}", deviceId, e);
                 captchaGenerationInProgress.remove(deviceId);
             }
         });
@@ -367,9 +363,9 @@ public class MessageHandler {
         if (chatSession != null) {
             chatSession.setDeviceAudioParams(deviceParams);
         }
-        log.info("客户端音频参数 - 格式: {}, 采样率: {}, 声道: {}, 帧时长: {}ms",
+        log.debug("客户端音频参数 - 格式: {}, 采样率: {}, 声道: {}, 帧时长: {}ms - SessionId: {}",
                 deviceParams.getFormat(), deviceParams.getSampleRate(),
-                deviceParams.getChannels(), deviceParams.getFrameDuration());
+                deviceParams.getChannels(), deviceParams.getFrameDuration(), sessionId);
         String mismatch = deviceParams.mismatchAgainstServer();
         if (mismatch != null) {
             log.warn("设备音频参数与服务端不一致，可能影响识别或播放 - SessionId: {}, {}", sessionId, mismatch);
@@ -378,7 +374,7 @@ public class MessageHandler {
 
     private void handleListenMessage(ChatSession chatSession, ListenMessage message) {
         String sessionId = chatSession.getSessionId();
-        log.info("收到listen消息 - SessionId: {}, State: {}, Mode: {}", sessionId, message.getState(), message.getMode());
+        log.debug("收到listen消息, State: {}, Mode: {} - SessionId: {}", message.getState(), message.getMode(), sessionId);
 
         // 会话标记为即将关闭时忽略listen消息；player 已被告别流程清空时按没有待执行回调处理
         Player player = chatSession.getPlayer();
@@ -395,8 +391,6 @@ public class MessageHandler {
         switch (message.getState()) {
             case ListenState.START:
                 // 设备开始录音，进入聆听状态
-                log.info("开始监听 - Mode: {}", message.getMode());
-
                 chatSession.transitionTo(DeviceState.LISTENING);
 
                 // manual 由客户端松手断句，服务端不做自动收句
@@ -406,9 +400,6 @@ public class MessageHandler {
                 break;
 
             case ListenState.STOP:
-                // 停止监听
-                log.info("停止监听 - Mode: {}", chatSession.getMode());
-
                 // audioSinks 在上一轮结束后仍非空，只有 VAD 本轮状态是准确信号
                 if (chatSession.getMode() == ListenMode.MANUAL
                         && chatSession.getDeviceState() == DeviceState.LISTENING
@@ -434,7 +425,7 @@ public class MessageHandler {
                 // RAG 的向量检索和一次 LLM 建连，占住读线程会让设备随后发来的 abort、listen stop 一直排队
                 sessionManager.updateLastActivity(sessionId);
                 messageService.sendSttMessage(chatSession, message.getText());
-                log.info("处理聊天文字输入: \"{}\"", message.getText());
+                log.info("收到文字输入: \"{}\" - SessionId: {}", message.getText(), sessionId);
                 Thread.startVirtualThread(() -> {
                     try {
                         personaFactory.buildPersona(chatSession);
@@ -455,13 +446,13 @@ public class MessageHandler {
                 break;
 
             default:
-                log.warn("未知的listen状态: {}", message.getState());
+                log.warn("未知的listen状态: {} - SessionId: {}", message.getState(), sessionId);
         }
     }
 
     private void handleAbortMessage(ChatSession session, AbortMessage message) {
         // 设备给的原因只记日志，收尾怎么做不看它
-        log.info("设备要求中止对话 - SessionId: {}, reason: {}", session.getSessionId(), message.getReason());
+        log.info("设备要求中止对话，原因: {} - SessionId: {}", message.getReason(), session.getSessionId());
         dialogueService.abortDialogue(session, AbortReason.DEVICE_ABORT);
     }
 
@@ -469,14 +460,14 @@ public class MessageHandler {
         String sessionId = chatSession.getSessionId();
         // 处理设备描述信息
         if (message.getDescriptors() != null) {
-            log.info("收到IoT设备描述信息 - SessionId: {}: {}", sessionId, message.getDescriptors());
+            log.debug("收到IoT设备描述信息: {} - SessionId: {}", message.getDescriptors(), sessionId);
             // 处理设备描述信息的逻辑
             iotService.handleDeviceDescriptors(sessionId, message.getDescriptors());
         }
 
         // 处理设备状态更新
         if (message.getStates() != null) {
-            log.info("收到IoT设备状态更新 - SessionId: {}: {}", sessionId, message.getStates());
+            log.debug("收到IoT设备状态更新: {} - SessionId: {}", message.getStates(), sessionId);
             // 处理设备状态更新的逻辑
             iotService.handleDeviceStates(sessionId, message.getStates());
         }
@@ -513,7 +504,7 @@ public class MessageHandler {
     public void handleMessage(Message msg, String sessionId) {
         var chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null) {
-            log.warn("收到消息但会话已不存在 - SessionId: {}, MessageType: {}", sessionId, msg.getClass().getSimpleName());
+            log.debug("收到消息但会话已不存在, 类型: {} - SessionId: {}", msg.getClass().getSimpleName(), sessionId);
             return;
         }
         switch (msg) {

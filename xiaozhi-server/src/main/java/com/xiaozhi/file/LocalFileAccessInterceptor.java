@@ -34,13 +34,13 @@ public class LocalFileAccessInterceptor implements HandlerInterceptor {
         try {
             allowed = localFileUrlPolicy.verify(path, request.getParameter("exp"), request.getParameter("sig"));
         } catch (RuntimeException e) {
-            log.error("文件访问签名校验异常: {}", path, e);
+            log.warn("文件访问签名校验异常，已拒绝: {}", path, e);
             allowed = false;
         }
         if (allowed) {
             return true;
         }
-        log.warn("文件访问签名无效，已拒绝: {}", path);
+        log.info("文件访问签名无效，已拒绝: {}", path);
         ApiResponse.write(response, ResultStatus.FORBIDDEN, "访问地址无效或已过期");
         return false;
     }

@@ -88,12 +88,12 @@ public class AddresseeClassifier {
             return future.get(VERDICT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             future.cancel(false);
-            log.warn("插话判定超过 {}ms 未返回 - text: {}", VERDICT_TIMEOUT_MS, utterance);
+            log.info("插话判定超过 {}ms 未返回 - text: {}", VERDICT_TIMEOUT_MS, utterance);
         } catch (ExecutionException e) {
             log.warn("插话判定失败 - text: {}", utterance, e.getCause());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.warn("等待插话判定被中断 - text: {}", utterance);
+            log.debug("等待插话判定被中断 - text: {}", utterance);
         }
         return Verdict.UNKNOWN;
     }

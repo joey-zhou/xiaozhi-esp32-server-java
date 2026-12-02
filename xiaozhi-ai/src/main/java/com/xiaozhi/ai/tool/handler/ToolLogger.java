@@ -19,7 +19,7 @@ public class ToolLogger {
             log.info("工具调用成功 - session: {}, tool: {}, 耗时: {}ms",
                     event.getSessionId(), event.getToolName(), event.getDurationMs());
         } else {
-            log.warn("工具调用失败 - session: {}, tool: {}, 耗时: {}ms, 结果: {}",
+            log.debug("工具调用失败 - session: {}, tool: {}, 耗时: {}ms, 结果: {}",
                     event.getSessionId(), event.getToolName(), event.getDurationMs(), event.getResult());
         }
     }

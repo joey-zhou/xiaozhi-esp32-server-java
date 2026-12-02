@@ -69,7 +69,7 @@ public class TencentTtsService implements TtsService {
 
     private Flux<byte[]> stream(String text) throws Exception {
         if (text == null || text.isEmpty()) {
-            log.warn("文本内容为空！");
+            log.debug("文本为空，跳过合成");
             return Flux.empty();
         }
 
@@ -114,7 +114,7 @@ public class TencentTtsService implements TtsService {
                 @Override
                 public void onSynthesisFail(SpeechSynthesizerResponse response) {
                     String message = response.getMessage() != null ? response.getMessage() : "未知错误";
-                    log.error("腾讯云TTS合成失败 - SessionId: {}, 错误: {}",
+                    log.warn("腾讯云TTS合成失败 - SessionId: {}, 错误: {}",
                             response.getSessionId(), message);
                     dataSink.tryEmitError(new Exception(message));
                 }
@@ -127,7 +127,6 @@ public class TencentTtsService implements TtsService {
                 synthRef[0] = synthesizer;
                 synthesizer.start();
             } catch (Exception e) {
-                log.error("腾讯云TTS合成过程中发生错误", e);
                 return Flux.error(e);
             }
 
@@ -137,11 +136,10 @@ public class TencentTtsService implements TtsService {
                         SpeechSynthesizer synth = synthRef[0];
                         if (synth != null) {
                             try { synth.stop(); } catch (Exception e) { log.warn("停止腾讯云TTS时发生错误", e); }
-                            try { synth.close(); } catch (Exception e) { log.error("关闭腾讯云TTS合成器时发生错误", e); }
+                            try { synth.close(); } catch (Exception e) { log.warn("关闭腾讯云TTS合成器时发生错误", e); }
                         }
                     });
-        }).transform(source -> TtsRetryPolicy.retryIfNothingEmitted(source))
-          .doOnError(e -> log.error("腾讯云流式语音合成失败，已达到最大重试次数", e));
+        }).transform(source -> TtsRetryPolicy.retryIfNothingEmitted(source));
     }
 
     @Override

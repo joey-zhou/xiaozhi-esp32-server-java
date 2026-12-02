@@ -118,7 +118,7 @@ public class VolcengineSttService implements SttService {
         audioFlux.subscribe(
                 data -> audioQueue.offer(data),
                 error -> {
-                    log.error("音频流处理错误", error);
+                    log.warn("音频流处理错误", error);
                     isCompleted.set(true);
                 },
                 () -> isCompleted.set(true)
@@ -145,7 +145,7 @@ public class VolcengineSttService implements SttService {
                     byte[] fullRequest = buildFullClientRequest(hotwords);
                     webSocket.send(okio.ByteString.of(fullRequest));
                 } catch (Exception e) {
-                    log.error("发送 full client request 失败", e);
+                    log.warn("发送 full client request 失败", e);
                     webSocket.close(1000, "发送请求失败");
                 }
 
@@ -170,7 +170,7 @@ public class VolcengineSttService implements SttService {
                                     break;
                                 }
                             } catch (Exception e) {
-                                log.error("发送音频数据时发生错误", e);
+                                log.warn("发送音频数据时发生错误", e);
                                 break;
                             }
                         }
@@ -180,7 +180,7 @@ public class VolcengineSttService implements SttService {
                             byte[] lastRequest = buildAudioRequest(new byte[0], true);
                             webSocket.send(okio.ByteString.of(lastRequest));
                         } catch (Exception e) {
-                            log.error("发送最后一包时发生错误", e);
+                            log.warn("发送最后一包时发生错误", e);
                         }
                     } catch (Exception e) {
                         log.error("处理音频流时发生错误", e);
@@ -200,7 +200,7 @@ public class VolcengineSttService implements SttService {
 
             @Override
             public void onFailure(WebSocket webSocket, Throwable t, Response response) {
-                log.error("火山引擎识别失败", t);
+                log.warn("火山引擎识别失败", t);
                 finalResult.updateAndGet(current -> current.withFailure(SttResult.FAILURE_UPSTREAM_ERROR));
                 if (latchReleased.compareAndSet(false, true)) {
                     recognitionLatch.countDown();
@@ -223,7 +223,7 @@ public class VolcengineSttService implements SttService {
                 finalResult.updateAndGet(current -> current.withFailureIfEmpty(SttResult.FAILURE_TIMEOUT));
             }
         } catch (InterruptedException e) {
-            log.error("等待识别结果时被中断", e);
+            log.debug("等待识别结果时被中断");
             Thread.currentThread().interrupt();
             finalResult.updateAndGet(current -> current.withFailureIfEmpty(SttResult.FAILURE_LOCAL_ERROR));
         } finally {
@@ -385,7 +385,7 @@ public class VolcengineSttService implements SttService {
                     byte[] errorMsgBytes = new byte[errorMsgSize];
                     buffer.get(errorMsgBytes);
                     String errorMsg = new String(errorMsgBytes, "UTF-8");
-                    log.error("火山引擎识别错误 - Code: {}, Message: {}", errorCode, errorMsg);
+                    log.warn("火山引擎识别错误 - Code: {}, Message: {}", errorCode, errorMsg);
                 }
             }
             finalResult.updateAndGet(current -> current.withFailure(SttResult.FAILURE_UPSTREAM_ERROR));
@@ -480,7 +480,7 @@ public class VolcengineSttService implements SttService {
         boolean isLast = (flags & 0b0010) != 0;
         if (isLast) {
             SttResult current = finalResult.get();
-            log.info("语音识别完成(volcengine): {} [情感: {}, 置信度: {}, 强度: {}, 强度置信度: {}]",
+            log.debug("语音识别完成(volcengine): {} [情感: {}, 置信度: {}, 强度: {}, 强度置信度: {}]",
                     current.text(), current.emotion(), current.emotionScore(),
                     current.emotionDegree(), current.emotionDegreeScore());
             if (latchReleased.compareAndSet(false, true)) {

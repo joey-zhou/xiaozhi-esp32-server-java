@@ -71,7 +71,7 @@ public class MessageController extends BaseController {
     @Operation(summary = "批量删除设备消息", description = "清除指定设备的所有聊天记录")
     public ApiResponse<Void> batchDelete(@RequestParam String deviceId) {
         int rows = messageService.deleteByDeviceId(deviceId);
-        log.info("清除设备记忆，删除聊天记录：{}行。", rows);
+        log.info("清除设备记忆，删除聊天记录{}条", rows);
         return ApiResponse.success("删除成功，共删除" + rows + "条消息");
     }
 }

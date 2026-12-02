@@ -151,7 +151,7 @@ public class ServerIpProbe {
 
             return localIp;
         } catch (Exception e) {
-            log.error("确定服务器IP时发生错误", e);
+            log.warn("确定服务器IP失败，回退到回环地址", e);
             return "127.0.0.1"; // 如果发生错误，返回本地回环地址
         }
     }
@@ -561,7 +561,7 @@ public class ServerIpProbe {
             }
 
         } catch (Exception e) {
-            log.error("获取本地IP地址失败: {}", e.getMessage(), e);
+            log.warn("获取本地IP地址失败，回退到回环地址", e);
         }
 
         return "127.0.0.1"; // 如果没有找到合适的IP，返回回环地址

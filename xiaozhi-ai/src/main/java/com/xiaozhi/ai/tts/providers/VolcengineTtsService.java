@@ -161,11 +161,12 @@ public class VolcengineTtsService implements TtsService {
             try (Response response = client.newCall(request).execute()) {
                 if (!response.isSuccessful()) {
                     String errorBody = response.body() != null ? response.body().string() : "无响应体";
-                    log.error("TTS请求失败: {} {}, 错误信息: {}, 原始内容: {}", response.code(), response.message(), errorBody, text);
+                    log.warn("火山TTS请求失败: {} {}, 错误信息: {}", response.code(), response.message(), errorBody);
+                    log.debug("合成失败的文本: {}", text);
                     return false;
                 }
                 if (response.body() == null) {
-                    log.error("TTS响应体为空");
+                    log.warn("火山TTS响应体为空");
                     return false;
                 }
 
@@ -180,14 +181,14 @@ public class VolcengineTtsService implements TtsService {
                     try {
                         chunk = JsonParser.parseString(line).getAsJsonObject();
                     } catch (Exception e) {
-                        log.warn("跳过无法解析的响应分块: {}", line);
+                        log.debug("跳过无法解析的响应分块: {}", line);
                         continue;
                     }
                     // 合成结束时服务端会回一个成功码分块（20000000 OK），不是错误
                     if (chunk.has("code")) {
                         int chunkCode = chunk.get("code").getAsInt();
                         if (chunkCode != 0 && chunkCode != CODE_SUCCESS) {
-                            log.error("TTS请求返回错误: code={}, message={}", chunkCode,
+                            log.warn("火山TTS返回错误: code={}, message={}", chunkCode,
                                     chunk.has("message") ? chunk.get("message").getAsString() : "");
                             return false;
                         }
@@ -201,7 +202,8 @@ public class VolcengineTtsService implements TtsService {
                 }
 
                 if (pcmBuffer.size() == 0) {
-                    log.error("TTS响应中未找到音频数据，原始内容: {}", text);
+                    log.warn("火山TTS响应里没有音频数据，文本长度 {}", text.length());
+                    log.debug("没合成出音频的文本: {}", text);
                     return false;
                 }
 
@@ -210,7 +212,6 @@ public class VolcengineTtsService implements TtsService {
                 return true;
             }
         } catch (Exception e) {
-            log.error("发送TTS请求时发生错误", e);
             throw new Exception("发送TTS请求失败", e);
         }
     }

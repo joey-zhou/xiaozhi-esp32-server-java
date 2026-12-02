@@ -59,7 +59,6 @@ public class ZhiPuModelProvider implements ChatModelProvider {
 
         if (enableThinking) {
             optionsBuilder.thinking(ZhiPuAiApi.ChatCompletionRequest.Thinking.enabled());
-            log.info("ZhiPu model {} 已启用思考模式", model);
         }
 
         var zhipuAiChatOptions = optionsBuilder.build();

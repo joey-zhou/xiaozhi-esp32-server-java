@@ -52,11 +52,11 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String deviceIdAuth = (String) session.getAttributes()
                 .get(DeviceAuthHandshakeInterceptor.ATTR_DEVICE_ID);
         if (!StringUtils.hasText(deviceIdAuth)) {
-            log.error("设备ID为空");
+            log.error("握手未给出设备ID，关闭连接 - SessionId: {}", session.getId());
             try {
                 session.close(CloseStatus.BAD_DATA.withReason("设备ID为空"));
             } catch (IOException e) {
-                log.error("关闭WebSocket连接失败", e);
+                log.warn("关闭WebSocket连接失败 - SessionId: {}", session.getId(), e);
             }
             return;
         }
@@ -109,12 +109,11 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
                         log.warn("自动绑定后设备信息异常 - SessionId: {}", sessionId);
                         return;
                     }
-                    log.info("自动绑定成功，继续处理消息 - SessionId: {}, DeviceId: {}", sessionId, device.getDeviceId());
                 }
                 messageHandler.handleMessage(msg, sessionId);
             }
         } catch (Exception e) {
-            log.error("handleTextMessage处理失败", e);
+            log.error("处理设备文本消息失败 - SessionId: {}", sessionId, e);
         }
     }
 
@@ -153,11 +152,11 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         // 检查是否是客户端正常关闭连接导致的异常
         if (isClientCloseRequest(exception)) {
             // 客户端主动关闭，记录为信息级别日志而非错误
-            log.info("WebSocket连接被客户端主动关闭 - SessionId: {}", sessionId);
+            log.debug("WebSocket连接被客户端主动关闭 - SessionId: {}", sessionId);
             messageHandler.afterConnectionClosed(sessionId);
         } else {
             // 真正的传输错误
-            log.error("WebSocket传输错误 - SessionId: {}", sessionId, exception);
+            log.warn("WebSocket传输错误 - SessionId: {}", sessionId, exception);
         }
     }
 
@@ -181,7 +180,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
 
     private void handleHelloMessage(WebSocketSession session, HelloMessage message) {
         var sessionId = session.getId();
-        log.info("收到hello消息 - SessionId: {}, JsonNode: {}", sessionId, message);
+        log.debug("收到hello: {} - SessionId: {}", message, sessionId);
 
         messageHandler.applyAecCapability(sessionId, message);
 
@@ -221,7 +220,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
                 });
             }
         } catch (Exception e) {
-            log.error("发送hello响应失败", e);
+            log.warn("发送hello响应失败 - SessionId: {}", sessionId, e);
         }
     }
 

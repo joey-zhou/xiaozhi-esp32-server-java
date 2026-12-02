@@ -87,7 +87,7 @@ public class ChangeRoleFunction implements ToolsGlobalRegistry.GlobalFunction {
                                 return "角色切换失败, 没有对应角色哦";
                             }
                         }catch (Exception e){
-                            log.error("角色切换异常，role name: {}", roleName, e);
+                            log.error("切换角色失败: {} - SessionId: {}", roleName, toolSession.getSessionId(), e);
                             return "角色切换异常";
                         }
                     })

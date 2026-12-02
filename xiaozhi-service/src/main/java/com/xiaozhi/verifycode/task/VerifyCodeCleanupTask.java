@@ -31,9 +31,8 @@ public class VerifyCodeCleanupTask {
     @Scheduled(cron = "0 0 3 * * ?")
     public void cleanupExpiredCodes() {
         distributedLocks.runIfFree(CLEANUP_LOCK, () -> {
-            log.info("========== 开始清理过期验证码 ==========");
             int deleted = verifyCodeService.deleteExpired(RETENTION_MINUTES, BATCH_SIZE);
-            log.info("========== 过期验证码清理完成，共{}条 ==========", deleted);
+            log.info("过期验证码清理完成，删除{}条", deleted);
         });
     }
 

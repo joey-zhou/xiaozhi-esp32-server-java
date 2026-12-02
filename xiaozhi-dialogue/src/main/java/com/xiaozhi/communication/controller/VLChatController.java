@@ -90,10 +90,10 @@ public class VLChatController {
             String result = visionService.recognize(tokenDeviceId, image, question);
             return success(result);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            log.warn("视觉对话请求失败, sessionId={}", sessionId, e);
+            log.warn("视觉对话请求失败 - SessionId: {}", sessionId, e);
             return failure(e.getMessage());
         } catch (RuntimeException e) {
-            log.error("视觉对话处理失败, sessionId={}", sessionId, e);
+            log.error("视觉对话处理失败 - SessionId: {}", sessionId, e);
             return failure("视觉对话处理失败，请稍后重试");
         }
     }

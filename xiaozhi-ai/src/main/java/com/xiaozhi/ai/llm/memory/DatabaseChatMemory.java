@@ -65,7 +65,7 @@ public class DatabaseChatMemory implements ChatMemory {
         try {
             return toSpringMessages(messageService.listHistory(ownerId, roleId, limit));
         } catch (Exception e) {
-            log.error("获取历史消息时出错(按 ownerId+roleId): {}", e.getMessage(), e);
+            log.warn("读取对话历史失败，本次按空历史继续: ownerId={}, roleId={}", ownerId, roleId, e);
             return new ArrayList<>();
         }
     }
@@ -75,7 +75,7 @@ public class DatabaseChatMemory implements ChatMemory {
         try {
             return toSpringMessages(messageService.listHistory(sessionId, limit));
         } catch (Exception e) {
-            log.error("获取历史消息时出错(按 sessionId): {}", e.getMessage(), e);
+            log.warn("读取会话历史失败，本次按空历史继续: sessionId={}", sessionId, e);
             return new ArrayList<>();
         }
     }

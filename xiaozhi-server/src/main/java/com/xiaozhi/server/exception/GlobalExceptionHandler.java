@@ -42,7 +42,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserPasswordNotMatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleUserPasswordNotMatchException(UserPasswordNotMatchException e, WebRequest request) {
-        log.warn("用户密码不匹配异常: {}", e.getMessage(), e);
+        log.info("用户密码不匹配: {}", e.getMessage());
         return ApiResponse.badRequest(defaultMessage(e.getMessage(), "账号或密码错误"));
     }
 
@@ -83,14 +83,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiResponse<Void> handleNoResourceFoundException(NoResourceFoundException e, WebRequest request) {
-        log.warn("静态资源找不到: {}", e.getResourcePath());
+        log.info("静态资源找不到: {}", e.getResourcePath());
         return ApiResponse.notFound("请求的资源不存在");
     }
 
     @ExceptionHandler(NoHandlerFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiResponse<Void> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
-        log.warn("请求路径不存在: {} {}", e.getHttpMethod(), e.getRequestURL());
+        log.info("请求路径不存在: {} {}", e.getHttpMethod(), e.getRequestURL());
         return ApiResponse.notFound("请求的接口不存在");
     }
 
@@ -100,7 +100,7 @@ public class GlobalExceptionHandler {
         HttpRequestMethodNotSupportedException e,
         HttpServletRequest request
     ) {
-        log.warn("请求方法不支持: {} {}, 支持的方法: {}", e.getMethod(), request.getRequestURI(), e.getSupportedHttpMethods());
+        log.info("请求方法不支持: {} {}, 支持的方法: {}", e.getMethod(), request.getRequestURI(), e.getSupportedHttpMethods());
         return ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(), "请求方法不支持");
     }
 
@@ -118,7 +118,7 @@ public class GlobalExceptionHandler {
             ? methodArgumentNotValidException.getBindingResult()
             : ((BindException) e).getBindingResult();
         String message = extractBindingMessage(bindingResult, "请求参数不合法");
-        log.warn("请求参数校验失败: {}", message);
+        log.info("请求参数校验失败: {}", message);
         return ApiResponse.badRequest(message);
     }
 
@@ -130,21 +130,21 @@ public class GlobalExceptionHandler {
             .filter(StringUtils::hasText)
             .findFirst()
             .orElse("请求参数不合法");
-        log.warn("约束校验失败: {}", message);
+        log.info("约束校验失败: {}", message);
         return ApiResponse.badRequest(message);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleMissingServletRequestParameterException(MissingServletRequestParameterException e) {
-        log.warn("请求缺少参数: {}", e.getParameterName());
+        log.info("请求缺少参数: {}", e.getParameterName());
         return ApiResponse.badRequest("缺少必要参数: " + e.getParameterName());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e) {
-        log.warn("参数类型不匹配: {}", e.getName(), e);
+        log.info("参数类型不匹配: {}", e.getName());
         return ApiResponse.badRequest("参数类型不合法: " + e.getName());
     }
 
@@ -161,7 +161,7 @@ public class GlobalExceptionHandler {
         // 本仓把这个异常当业务异常用，message 是有意写给用户看的（"不支持的文件扩展名: .html"、"验证码错误或已过期" 等），
         // 必须透传。改成一律回显兜底文案会让至少 7 个端点丢掉可操作的提示；
         // 真要杜绝框架内部 message 外泄，得先把这些抛出点换成专门的业务异常类，那是另一件事。
-        log.warn("参数错误: {}", e.getMessage(), e);
+        log.info("参数错误: {}", e.getMessage());
         return ApiResponse.badRequest(defaultMessage(e.getMessage(), "请求参数不合法"));
     }
 
@@ -169,7 +169,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleIllegalStateException(IllegalStateException e, WebRequest request) {
         // 同上，"MCP服务代码重复"、"该手机号、邮箱或用户名已被注册"、"不能禁用当前登录账号" 都靠这条透传
-        log.warn("业务状态冲突: {}", e.getMessage(), e);
+        log.info("业务状态冲突: {}", e.getMessage());
         return ApiResponse.conflict(defaultMessage(e.getMessage(), "当前状态不允许此操作"));
     }
 
@@ -199,7 +199,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateKeyException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleDuplicateKey(DuplicateKeyException e, WebRequest request) {
-        log.error("唯一约束冲突: {}", e.getMessage(), e);
+        log.warn("唯一约束冲突", e);
         return ApiResponse.conflict("数据重复，操作未生效");
     }
 

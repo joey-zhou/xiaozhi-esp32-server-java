@@ -454,7 +454,7 @@ public class IpLocationClient {
                         }
                     }
                 } else {
-                    log.warn("IP信息服务返回非200状态码: {} - {}", service, connection.getResponseCode());
+                    log.info("IP信息服务返回非200状态码，切换到下一个服务: {} - {}", service, connection.getResponseCode());
                 }
             } catch (SocketTimeoutException e) {
                 log.info("获取IP信息超时，切换到下一个服务: {} - {}", service, e.getMessage());
@@ -470,7 +470,7 @@ public class IpLocationClient {
                         connection.disconnect();
                     }
                 } catch (Exception e) {
-                    log.warn("关闭资源失败", e);
+                    log.debug("关闭资源失败", e);
                 }
             }
 

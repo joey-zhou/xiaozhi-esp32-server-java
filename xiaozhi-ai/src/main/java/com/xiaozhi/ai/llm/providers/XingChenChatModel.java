@@ -125,13 +125,13 @@ public class XingChenChatModel implements ChatModel {
                     public void onMessage(XingChenResponse event) {
                         // 安全检查: 确保 choices 不为空
                         if (event.getChoices() == null || event.getChoices().isEmpty()) {
-                            log.warn("收到空的 choices,跳过此消息");
+                            log.debug("收到空的 choices，跳过");
                             return;
                         }
                         
                         XingChenResponse.Choices choice = event.getChoices().get(0);
                         if (choice.getDelta() == null) {
-                            log.warn("收到空的 delta,跳过此消息");
+                            log.debug("收到空的 delta，跳过");
                             return;
                         }
                         
@@ -166,7 +166,6 @@ public class XingChenChatModel implements ChatModel {
                         
                         // 安全检查
                         if (event.getEventData() == null || event.getEventData().getValue() == null) {
-                            log.error("EventData 或 Value 为空,无法执行工具调用");
                             sink.error(new IllegalStateException("无效的工具调用数据"));
                             return;
                         }
@@ -174,7 +173,6 @@ public class XingChenChatModel implements ChatModel {
                         XingChenResponse.EventData eventData = event.getEventData();
                         String content = eventData.getValue().getContent();
                         if (content == null || content.isEmpty()) {
-                            log.error("工具调用内容为空");
                             sink.error(new IllegalStateException("工具调用内容为空"));
                             return;
                         }
@@ -184,7 +182,7 @@ public class XingChenChatModel implements ChatModel {
                         Map<String, Object> map = JsonUtil.fromJson(content, Map.class);
                         
                         if (map == null || !map.containsKey("name")) {
-                            log.error("工具调用解析失败,无法获取工具名称: {}", content);
+                            log.debug("工具调用解析失败，拿不到工具名: {}", content);
                             sink.error(new IllegalStateException("工具调用格式错误"));
                             return;
                         }
@@ -248,7 +246,6 @@ public class XingChenChatModel implements ChatModel {
 
                     @Override
                     public void onException(Throwable throwable) {
-                        log.error("星辰调用出错", throwable);
                         sink.error(throwable);
                     }
                 }, call -> sink.onCancel(call::cancel));
@@ -261,19 +258,18 @@ public class XingChenChatModel implements ChatModel {
 
     public void resume(XingChenResume resume, FluxSink<ChatResponse> sink) {
         try {
-            log.debug("XingChen resume消息: {}", JsonUtil.toJson(resume));
             chatClient.resume(resume, new XingChenChatStreamCallback() {
                 @Override
                 public void onMessage(XingChenResponse event) {
                     // 安全检查: 确保 choices 不为空
                     if (event.getChoices() == null || event.getChoices().isEmpty()) {
-                        log.warn("Resume 收到空的 choices,跳过此消息");
+                        log.debug("续接收到空的 choices，跳过");
                         return;
                     }
                     
                     XingChenResponse.Choices choice = event.getChoices().get(0);
                     if (choice.getDelta() == null) {
-                        log.warn("Resume 收到空的 delta,跳过此消息");
+                        log.debug("续接收到空的 delta，跳过");
                         return;
                     }
                     
@@ -292,7 +288,6 @@ public class XingChenChatModel implements ChatModel {
                 @Override
                 public void onMessageEnd(XingChenResponse event) {
                     // [DONE] 结束时 event 为 null
-                    log.debug("Resume onMessageEnd,流程完成: messageId={}", event != null ? event.getId() : null);
                     // Resume流程结束,通知完成
                     sink.complete();
                 }
@@ -306,21 +301,18 @@ public class XingChenChatModel implements ChatModel {
 
                 @Override
                 public void onError(XingChenResponse event) {
-                    log.error("Resume错误: code={}, message={}", event.getCode(), event.getMessage());
+                    log.warn("星辰续接返回错误: code={}, message={}", event.getCode(), event.getMessage());
                     sink.error(new IOException("Resume错误: " + event.getMessage()));
                 }
 
                 @Override
                 public void onException(Throwable throwable) {
-                    log.error("星辰续接出错", throwable);
                     sink.error(throwable);
                 }
             }, call -> sink.onCancel(call::cancel));
         } catch (IOException e) {
-            log.error("发送resume请求失败", e);
             sink.error(e);
         } catch (Exception e) {
-            log.error("Resume过程发生未预期异常", e);
             sink.error(e);
         }
     }

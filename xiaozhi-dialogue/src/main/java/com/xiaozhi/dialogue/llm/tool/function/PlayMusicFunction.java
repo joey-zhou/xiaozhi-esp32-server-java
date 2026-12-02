@@ -48,7 +48,7 @@ public class PlayMusicFunction implements ToolsGlobalRegistry.GlobalFunction {
                         return "尝试播放歌曲《"+songName+"》";
                     }
                 }catch (Exception e){
-                    log.error("device 音乐播放异常，song name: {}", songName, e);
+                    log.error("播放音乐失败: {}", songName, e);
                     return "音乐播放失败";
                 }
             })

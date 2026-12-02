@@ -112,7 +112,6 @@ public class SttServiceFactory {
             }
             
             serviceCache.put(VOSK_PROVIDER, voskService);
-            log.info("Vosk STT服务初始化成功");
             return voskService;
         } catch (Throwable e) {
             log.warn("Vosk STT服务初始化失败", e);
@@ -145,7 +144,7 @@ public class SttServiceFactory {
         }
         try {
             if (sttConfig == null) {
-                log.info("角色使用本地语音识别 - Role: {}, 引擎: {}", role.getRoleName(), localDefaultProvider);
+                log.debug("角色使用本地语音识别 - Role: {}, 引擎: {}", role.getRoleName(), localDefaultProvider);
                 return getDefaultSttService();
             }
             return getSttService(sttConfig);

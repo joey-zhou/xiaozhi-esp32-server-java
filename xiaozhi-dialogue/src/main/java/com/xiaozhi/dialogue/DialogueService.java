@@ -180,7 +180,7 @@ public class DialogueService{
                     break;
             }
         } catch (Exception e) {
-            log.error("处理音频数据失败: {}", e.getMessage(), e);
+            log.error("处理音频数据失败 - SessionId: {}", sessionId, e);
         }
     }
 
@@ -224,7 +224,7 @@ public class DialogueService{
         }
 
         if (bargeIn.compareAndSet(false, true) && player != null) {
-            log.info("用户开口，暂停播放 - SessionId: {}, partial: {}", session.getSessionId(), partialText);
+            log.info("用户开口，暂停播放，已识别: {} - SessionId: {}", partialText, session.getSessionId());
             player.pause(BARGE_IN_PAUSE_MAX_MS);
         }
     }
@@ -238,7 +238,7 @@ public class DialogueService{
     boolean resolveBargeIn(ChatSession session, Persona persona, String text) {
         Player player = session.getPlayer();
         if (isEcho(session, text)) {
-            log.info("识别到的是设备自己的回声，续播 - SessionId: {}, text: {}", session.getSessionId(), text);
+            log.info("识别到的是设备自己的回声，续播: {} - SessionId: {}", text, session.getSessionId());
             if (player != null) {
                 player.resume();
             }
@@ -247,7 +247,7 @@ public class DialogueService{
         // 正在播的那句是问句时，"好的""对"是回答不是附和
         boolean answeringQuestion = player != null && endsWithQuestion(player.spokenSentences());
         if (!StringUtils.hasText(text) || (!answeringQuestion && intentService.isBackchannel(text))) {
-            log.info("误打断，续播 - SessionId: {}, text: {}", session.getSessionId(), text);
+            log.info("误打断，续播: {} - SessionId: {}", text, session.getSessionId());
             if (player != null) {
                 player.resume();
             }
@@ -257,13 +257,13 @@ public class DialogueService{
                 persona.conversationMessages(), player != null ? player.spokenSentences() : List.of(), text);
         // 判不出来按打断：漏掉真指令要用户重说一遍，比多接一句话难受
         if (verdict == AddresseeClassifier.Verdict.NOT_DIRECTED) {
-            log.info("插话不是在对设备说，续播 - SessionId: {}, text: {}", session.getSessionId(), text);
+            log.info("插话不是在对设备说，续播: {} - SessionId: {}", text, session.getSessionId());
             if (player != null) {
                 player.resume();
             }
             return false;
         }
-        log.info("确认打断 - SessionId: {}, text: {}", session.getSessionId(), text);
+        log.info("确认打断: {} - SessionId: {}", text, session.getSessionId());
         persona.markInterrupted();
         abortDialogue(session, AbortReason.BARGE_IN);
         return true;
@@ -416,11 +416,12 @@ public class DialogueService{
                 faultNotifier.onSttSucceeded(session);
                 // 播放刚结束时拾回的尾音也会被识别成一句话
                 if (isEcho(session, text)) {
-                    log.info("识别到的是设备自己的回声，忽略 - SessionId: {}, text: {}", sessionId, text);
+                    log.info("识别到的是设备自己的回声，忽略: {} - SessionId: {}", text, sessionId);
                     releaseDiscardedTurn(session, turnSink);
                     return;
                 }
 
+                log.info("识别结果: {} - SessionId: {}", text, sessionId);
                 // 发送STT识别结果到设备
                 turn.announceFinal(sttResult.text(), persona.getPlayer()::sendStt);
 
@@ -443,7 +444,7 @@ public class DialogueService{
                 }
 
             } catch (Exception e) {
-                log.error("流式识别错误: {}", e.getMessage(), e);
+                log.error("流式识别出错 - SessionId: {}", sessionId, e);
                 Player player = session.getPlayer();
                 if (player != null && player.isPaused()) {
                     // 插话时出错，恢复原来的播放就是最好的交代，不再插一句道歉
@@ -480,8 +481,8 @@ public class DialogueService{
             log.warn("识别失败({})且没有可重放的音频 - SessionId: {}", failed.failureReason(), sessionId);
             return failed;
         }
-        log.warn("识别失败({})，重放整段音频重试 - SessionId: {}, 帧数: {}",
-                failed.failureReason(), sessionId, pcmFrames.size());
+        log.warn("识别失败({})，重放整段 {} 帧音频重试 - SessionId: {}",
+                failed.failureReason(), pcmFrames.size(), sessionId);
         SttResult retried = sttService.stream(Flux.fromIterable(pcmFrames), onPartialText, hotwords);
         if (retried != null && !retried.operationFailed()) {
             return retried;
@@ -528,7 +529,7 @@ public class DialogueService{
      * 处理语音唤醒
      */
     public void handleWakeWord(ChatSession session, String text) {
-        log.info("检测到唤醒词: {}", text);
+        log.info("检测到唤醒词: {} - SessionId: {}", text, session.getSessionId());
         try {
             // 设置为 SPEAKING 状态，在唤醒响应期间忽略 VAD 检测
             session.transitionTo(DeviceState.SPEAKING);
@@ -541,7 +542,7 @@ public class DialogueService{
             saveWakeWordAudio(session);
             personaFactory.buildPersona(session).chat(text, false);
         } catch (Exception e) {
-            log.error("处理唤醒词失败: {}", e.getMessage(), e);
+            log.error("处理唤醒词失败 - SessionId: {}", session.getSessionId(), e);
             // 用户叫了设备却一声不吭，只会以为设备坏了。这次不说的话，退出上面预占的 SPEAKING，
             // 否则没有播放来收尾，不活跃检查会永远跳过这个会话
             if (!faultNotifier.onSessionUnavailable(session) && session.getDeviceState() == DeviceState.SPEAKING) {
@@ -587,11 +588,11 @@ public class DialogueService{
                     persona.chat(userMessage, true);
                 }
             } catch (Exception e) {
-                log.error("LLM对话处理失败: {}", e.getMessage(), e);
+                log.error("LLM对话处理失败 - SessionId: {}", session.getSessionId(), e);
             }
 
         } catch (Exception e) {
-            log.error("处理文本失败: {}", e.getMessage(), e);
+            log.error("处理文本失败 - SessionId: {}", session.getSessionId(), e);
         }
     }
 
@@ -645,7 +646,7 @@ public class DialogueService{
     public void abortDialogue(ChatSession session, AbortReason reason) {
         String sessionId = session.getSessionId();
         try {
-            log.info("中止对话 - SessionId: {}, 原因: {}", sessionId, reason);
+            log.info("中止对话，原因: {} - SessionId: {}", reason, sessionId);
 
             // 插话打断不关流：startStt 刚建的新流上正跑着 STT
             if (reason != AbortReason.BARGE_IN) {
@@ -672,7 +673,7 @@ public class DialogueService{
             // 设备可能在还没有播放器时就发来 abort，照样要告诉它停播
             personaFactory.playerOf(session).abort();
         } catch (Exception e) {
-            log.error("中止对话失败: {}", e.getMessage(), e);
+            log.error("中止对话失败 - SessionId: {}", sessionId, e);
         }
         String deviceId = session.getDevice() != null ? session.getDevice().getDeviceId() : null;
         eventPublisher.publishEvent(new ChatAbortedEvent(this, sessionId, deviceId, reason));
@@ -713,9 +714,9 @@ public class DialogueService{
                 Path path = runtimePathConfig.resolveStorageKey(key);
                 AudioUtils.saveAsWav(path, pcm);
                 storageServiceFactory.getStorageService().upload(path, key);
-                log.debug("唤醒词音频已采集: {}", key);
+                log.debug("唤醒词音频已采集: {} - SessionId: {}", key, session.getSessionId());
             } catch (Exception e) {
-                log.warn("采集唤醒词音频失败", e);
+                log.warn("采集唤醒词音频失败 - SessionId: {}", session.getSessionId(), e);
             }
         });
     }
@@ -751,7 +752,7 @@ public class DialogueService{
                 byte[] fullPcmData = AudioUtils.joinPcmFrames(pcmFrames);
                 if (fullPcmData.length > 0) {
                     AudioUtils.saveAsWav(path, fullPcmData);
-                    log.debug("用户音频已保存: {}", path);
+                    log.debug("用户音频已保存: {} - SessionId: {}", path, session.getSessionId());
 
                     // 时长必须在上传前用本地文件算好：上传云存储后本地文件会被删除，
                     // 且云端 storedPath（完整 URL）无法当作本地文件读取。
@@ -762,11 +763,11 @@ public class DialogueService{
                     try {
                         storedPath = storageServiceFactory.getStorageService().upload(path, audio.key());
                     } catch (Exception e) {
-                        log.warn("上传用户音频失败，保留本地路径: {}", path, e);
+                        log.warn("上传用户音频失败，保留本地路径: {} - SessionId: {}", path, session.getSessionId(), e);
                     }
                 }
             } catch (Exception e) {
-                log.error("保存用户音频失败: {}", path, e);
+                log.error("保存用户音频失败: {} - SessionId: {}", path, session.getSessionId(), e);
             } finally {
                 // 失败也要回填，否则等这条结果的调用方只能干等到超时
                 audio.complete(storedPath, duration);

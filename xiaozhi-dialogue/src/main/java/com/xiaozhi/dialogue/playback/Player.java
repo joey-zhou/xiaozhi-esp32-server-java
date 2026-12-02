@@ -248,7 +248,6 @@ public abstract class Player {
         // 毫秒级时间戳（取低 32 位），随帧头下发；设备播放后在上行帧回显，用于 AEC 参考对齐
         long timestamp = DateUtils.millis() & 0xFFFFFFFFL;
         messageService.sendBinaryMessage(session, opusFrame, timestamp);
-        // log.info("发送Opus帧数据: {}", opusFrame.length);
         if (opusRecorder != null) {
             if (reply) {
                 opusRecorder.onSendOpusFrame(opusFrame, referencePcm, timestamp);
@@ -333,7 +332,7 @@ public abstract class Player {
             }
         } catch (Exception e) {
             // sendStop 有可能是由于连接断掉而触发的，所以只打印异常，不再往外抛。
-            log.error("发送停止消息失败", e);
+            log.warn("发送停止消息失败 - SessionId: {}", session.getSessionId(), e);
         }
     }
 
@@ -357,7 +356,7 @@ public abstract class Player {
 
         File audioFile = audioPath.toFile();
         if (!audioFile.exists()) {
-            log.error("音频文件不存在: {}", audioPath);
+            log.warn("音频文件不存在: {} - SessionId: {}", audioPath, session.getSessionId());
             return;
         }
         // 分块读取PCM，避免全量加载进内存
@@ -375,7 +374,7 @@ public abstract class Player {
      */
     public void play(String text, byte[] audioData, String audioName) {
         if (audioData == null || audioData.length == 0) {
-            log.error("音频数据为空: {}", audioName);
+            log.warn("音频数据为空: {} - SessionId: {}", audioName, session.getSessionId());
             return;
         }
         try {
@@ -429,7 +428,7 @@ public abstract class Player {
     public void stop() {
         isPlaying = false;
         // 子类（如ScheduledPlayer）会覆盖此方法进行更详细的清理
-        log.info("已取消音频发送任务 - SessionId: {}", session.getSessionId());
+        log.debug("已取消音频发送任务 - SessionId: {}", session.getSessionId());
     }
 
 }

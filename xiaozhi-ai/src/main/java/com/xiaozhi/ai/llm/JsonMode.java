@@ -58,7 +58,7 @@ public final class JsonMode {
         try {
             return invoke.apply(options);
         } catch (NonTransientAiException e) {
-            log.info("模型不接受 JSON 模式，退回普通调用: {}", e.getMessage());
+            log.debug("模型不接受 JSON 模式，退回普通调用: {}", e.getMessage());
             return invoke.apply(null);
         }
     }

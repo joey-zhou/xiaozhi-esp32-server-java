@@ -165,7 +165,7 @@ public class SenseVoiceSttService implements SttService {
         Disposable subscription = audioSink.subscribe(
                 audioQueue::offer,
                 error -> {
-                    log.error("音频流处理错误", error);
+                    log.warn("音频流处理错误", error);
                     completed.set(true);
                 },
                 () -> completed.set(true));
@@ -214,7 +214,7 @@ public class SenseVoiceSttService implements SttService {
             LocalInferenceBudget.shared().touch(Kind.STT);
             future = DECODE_EXECUTOR.submit(() -> decode(pcm));
         } catch (RejectedExecutionException e) {
-            log.error("sherpa-onnx 识别线程池已满，拒绝本次识别任务");
+            log.warn("sherpa-onnx 识别线程池已满，拒绝本次识别任务");
             return SttResult.failure(SttResult.FAILURE_LOCAL_ERROR);
         }
         try {
@@ -248,7 +248,7 @@ public class SenseVoiceSttService implements SttService {
             String emotion = normalizeTag(result.getEmotion());
             long elapsed = DateUtils.elapsedMillis(start);
             double audioSeconds = pcm.length / (double) (AudioUtils.SAMPLE_RATE * 2);
-            log.info("语音识别完成(sherpa-onnx): {} [情感: {}, 事件: {}, 音频: {}s, 耗时: {}ms, RTF: {}]",
+            log.debug("语音识别完成(sherpa-onnx): {} [情感: {}, 事件: {}, 音频: {}s, 耗时: {}ms, RTF: {}]",
                     text, emotion, normalizeTag(result.getEvent()), String.format("%.1f", audioSeconds), elapsed,
                     String.format("%.3f", audioSeconds > 0 ? elapsed / 1000.0 / audioSeconds : 0));
             return emotion == null ? SttResult.textOnly(text) : SttResult.withEmotion(text, emotion, null);

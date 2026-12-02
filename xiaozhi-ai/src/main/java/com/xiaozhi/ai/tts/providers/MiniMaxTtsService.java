@@ -105,7 +105,6 @@ public class MiniMaxTtsService implements TtsService {
                 throw new TtsFailedException("MiniMax 请求失败 " + resp.code() + ": " + resp.body().string());
             }
         } catch (IOException e) {
-            log.error("发送TTS请求时发生错误", e);
             throw new TtsFailedException("发送TTS请求失败", e);
         }
     }

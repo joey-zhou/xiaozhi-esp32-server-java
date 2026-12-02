@@ -91,7 +91,7 @@ public class VoskSttService implements SttService {
                 System.load(libPath.toString());
                 log.info("已为 macOS M 系列芯片加载 Vosk 库");
             } else {
-                log.info("不是 macOS M 系列芯片，跳过加载 Vosk 库");
+                log.debug("不是 macOS M 系列芯片，跳过加载 Vosk 库");
             }
             // 禁用Vosk日志输出
             LibVosk.setLogLevel(LogLevel.WARNINGS);
@@ -106,7 +106,6 @@ public class VoskSttService implements SttService {
             log.info("Vosk 模型加载成功！路径: {}", voskModelPath);
         } catch (Exception e) {
             modelLoaded = false;
-            log.info("Vosk 模型加载失败！将使用其他STT服务: {}", e.getMessage());
             throw new Exception("Vosk model loading failed: " + e.getMessage(), e);
         }
     }
@@ -166,7 +165,7 @@ public class VoskSttService implements SttService {
         Disposable audioSubscription = audioSink.subscribe(
                 data -> audioQueue.offer(data),
                 error -> {
-                    log.error("音频流处理错误", error);
+                    log.warn("音频流处理错误", error);
                     isCompleted.set(true);
                 },
                 () -> isCompleted.set(true)
@@ -232,7 +231,7 @@ public class VoskSttService implements SttService {
                                 break;
                             }
                         } catch (InterruptedException e) {
-                            log.warn("音频数据队列等待被中断", e);
+                            log.debug("音频数据队列等待被中断");
                             Thread.currentThread().interrupt();
                             break;
                         }
@@ -249,7 +248,7 @@ public class VoskSttService implements SttService {
                 }
             });
         } catch (RejectedExecutionException e) {
-            log.error("Vosk识别线程池已满，拒绝本次识别任务", e);
+            log.warn("Vosk识别线程池已满，拒绝本次识别任务", e);
             // 无人消费队列，必须退订上游，否则音频会一直堆进 audioQueue
             audioSubscription.dispose();
             audioQueue.clear();
@@ -259,7 +258,7 @@ public class VoskSttService implements SttService {
         try {
             future.get(90, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
-            log.warn("等待Vosk识别完成时被中断", e);
+            log.debug("等待Vosk识别完成时被中断");
             Thread.currentThread().interrupt();
             future.cancel(true);
         } catch (TimeoutException e) {

@@ -37,11 +37,14 @@ public class DialogueListener implements PersonaListener {
      */
     @Override
     public void onDialogueTurn(DialogueTurn turn) {
+        String reply = turn.getAssistantMessage() != null ? turn.getAssistantMessage().getText() : "";
+        log.info("回复{}: {} - SessionId: {}", turn.isInterrupted() ? "被打断" : "完成", reply,
+            turn.getConversation().getSessionId());
         SerialTaskRegistry.submit(turn.getConversation().getSessionId(), () -> {
             try {
                 messageService.saveAll(dialogueTurnConverter.toMessages(turn));
             } catch (Exception e) {
-                log.error("对话持久化失败", e);
+                log.error("对话持久化失败 - SessionId: {}", turn.getConversation().getSessionId(), e);
             }
         });
     }
@@ -54,7 +57,7 @@ public class DialogueListener implements PersonaListener {
                 messageService.truncateAssistant(conversation.getOwnerId(), conversation.getRoleId(),
                         createdAt, spokenText);
             } catch (Exception e) {
-                log.error("截断被打断的助手消息失败", e);
+                log.error("截断被打断的助手消息失败 - SessionId: {}", conversation.getSessionId(), e);
             }
         });
     }

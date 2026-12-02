@@ -31,9 +31,8 @@ public class OperationLogCleanupTask {
     @Scheduled(cron = "0 30 3 * * ?")
     public void cleanupExpiredLogs() {
         distributedLocks.runIfFree(CLEANUP_LOCK, () -> {
-            log.info("========== 开始清理过期操作日志（保留{}天）==========", retentionDays);
             int deleted = operationLogService.deleteExpired(retentionDays, BATCH_SIZE);
-            log.info("========== 过期操作日志清理完成，共{}条 ==========", deleted);
+            log.info("过期操作日志清理完成：保留{}天，删除{}条", retentionDays, deleted);
         });
     }
 

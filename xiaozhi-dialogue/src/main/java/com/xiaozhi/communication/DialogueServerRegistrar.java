@@ -73,7 +73,7 @@ public class DialogueServerRegistrar {
             dialogueServerRegistry.unregister(instanceId);
             log.info("Dialogue服务器已从注册中心注销, instanceId={}", instanceId);
         } catch (Exception e) {
-            log.warn("注销失败", e);
+            log.warn("Dialogue服务器注销失败, instanceId={}", instanceIdHolder.getInstanceId(), e);
         }
     }
 

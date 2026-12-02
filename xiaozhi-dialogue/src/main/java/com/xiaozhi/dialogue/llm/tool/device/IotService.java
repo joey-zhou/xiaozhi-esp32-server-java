@@ -32,8 +32,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class IotService {
-    private static final String TAG = "IotService";
-
     @Resource
     private SessionManager sessionManager;
 
@@ -65,7 +63,7 @@ public class IotService {
         for (var state : states) {
             var iotDescriptor = chatSession.getIotDescriptors().get(state.getName());
             if (iotDescriptor == null) {
-                log.error("[{}] - SessionId: {} 未找到设备: {} 的描述信息", TAG, sessionId, state.getName());
+                log.warn("未找到设备 {} 的描述信息 - SessionId: {}", state.getName(), sessionId);
                 continue;
             }
             for (var stateProp : state.getState().entrySet()) {
@@ -74,9 +72,9 @@ public class IotService {
                 var property = iotDescriptor.getProperties().get(propName);
                 if (property != null) {
                     property.setValue(propValue);
-                    log.info("[{}] - SessionId: {} handleDeviceStates 物联网状态更新: {} , {} = {}", TAG, sessionId, state.getName(), propName, propValue);
+                    log.debug("IoT 状态上报: {}.{} = {} - SessionId: {}", state.getName(), propName, propValue, sessionId);
                 } else {
-                    log.error("[{}] - SessionId: {} handleDeviceStates 未找到设备 {} 的属性 {}", TAG, sessionId, state.getName(), propName);
+                    log.warn("IoT 状态上报找不到设备 {} 的属性 {} - SessionId: {}", state.getName(), propName, sessionId);
                 }
             }
         }
@@ -98,10 +96,10 @@ public class IotService {
             if (property != null) {
                 return property.getValue();
             } else {
-                log.error("[{}] - SessionId: {} getIotStatus 未找到设备 {} 的属性 {}", TAG, sessionId, iotName, propertyName);
+                log.warn("查询 IoT 状态找不到设备 {} 的属性 {} - SessionId: {}", iotName, propertyName, sessionId);
             }
         } else {
-            log.error("[{}] - SessionId: {} getIotStatus 未找到设备 {}", TAG, sessionId, iotName);
+            log.warn("查询 IoT 状态找不到设备 {} - SessionId: {}", iotName, sessionId);
         }
         return null;
     }
@@ -133,17 +131,17 @@ public class IotService {
                     typeCheck = true;
                 }
                 if (!typeCheck) {
-                    log.error("[{}] - SessionId: {} setIotStatus 属性: {} 的值类型不匹配, 注册类型: {}, 入参类型: {}", TAG, sessionId, propertyName,
-                            property.getType(), value.getClass().getSimpleName());
+                    log.warn("设置 IoT 属性 {} 的值类型不符，注册类型: {}，入参类型: {} - SessionId: {}", propertyName,
+                            property.getType(), value.getClass().getSimpleName(), sessionId);
                     return false;
                 }
                 property.setValue(value);
-                log.info("[{}] - SessionId: {} setIotStatus 物联网状态更新: {} , {} = {}", TAG, sessionId, iotName, propertyName, value);
+                log.debug("IoT 状态设置: {}.{} = {} - SessionId: {}", iotName, propertyName, value, sessionId);
                 sendIotMessage(sessionId, iotName, propertyName, Collections.singletonMap(propertyName, value));
                 return true;
             }
         }
-        log.error("[{}] - SessionId: {} setIotStatus 未找到设备 {} 的属性 {}", TAG, sessionId, iotName, propertyName);
+        log.warn("设置 IoT 状态找不到设备 {} 的属性 {} - SessionId: {}", iotName, propertyName, sessionId);
         return false;
     }
 
@@ -157,8 +155,7 @@ public class IotService {
      */
     public boolean sendIotMessage(String sessionId, String iotName, String methodName, Map<String, Object> parameters) {
         try {
-            log.info("[{}] - SessionId: {}, 下发 IoT 指令 iotName: {}, methodName: {}, parameters: {}", TAG, sessionId,
-                    iotName, methodName, JsonUtil.toJson(parameters));
+            log.info("下发 IoT 指令 {}.{}，参数: {} - SessionId: {}", iotName, methodName, JsonUtil.toJson(parameters), sessionId);
             ChatSession chatSession = sessionManager.getSession(sessionId);
             IotDescriptor iotDescriptor = chatSession.getIotDescriptors().get(iotName);
             if (iotDescriptor != null && iotDescriptor.getMethods().containsKey(methodName)) {
@@ -169,10 +166,10 @@ public class IotService {
                 messageService.sendIotCommandMessage(chatSession, Collections.singletonList(command));
                 return true;
             } else {
-                log.error("[{}] - SessionId: {}, {} 没有这个方法: {}", TAG, sessionId, iotName, methodName);
+                log.warn("IoT 设备 {} 没有方法 {} - SessionId: {}", iotName, methodName, sessionId);
             }
         } catch (Exception e) {
-            log.error("[{}] - SessionId: {}, 下发 IoT 指令失败", TAG, sessionId, e);
+            log.warn("下发 IoT 指令失败 - SessionId: {}", sessionId, e);
         }
         return false;
     }
@@ -188,7 +185,7 @@ public class IotService {
         ToolsSessionHolder toolsSessionHolder = chatSession != null ? chatSession.getToolsSessionHolder() : null;
         if (toolsSessionHolder == null) {
             // 设备还没绑定角色时 ToolsSessionHolder 未初始化，这种设备上报的 IoT 描述先不注册工具，等绑定后再报一次
-            log.warn("[{}] - SessionId: {}, 会话尚未绑定角色，跳过 IoT 设备 {} 的工具注册", TAG, sessionId, iotDescriptor.getName());
+            log.debug("会话尚未绑定角色，跳过 IoT 设备 {} 的工具注册 - SessionId: {}", iotDescriptor.getName(), sessionId);
             return;
         }
         registerPropertiesFunctionTools(sessionId, toolsSessionHolder, iotDescriptor);

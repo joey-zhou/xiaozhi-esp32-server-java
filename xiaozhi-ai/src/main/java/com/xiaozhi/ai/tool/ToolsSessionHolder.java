@@ -49,11 +49,11 @@ public class ToolsSessionHolder {
      */
     public boolean unregisterFunction(String name) {
         if (functionRegistry.remove(name) == null) {
-            log.error("[{}] - SessionId:{} 没有这个工具: {}", TAG, sessionId, name);
+            log.debug("[{}] - SessionId:{} 没有这个工具: {}", TAG, sessionId, name);
             return false;
         }
         functionRegistry.remove(name);
-        log.info("[{}] - SessionId:{} 已注销工具: {}", TAG, sessionId, name);
+        log.debug("[{}] - SessionId:{} 已注销工具: {}", TAG, sessionId, name);
         return true;
     }
 
@@ -90,6 +90,5 @@ public class ToolsSessionHolder {
      */
     public void registerGlobalFunctionTools() {
         // 全局函数由 ToolRegistrationService 统一管理
-        log.debug("[{}] - SessionId:{} 跳过自动注册全局函数，由 ToolRegistrationService 统一管理", TAG, sessionId);
     }
 }

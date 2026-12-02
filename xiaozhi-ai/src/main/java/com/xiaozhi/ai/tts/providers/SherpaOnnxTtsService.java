@@ -140,7 +140,6 @@ public class SherpaOnnxTtsService implements TtsService {
         } catch (TtsOverloadException e) {
             throw e;
         } catch (Exception e) {
-            log.error("sherpa-onnx 语音合成失败 - 模型路径: {}, 错误: {}", modelPath, e.getMessage(), e);
             throw new TtsFailedException("本地语音合成失败: " + e.getMessage(), e);
         }
     }
@@ -198,7 +197,7 @@ public class SherpaOnnxTtsService implements TtsService {
         }
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
         float audioDuration = audio.getSamples().length / (float) audio.getSampleRate();
-        log.info("sherpa-onnx 语音合成完成 - 耗时: {}ms, 音频时长: {}s, RTF: {}",
+        log.debug("sherpa-onnx 语音合成完成 - 耗时: {}ms, 音频时长: {}s, RTF: {}",
                 elapsedMs, String.format("%.2f", audioDuration),
                 String.format("%.3f", (elapsedMs / 1000.0f) / audioDuration));
     }

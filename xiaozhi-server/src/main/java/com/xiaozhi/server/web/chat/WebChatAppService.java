@@ -238,7 +238,7 @@ public class WebChatAppService {
         } catch (RuntimeException e) {
             // 建档失败下一轮再试，不能让消息落在一个列表里看不到的会话上
             session.saved = false;
-            log.error("Web 聊天会话建档失败: sessionId={}", sessionId, e);
+            log.warn("Web 聊天会话建档失败，下一轮重试: sessionId={}", sessionId, e);
         }
     }
 
@@ -246,7 +246,7 @@ public class WebChatAppService {
         try {
             conversationService.delete(userId, List.of(sessionId));
         } catch (RuntimeException e) {
-            log.error("撤掉空会话失败: sessionId={}", sessionId, e);
+            log.warn("撤掉空会话失败: sessionId={}", sessionId, e);
         }
     }
 

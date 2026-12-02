@@ -222,7 +222,7 @@ public class StorageSharingSelfCheck {
                     continue;
                 }
                 stringRedisTemplate.opsForHash().delete(PROBE_REGISTRY_KEY, peerIds.get(i));
-                log.info("清理过期的存储探针登记: {}", peerIds.get(i));
+                log.debug("清理过期的存储探针登记: {}", peerIds.get(i));
             }
             return peers;
         } catch (Exception e) {

@@ -44,7 +44,7 @@ public class JsonUtil {
         try {
             return MAPPER.readValue(json, type);
         } catch (Exception e) {
-            log.error("JSON 解析失败", e);
+            log.warn("JSON 解析失败", e);
             return null;
         }
     }
@@ -53,7 +53,7 @@ public class JsonUtil {
         try {
             return MAPPER.readValue(json, valueTypeRef);
         } catch (Exception e) {
-            log.error("JSON 解析失败", e);
+            log.warn("JSON 解析失败", e);
             return null;
         }
     }

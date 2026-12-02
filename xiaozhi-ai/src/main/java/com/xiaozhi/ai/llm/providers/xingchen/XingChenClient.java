@@ -52,7 +52,7 @@ public class XingChenClient {
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
 
-        log.info("XingChenClient初始化: baseUrl={}, flowId={}", this.baseUrl, flowId);
+        log.debug("星辰客户端初始化: baseUrl={}, flowId={}", this.baseUrl, flowId);
     }
 
     public String getFlowId() {
@@ -81,7 +81,6 @@ public class XingChenClient {
         try (Response response = httpClient.newCall(httpRequest).execute()) {
             if (!response.isSuccessful()) {
                 String errorBody = response.body() != null ? response.body().string() : "无响应体";
-                log.error("API请求失败: code={}, body={}", response.code(), errorBody);
                 throw new IOException("API请求失败: " + response.code() + ", " + errorBody);
             }
             
@@ -126,7 +125,6 @@ public class XingChenClient {
         try (Response response = call.execute()) {
             if (!response.isSuccessful()) {
                 String errorBody = response.body() != null ? response.body().string() : "无响应体";
-                log.error("API请求失败: code={}, body={}", response.code(), errorBody);
                 callback.onException(new IOException("API请求失败: " + response.code() + ", " + errorBody));
                 return;
             }
@@ -148,8 +146,6 @@ public class XingChenClient {
                     
                     // 处理SSE事件
                     if (line.startsWith(EVENT_PREFIX)) {
-                        String eventType = line.substring(EVENT_PREFIX.length()).trim();
-                        log.debug("收到事件类型: {}", eventType);
                         continue;
                     }
                     
@@ -167,7 +163,6 @@ public class XingChenClient {
                             
                             // 检查是否有错误
                             if (event.getCode() != null && event.getCode() != 0) {
-                                log.error("API返回错误: code={}, message={}", event.getCode(), event.getMessage());
                                 callback.onError(event);
                                 continue;
                             }
@@ -190,7 +185,7 @@ public class XingChenClient {
                                 }
                             }
                         } catch (Exception e) {
-                            log.error("解析响应数据失败: {}", jsonData, e);
+                            log.debug("解析星辰响应失败: {}", jsonData, e);
                             callback.onException(e);
                         }
                     }
@@ -198,7 +193,6 @@ public class XingChenClient {
             }
             
         } catch (Exception e) {
-            log.error("流式请求失败", e);
             callback.onException(e);
         }
     }
@@ -217,9 +211,8 @@ public class XingChenClient {
      */
     public void resume(XingChenResume resume, XingChenChatStreamCallback callback,
                         Consumer<Call> onCallCreated) throws IOException {
-        log.debug("发送Resume请求: {}", JsonUtil.toJson(resume));
-
         String jsonBody = JsonUtil.toJson(resume);
+        log.debug("发送续接请求: {}", jsonBody);
 
         Request httpRequest = new Request.Builder()
                 .url(baseUrl + RESUME_PATH)
@@ -233,7 +226,6 @@ public class XingChenClient {
         try (Response response = call.execute()) {
             if (!response.isSuccessful()) {
                 String errorBody = response.body() != null ? response.body().string() : "无响应体";
-                log.error("Resume请求失败: code={}, body={}", response.code(), errorBody);
                 callback.onException(new IOException("Resume请求失败: " + response.code() + ", " + errorBody));
                 return;
             }
@@ -257,7 +249,7 @@ public class XingChenClient {
                     if (line.startsWith(DATA_PREFIX)) {
                         String jsonData = line.substring(DATA_PREFIX.length()).trim();
                         if (jsonData.isEmpty() || "[DONE]".equals(jsonData)) {
-                            log.debug("Resume流结束");
+                            log.debug("续接流结束");
                             callback.onMessageEnd(null);
                             break;
                         }
@@ -267,7 +259,6 @@ public class XingChenClient {
                             
                             // 检查是否有错误
                             if (event.getCode() != null && event.getCode() != 0) {
-                                log.error("Resume返回错误: code={}, message={}", event.getCode(), event.getMessage());
                                 callback.onError(event);
                                 continue;
                             }
@@ -276,7 +267,7 @@ public class XingChenClient {
                             if (event.getChoices() != null && !event.getChoices().isEmpty()) {
                                 XingChenResponse.Choices choice = event.getChoices().get(0);
                                 if ("stop".equals(choice.getFinishReason())) {
-                                    log.debug("Resume消息结束");
+                                    log.debug("续接消息结束");
                                     callback.onMessageEnd(event);
                                     break;
                                 }
@@ -284,7 +275,7 @@ public class XingChenClient {
                             
                             callback.onMessage(event);
                         } catch (Exception e) {
-                            log.error("解析Resume响应失败: {}", jsonData, e);
+                            log.debug("解析星辰续接响应失败: {}", jsonData, e);
                             callback.onException(e);
                         }
                     }
@@ -292,7 +283,6 @@ public class XingChenClient {
             }
             
         } catch (Exception e) {
-            log.error("Resume请求失败", e);
             callback.onException(e);
         }
     }

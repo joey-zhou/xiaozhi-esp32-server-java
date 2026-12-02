@@ -169,7 +169,7 @@ public class AecService {
                 if (state.disposed) return micPcm;
 
                 if (state.feed.onEchoTimestamp(echoTimestamp)) {
-                    log.info("AEC 进入时间戳对齐模式");
+                    log.info("AEC 进入时间戳对齐模式 - SessionId: {}", sessionId);
                 }
 
                 // 每处理一块麦克风前先喂参考，render/capture 节拍恒定，
@@ -220,7 +220,7 @@ public class AecService {
             ReferenceFeed feed = state.feed;
             // lead：最近喂入的参考帧相对设备回显点的提前量，负数即非因果
             Long lead = feed.leadMs();
-            log.info("AEC统计 - SessionId: {}, erl={}dB, erle={}dB, delay={}ms, 待喂参考={}帧, lead={}, 真参考块={}, 静音块={}, 追赶块={}, 积压峰值={}帧",
+            log.debug("AEC统计 - SessionId: {}, erl={}dB, erle={}dB, delay={}ms, 待喂参考={}帧, lead={}, 真参考块={}, 静音块={}, 追赶块={}, 积压峰值={}帧",
                     sessionId, String.format("%.1f", stats.echoReturnLoss),
                     String.format("%.1f", stats.echoReturnLossEnhancement),
                     stats.delayMs, feed.queuedFrames(), lead == null ? "n/a" : lead + "ms",

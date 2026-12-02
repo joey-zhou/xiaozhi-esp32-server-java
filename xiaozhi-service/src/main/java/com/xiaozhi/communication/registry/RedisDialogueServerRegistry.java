@@ -91,7 +91,7 @@ public class RedisDialogueServerRegistry implements DialogueServerRegistry {
                 log.info("清理过期的Dialogue服务器: {}", instanceId);
             }
         } catch (Exception e) {
-            log.error("获取可用Dialogue服务器列表失败", e);
+            log.warn("获取可用Dialogue服务器列表失败", e);
         }
         return result;
     }

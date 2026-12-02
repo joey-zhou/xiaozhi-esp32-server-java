@@ -429,7 +429,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
         }
 
         if (valid.size() != toolCalls.size()) {
-            log.warn("工具调用分片合并触发: {} 条 → {} 条",
+            log.debug("工具调用分片合并: {} 条 → {} 条",
                     toolCalls.size(), valid.size());
         }
         return valid;
@@ -448,6 +448,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
 
         Boolean returnDirect = null;
+        String sessionId = toolContext.getContext().get(ToolSession.CONTEXT_SESSION_ID) instanceof String s ? s : null;
 
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
 
@@ -461,7 +462,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
 
             if (toolCallback == null) {
                 // 模型幻觉调用了未注册的工具，返回错误结果让模型自行总结回复，而不是崩掉整个流
-                log.error("模型调用了未注册的工具: {}", toolName);
+                log.warn("模型调用了未注册的工具: {} - SessionId: {}", toolName, sessionId);
                 toolResponses.add(new ToolResponseMessage.ToolResponse(
                         toolCall.id(), toolName,
                         "工具 '" + toolName + "' 不存在或未注册，请告知用户该功能当前不可用。"));
@@ -481,7 +482,6 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                     .toolCallArguments(toolInputArguments)
                     .build();
             // 通过 sessionId 获取 ToolSession（Persona 只传 sessionId 避免序列化问题）
-            String sessionId = toolContext.getContext().get(ToolSession.CONTEXT_SESSION_ID) instanceof String s ? s : null;
             ToolSession toolSession = null;
             if (sessionId != null) {
                 toolSession = sessionProvider() != null ? sessionProvider().getSession(sessionId) : null;
@@ -501,18 +501,18 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                             toolResult = callWithTimeout(toolCallback, toolInputArguments, toolContext);
                         }
                         catch (ToolExecutionException ex) {
-                            log.error("工具执行出错", ex);
+                            log.warn("工具执行出错: {} - SessionId: {}", toolName, sessionId, ex);
                             toolResult = this.toolExecutionExceptionProcessor.process(ex);
                             log.debug("工具出错后返回给模型的结果: {}", toolResult);
                             successRef[0] = false;
                         }
                         catch (ToolCallTimeoutException ex) {
-                            log.error("工具执行超时: toolName={}, 上限={}s", toolName, TOOL_CALL_TIMEOUT.toSeconds());
+                            log.warn("工具执行超时: {}，上限 {}s - SessionId: {}", toolName, TOOL_CALL_TIMEOUT.toSeconds(), sessionId);
                             toolResult = ex.getMessage();
                             successRef[0] = false;
                         }
                         catch (Exception ex) {
-                            log.error("工具执行出现意外错误", ex);
+                            log.warn("工具执行出现意外错误: {} - SessionId: {}", toolName, sessionId, ex);
                             toolResult = "Error executing tool: " + ex.getMessage();
                             successRef[0] = false;
                         }

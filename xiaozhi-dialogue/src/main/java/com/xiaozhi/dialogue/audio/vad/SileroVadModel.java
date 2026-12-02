@@ -48,11 +48,9 @@ public class SileroVadModel implements VadModel {
 
             log.info("Silero VAD模型初始化成功, windowSize={}, contextSize={}, effectiveWindowSize={}", windowSize, CONTEXT_SIZE, effectiveWindowSize);
         } catch (UnsatisfiedLinkError e) {
-            log.error("ONNX Runtime native libraries加载失败，请安装Visual C++ Redistributable", e);
-            log.error("下载地址: https://aka.ms/vs/17/release/vc_redist.x64.exe");
+            log.error("ONNX Runtime 本地库加载失败，Windows 需安装 Visual C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe", e);
             throw new RuntimeException("ONNX Runtime native libraries加载失败，请安装Visual C++ Redistributable", e);
         } catch (OrtException e) {
-            log.error("Silero VAD模型初始化失败", e);
             throw new RuntimeException("VAD模型初始化失败", e);
         }
     }
@@ -93,7 +91,7 @@ public class SileroVadModel implements VadModel {
                 srTensor.close();
             }
         } catch (OrtException e) {
-            log.error("VAD模型推理失败", e);
+            log.warn("VAD模型推理失败", e);
             return new InferenceResult(0.0f, prevState);
         }
     }
@@ -115,9 +113,8 @@ public class SileroVadModel implements VadModel {
             if (session != null) {
                 session.close();
             }
-            log.info("Silero VAD模型资源已释放");
         } catch (OrtException e) {
-            log.error("关闭VAD模型失败", e);
+            log.warn("关闭VAD模型失败", e);
         }
     }
 }

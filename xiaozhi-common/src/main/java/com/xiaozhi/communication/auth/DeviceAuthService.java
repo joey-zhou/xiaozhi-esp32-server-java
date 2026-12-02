@@ -48,7 +48,7 @@ public class DeviceAuthService {
     @PostConstruct
     void init() {
         if (!StringUtils.hasText(secret)) {
-            log.warn("未配置 xiaozhi.device-auth.secret，设备接入鉴权未启用");
+            log.info("未配置 xiaozhi.device-auth.secret，设备接入鉴权未启用");
         }
         visionSecret = StringUtils.hasText(secret) ? secret : UUID.randomUUID().toString();
         if (StringUtils.hasText(allowedDevicesConfig)) {

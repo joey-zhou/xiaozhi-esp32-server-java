@@ -94,12 +94,12 @@ public class AliyunSttService implements SttService {
                 if (!model.toLowerCase().contains("paraformer")
                         && !model.toLowerCase().contains("fun-asr")) {
                     actualModel = "paraformer-realtime-v2";
-                    log.info("未识别的模型类型: {}，使用默认模型: {}", model, actualModel);
+                    log.warn("未识别的模型类型: {}，使用默认模型: {}", model, actualModel);
                 }
                 return streamRecognitionParaformer(audioSink, actualModel, onPartialText);
             }
         } catch (Exception e) {
-            log.error("使用{}模型语音识别失败：", model, e);
+            log.warn("使用{}模型语音识别失败", model, e);
             return SttResult.failure(SttResult.FAILURE_UPSTREAM_ERROR);
         }
     }
@@ -152,7 +152,7 @@ public class AliyunSttService implements SttService {
                                         String emoTag = result.getSentence().getEmoTag();
                                         Double emoConfidence = result.getSentence().getEmoConfidence();
                                         SttResult sttResult = SttResult.withEmotion(text, emoTag, emoConfidence);
-                                        log.info("语音识别结果({}): {} [情感: {}, 置信度: {}]",
+                                        log.debug("语音识别结果({}): {} [情感: {}, 置信度: {}]",
                                                 modelName, text, emoTag, emoConfidence);
                                         sink.next(sttResult);
                                         // 单句结束相对整轮识别（可能多句）仍属中间结果，一并通知上层
@@ -163,7 +163,7 @@ public class AliyunSttService implements SttService {
                                     }
                                 },
                                 error -> {
-                                    log.error("流式识别过程中发生错误({})", modelName, error);
+                                    log.warn("流式识别过程中发生错误({})", modelName, error);
                                     failureReason.set(SttResult.FAILURE_UPSTREAM_ERROR);
                                     // 使用complete而非error，保留已识别的部分结果
                                     sink.complete();
@@ -172,7 +172,6 @@ public class AliyunSttService implements SttService {
                         );
             } catch (Exception e) {
                 sink.error(e);
-                log.info("使用{}模型语音识别失败：", modelName, e);
             }
         });
 
@@ -246,7 +245,7 @@ public class AliyunSttService implements SttService {
                             if (recognizerResult.getTranscriptionResult() != null) {
                                 if (recognizerResult.isSentenceEnd()) {
                                     String text = recognizerResult.getTranscriptionResult().getText();
-                                    log.info("语音识别结果({}): {}", model, text);
+                                    log.debug("语音识别结果({}): {}", model, text);
                                     synchronized (result) {
                                         result.append(text);
                                     }
@@ -269,7 +268,7 @@ public class AliyunSttService implements SttService {
 
                     @Override
                     public void onError(Exception e) {
-                        log.error("语音识别错误({}): {}", model, e.getMessage(), e);
+                        log.warn("语音识别错误({})", model, e);
                         hasError.set(true);
                         latch.countDown();
                     }
@@ -290,11 +289,11 @@ public class AliyunSttService implements SttService {
                             ByteBuffer buffer = ByteBuffer.wrap(audioChunk);
                             translator.sendAudioFrame(buffer);
                         } catch (Exception e) {
-                            log.error("发送音频数据时发生错误", e);
+                            log.warn("发送音频数据时发生错误", e);
                         }
                     },
                     error -> {
-                        log.error("音频流错误", error);
+                        log.warn("音频流错误", error);
                         translator.stop();
                         latch.countDown();
                     },
@@ -318,7 +317,7 @@ public class AliyunSttService implements SttService {
             try {
                 translator.getDuplexApi().close(1000, "bye");
             } catch (Exception e) {
-                log.error("关闭连接时发生错误", e);
+                log.warn("关闭连接时发生错误", e);
             }
         }
 
@@ -366,7 +365,7 @@ public class AliyunSttService implements SttService {
                             break;
                         case "conversation.item.input_audio_transcription.completed":
                             String transcript = optString(message, "transcript");
-                            log.info("语音识别结果({}): {}", model, transcript);
+                            log.debug("语音识别结果({}): {}", model, transcript);
                             synchronized (result) {
                                 result.append(transcript);
                             }
@@ -376,7 +375,7 @@ public class AliyunSttService implements SttService {
                                 try {
                                     conversationRef.get().close(1000, "transcription_completed");
                                 } catch (Exception e) {
-                                    log.error("关闭连接时发生错误", e);
+                                    log.warn("关闭连接时发生错误", e);
                                     // 如果关闭失败，手动触发完成
                                     if (isCompleted.compareAndSet(false, true)) {
                                         latch.countDown();
@@ -401,7 +400,7 @@ public class AliyunSttService implements SttService {
 
                 @Override
                 public void onClose(int code, String reason) {
-                    log.info("Qwen 语音识别连接关闭 - code: {}, reason: {}", code, reason);
+                    log.debug("Qwen 语音识别连接关闭 - code: {}, reason: {}", code, reason);
                     if (isCompleted.compareAndSet(false, true)) {
                         latch.countDown();
                     }
@@ -440,11 +439,11 @@ public class AliyunSttService implements SttService {
                             String audioB64 = Base64.getEncoder().encodeToString(audioChunk);
                             conversation.appendAudio(audioB64);
                         } catch (Exception e) {
-                            log.error("发送音频数据时发生错误", e);
+                            log.warn("发送音频数据时发生错误", e);
                         }
                     },
                     error -> {
-                        log.error("音频流错误", error);
+                        log.warn("音频流错误", error);
                         conversation.close(1000, "error");
                         if (isCompleted.compareAndSet(false, true)) {
                             latch.countDown();
@@ -469,7 +468,7 @@ public class AliyunSttService implements SttService {
                 try {
                     conversation.close(1000, "timeout");
                 } catch (Exception e) {
-                    log.error("关闭连接时发生错误", e);
+                    log.warn("关闭连接时发生错误", e);
                 }
             }
         } catch (Exception e) {
@@ -481,7 +480,7 @@ public class AliyunSttService implements SttService {
                     conversationRef.get().close(1000, "error");
                 }
             } catch (Exception ex) {
-                log.error("关闭连接时发生错误", ex);
+                log.warn("关闭连接时发生错误", ex);
             }
         }
 

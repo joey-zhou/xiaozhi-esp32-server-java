@@ -61,7 +61,7 @@ public class LocalMusicPlayer implements ToolsGlobalRegistry.GlobalFunction {
             return "尝试播放歌曲《" + songName + "》";
 
         } catch (Exception e) {
-            log.error("device 音乐播放异常，song name: {}", songName, e);
+            log.error("播放本地音乐失败: {} - SessionId: {}", songName, sessionId, e);
             return "音乐播放失败";
         }
     }

@@ -1,6 +1,5 @@
 package com.xiaozhi.ai.tts;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.tts.Speech;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
 import org.springframework.ai.audio.tts.TextToSpeechOptions;
@@ -25,7 +24,6 @@ import java.util.List;
  * <p>
  * 这样现有的 TTS Provider 无需修改即可兼容 Spring AI 的 TTS 生态。
  */
-@Slf4j
 public class TtsServiceAdapter implements TextToSpeechModel {
 
     private final TtsService ttsService;
@@ -44,7 +42,6 @@ public class TtsServiceAdapter implements TextToSpeechModel {
             Files.deleteIfExists(audioPath);
             return new TextToSpeechResponse(List.of(new Speech(audioBytes)));
         } catch (Exception e) {
-            log.error("语音合成失败，provider: {}", ttsService.getProviderName(), e);
             throw new TtsFailedException("TTS synthesis failed", e);
         }
     }

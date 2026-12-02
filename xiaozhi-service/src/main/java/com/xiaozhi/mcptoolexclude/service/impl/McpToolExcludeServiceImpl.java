@@ -174,7 +174,6 @@ public class McpToolExcludeServiceImpl implements McpToolExcludeService {
                 mcpToolExcludeMapper.updateById(target);
             }
         } catch (Exception e) {
-            log.error("保存 MCP 工具排除配置失败", e);
             throw new OperationFailedException("保存MCP工具排除配置失败", e);
         }
     }
@@ -186,7 +185,7 @@ public class McpToolExcludeServiceImpl implements McpToolExcludeService {
             }
             return objectMapper.readValue(excludeToolsJson, new TypeReference<List<String>>() {});
         } catch (Exception e) {
-            log.error("解析 MCP 工具排除配置失败: {}", excludeToolsJson, e);
+            log.warn("解析 MCP 工具排除配置失败，按不排除处理: {}", excludeToolsJson, e);
             return new ArrayList<>();
         }
     }

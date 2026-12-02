@@ -77,7 +77,6 @@ public class VadService {
 
     @PreDestroy
     public void cleanup() {
-        log.info("VAD服务资源已释放");
         states.clear();
     }
 
@@ -253,7 +252,7 @@ public class VadService {
             state.autoSegment = autoSegment;
             state.thresholds = thresholds;
         }
-        log.info("VAD会话已初始化: {}, 自动断句: {}", sessionId, autoSegment);
+        log.debug("VAD会话已初始化，自动断句: {} - SessionId: {}", autoSegment, sessionId);
     }
 
     /**
@@ -323,7 +322,7 @@ public class VadService {
                         return new VadResult(VadStatus.NO_SPEECH, null);
                     }
                 } catch (Exception e) {
-                    log.error("Opus解码失败", e);
+                    log.warn("Opus解码失败 - SessionId: {}", sessionId, e);
                     return new VadResult(VadStatus.ERROR, null);
                 }
 
@@ -440,7 +439,7 @@ public class VadService {
                                 }
                             }
                         }
-                        log.debug("语音结束: {}, 静音: {}ms", sessionId, silenceDuration);
+                        log.debug("语音结束，静音 {}ms - SessionId: {}", silenceDuration, sessionId);
 
                         state.resetSilenceFrameCount();
 
@@ -458,7 +457,7 @@ public class VadService {
                     return new VadResult(VadStatus.NO_SPEECH, null);
                 }
             } catch (Exception e) {
-                log.error("处理音频失败: {}, 错误: {}", sessionId, e.getMessage(), e);
+                log.error("VAD处理音频失败 - SessionId: {}", sessionId, e);
                 return new VadResult(VadStatus.ERROR, null);
             }
         }
@@ -470,7 +469,7 @@ public class VadService {
      */
     private float detectSpeech(VadState state, float[] samples) {
         if (vadModel == null || samples == null || samples.length == 0) {
-            log.warn("VAD模型为空或样本为空");
+            log.debug("VAD模型为空或样本为空");
             return 0.0f;
         }
         try {
@@ -499,7 +498,7 @@ public class VadService {
 
             return maxProb;
         } catch (Exception e) {
-            log.error("VAD推断失败", e);
+            log.warn("VAD推断失败", e);
             return 0.0f;
         }
     }

@@ -198,7 +198,7 @@ public class AgentServiceImpl implements AgentService {
         return CompletableFuture.runAsync(() -> sync(provider, userId, snapshotKey), syncExecutor)
             .whenComplete((ignored, error) -> {
                 if (error != null) {
-                    log.error("同步{}智能体失败", provider, error);
+                    log.warn("同步{}智能体失败，列表先用库中已有的", provider, error);
                 }
             });
     }
@@ -334,7 +334,6 @@ public class AgentServiceImpl implements AgentService {
         try {
             token = tokenClient.getToken(credential);
         } catch (RuntimeException e) {
-            log.error("获取Coze Token失败", e);
             throw new OperationFailedException("无法获取Coze平台授权码，请检查您的平台配置是否正确", e);
         }
 
@@ -342,7 +341,7 @@ public class AgentServiceImpl implements AgentService {
         try {
             bots = agentPlatformClient.listCozeBots(credential.getApiSecret(), token);
         } catch (RuntimeException e) {
-            log.error("查询Coze智能体列表失败", e);
+            log.warn("查询Coze智能体列表失败", e);
             return null;
         }
 

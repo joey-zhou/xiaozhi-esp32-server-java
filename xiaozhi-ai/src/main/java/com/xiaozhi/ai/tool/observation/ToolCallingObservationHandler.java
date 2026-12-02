@@ -26,7 +26,7 @@ public class ToolCallingObservationHandler implements ObservationHandler<ToolCal
     public void onStart(ToolCallingObservationContext context) {
         ToolDefinition toolDefinition = context.getToolDefinition();
         String toolName = toolDefinition.name();
-        log.info("开始调用工具: {}", toolName);
+        log.debug("开始调用工具: {}", toolName);
 
         if (!context.containsKey(SESSION_ID_KEY)) {
             return;

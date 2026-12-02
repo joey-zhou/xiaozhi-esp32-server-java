@@ -91,7 +91,7 @@ public abstract class Synthesizer {
         round.upstream = new SentenceHelper().convert(stringFlux).subscribe(
             result -> player.play(sentence(result.text(), result.mood(), round), true),
             // 上游分句流出错时接住，否则 Reactor 会把异常丢回 LLM 的投递线程
-            error -> log.error("分句流异常，本轮TTS合成中止 - SessionId: {}", chatSession.getSessionId(), error));
+            error -> log.warn("分句流异常，本轮TTS合成中止 - SessionId: {}", chatSession.getSessionId(), error));
     }
 
     /**
@@ -146,9 +146,9 @@ public abstract class Synthesizer {
                     if (error instanceof CancellationException) {
                         cancelled.set(true);
                     } else if (emitted.get()) {
-                        log.error("TTS合成中途出错，这句只说了一半 - SessionId: {}", chatSession.getSessionId(), error);
+                        log.warn("TTS合成中途出错，这句只说了一半 - SessionId: {}", chatSession.getSessionId(), error);
                     } else {
-                        log.error("角色音色没能说出这句，改用兜底音色 - SessionId: {}", chatSession.getSessionId(), error);
+                        log.warn("角色音色没能说出这句，改用兜底音色 - SessionId: {}", chatSession.getSessionId(), error);
                     }
                     return Flux.empty();
                 });

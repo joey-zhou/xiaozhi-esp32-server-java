@@ -118,7 +118,7 @@ public class OpenAiModelProvider implements ChatModelProvider {
     protected void applyThinkingOptions(OpenAiChatOptions.Builder builder, boolean enableThinking, String model) {
         if (enableThinking) {
             builder.reasoningEffort("medium");
-            log.info("OpenAI model {} 已启用思考模式，reasoningEffort=medium", model);
+            log.debug("模型 {} 开启思考，reasoningEffort=medium", model);
         }
     }
 
@@ -143,7 +143,7 @@ public class OpenAiModelProvider implements ChatModelProvider {
                         .requestFactory(createRequestFactory()))
                 .build();
         var options = OpenAiEmbeddingOptions.builder().model(config.getConfigName()).build();
-        log.debug("创建 OpenAI EmbeddingModel: model={}, endpoint={}", config.getConfigName(), config.getApiUrl());
+        log.debug("创建 OpenAI 兼容向量模型: model={}, endpoint={}", config.getConfigName(), config.getApiUrl());
         return new OpenAiEmbeddingModel(openAiApi, MetadataMode.EMBED, options);
     }
 

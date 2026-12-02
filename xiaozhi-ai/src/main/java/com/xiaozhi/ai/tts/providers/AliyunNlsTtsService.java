@@ -159,7 +159,6 @@ public class AliyunNlsTtsService implements TtsService {
             Thread.currentThread().interrupt();
             throw e;
         } catch (Exception e) {
-            log.error("阿里云NLS语音合成失败: {}", e.getMessage(), e);
             // NLS 连接异常时清除缓存，下次调用时重建 client
             evictClient(config.getConfigId());
             throw e;
@@ -186,7 +185,7 @@ public class AliyunNlsTtsService implements TtsService {
 
                 @Override
                 public void onFail(SpeechSynthesizerResponse response) {
-                    log.error("NLS语音合成失败 - TaskId: {}, Status: {}, StatusText: {}",
+                    log.warn("NLS语音合成失败 - TaskId: {}, Status: {}, StatusText: {}",
                             response.getTaskId(), response.getStatus(), response.getStatusText());
                     latch.countDown();
                 }
@@ -228,7 +227,6 @@ public class AliyunNlsTtsService implements TtsService {
 
             // 设置超时时间，避免无限等待
             if (!latch.await(30, TimeUnit.SECONDS)) {
-                log.error("NLS语音合成超时");
                 throw new TtsFailedException("语音合成超时");
             }
 

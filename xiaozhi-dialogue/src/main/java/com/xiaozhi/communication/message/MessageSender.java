@@ -47,7 +47,7 @@ public class MessageSender {
 
     public void sendSttMessage(ChatSession session, String text) {
         if (session == null || !session.isOpen()) {
-            log.warn("sendSttMessage无法发送消息 - 会话已关闭或为null");
+            log.debug("sendSttMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();
@@ -63,7 +63,7 @@ public class MessageSender {
 
     public void sendIotCommandMessage(ChatSession session, List<Map<String, Object>> commands) {
         if (session == null || !session.isOpen()) {
-            log.warn("sendIotCommandMessage无法发送消息 - 会话已关闭或为null");
+            log.debug("sendIotCommandMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();
@@ -78,7 +78,7 @@ public class MessageSender {
 
     public void sendEmotion(ChatSession session, String emotion) {
         if (session == null || !session.isOpen()) {
-            log.warn("sendEmotion无法发送消息 - 会话已关闭或为null");
+            log.debug("sendEmotion无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();

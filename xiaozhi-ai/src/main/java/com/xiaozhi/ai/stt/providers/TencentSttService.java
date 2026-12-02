@@ -63,7 +63,7 @@ public class TencentSttService implements SttService {
                 Response response = client.newCall(request).execute();
                 response.close(); // 不读取内容，仅建立连接，用以提速后续的请求
             } catch (Exception e) {
-                log.error("初始化TencentSttService STT服务时发生错误", e);
+                log.warn("腾讯云识别预热连接失败", e);
             }
         });
     }
@@ -115,7 +115,7 @@ public class TencentSttService implements SttService {
         audioSink.subscribe(
             data -> audioQueue.offer(data),
             error -> {
-                log.error("音频流处理错误", error);
+                log.warn("音频流处理错误", error);
                 isCompleted.set(true);
             },
             () -> isCompleted.set(true)
@@ -220,7 +220,7 @@ public class TencentSttService implements SttService {
 
                 @Override
                 public void onFail(SpeechRecognizerResponse response) {
-                    log.error("识别失败 - VoiceId: {}, 错误: {}", voiceId,
+                    log.warn("识别失败 - VoiceId: {}, 错误: {}", voiceId,
                             response.getMessage() != null ? response.getMessage() : "未知错误");
                     failureReason.set(SttResult.FAILURE_UPSTREAM_ERROR);
 
@@ -258,7 +258,7 @@ public class TencentSttService implements SttService {
                         try {
                             audioChunk = audioQueue.poll(QUEUE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
                         } catch (InterruptedException e) {
-                            log.warn("音频数据队列等待被中断", e);
+                            log.debug("音频数据队列等待被中断");
                             Thread.currentThread().interrupt(); // 重新设置中断标志
                             break;
                         }
@@ -279,7 +279,7 @@ public class TencentSttService implements SttService {
                         try {
                             recognizer.write(audioChunk);
                         } catch (Exception e) {
-                            log.error("发送音频数据时发生错误 - VoiceId: {}", voiceId, e);
+                            log.warn("发送音频数据时发生错误 - VoiceId: {}", voiceId, e);
                             break;
                         }
                     }
@@ -289,7 +289,7 @@ public class TencentSttService implements SttService {
                         try {
                             recognizer.stop();
                         } catch (Exception e) {
-                            log.error("停止识别器时发生错误 - VoiceId: {}", voiceId, e);
+                            log.warn("停止识别器时发生错误 - VoiceId: {}", voiceId, e);
                         }
                     }
                 } catch (Exception e) {
@@ -311,7 +311,7 @@ public class TencentSttService implements SttService {
                         recognizer.close();
                         activeRecognizers.remove(voiceId);
                     } catch (Exception e) {
-                        log.error("清理超时识别器资源时发生错误 - VoiceId: {}", voiceId, e);
+                        log.warn("清理超时识别器资源时发生错误 - VoiceId: {}", voiceId, e);
                     }
                 }
             } else {
@@ -319,7 +319,7 @@ public class TencentSttService implements SttService {
                 try {
                     recognizer.close();
                 } catch (Exception e) {
-                    log.error("关闭识别器时发生错误 - VoiceId: {}", voiceId, e);
+                    log.warn("关闭识别器时发生错误 - VoiceId: {}", voiceId, e);
                 }
             }
 
@@ -354,7 +354,7 @@ public class TencentSttService implements SttService {
                 recognizer.stop();
                 recognizer.close();
             } catch (Exception e) {
-                log.error("关闭识别器时发生错误 - VoiceId: {}", id, e);
+                log.warn("关闭识别器时发生错误 - VoiceId: {}", id, e);
             }
         });
         activeRecognizers.clear();

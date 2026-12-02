@@ -226,7 +226,7 @@ public class ScheduledPlayer extends Player {
                         }
                     },
                     throwable -> {
-                        log.error("TTS模型生成输出内容时发生错误", throwable);
+                        log.error("合成的语音流出错 - SessionId: {}", session.getSessionId(), throwable);
                         // 代次已变：本轮已作废，不再推进队列
                         if (myGeneration != generation.get()) {
                             return;
@@ -328,7 +328,7 @@ public class ScheduledPlayer extends Player {
             runSendLoop(myGeneration);
         } catch (RuntimeException e) {
             // 发送失败（连接已断等）：结束本轮，不让 running 卡在 true
-            log.error("音频发送线程异常退出 - SessionId: {}", session.getSessionId(), e);
+            log.warn("音频发送线程异常退出 - SessionId: {}", session.getSessionId(), e);
             synchronized (fluxDisposable) {
                 if (generation.get() == myGeneration) {
                     running = false;
@@ -547,7 +547,7 @@ public class ScheduledPlayer extends Player {
     /** 调用方须持有 pauseLock。续播后立即接上，不再补句间静音 */
     private void doResume() {
         paused = false;
-        log.info("续播，已暂停 {}ms - SessionId: {}", (System.nanoTime() - pauseStartNs) / 1_000_000L,
+        log.debug("续播，已暂停 {}ms - SessionId: {}", (System.nanoTime() - pauseStartNs) / 1_000_000L,
                 session.getSessionId());
         gapFramesRemaining = 0;
         while (allOpusFrames.peek() == SENTENCE_GAP_MARKER) {
@@ -570,7 +570,7 @@ public class ScheduledPlayer extends Player {
 
         if (delay < -MAX_PLAYBACK_LAG_NS) {
             if (currentTime - lastLagLogNs > LAG_LOG_THROTTLE_NS) {
-                log.info("发送线程失步，落后{}ms，重锚定时间轴 - SessionId: {}",
+                log.warn("发送线程失步，落后{}ms，重锚定时间轴 - SessionId: {}",
                         -delay / 1_000_000L, session.getSessionId());
                 lastLagLogNs = currentTime;
             }

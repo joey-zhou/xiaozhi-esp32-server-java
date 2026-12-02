@@ -40,7 +40,7 @@ public class WebSocketSession extends ChatSession {
             try {
                 session.close();
             } catch (IOException e) {
-                log.error("关闭WebSocket会话时发生错误 - SessionId: {}", getSessionId(), e);
+                log.warn("关闭WebSocket会话时发生错误 - SessionId: {}", getSessionId(), e);
             }
         }
     }
@@ -87,7 +87,7 @@ public class WebSocketSession extends ChatSession {
      * 不主动断开就会留下一条「连着但永远不出声」的僵尸会话。
      */
     private void handleSendLimitExceeded(SessionLimitExceededException e) {
-        log.info("下行发送超出限制，关闭会话 - SessionId: {}, 原因: {}", getSessionId(), e.getMessage());
+        log.info("下行发送超出限制，关闭会话，原因: {} - SessionId: {}", e.getMessage(), getSessionId());
         close();
     }
 
@@ -96,7 +96,12 @@ public class WebSocketSession extends ChatSession {
      * 只打日志不关闭的话，播放循环感知不到断连，会对着一个死连接持续发送。
      */
     private void handleSendFailure(String messageType, Exception e) {
-        log.error("发送{}消息失败，关闭会话 - SessionId: {}", messageType, getSessionId(), e);
+        // 对端已断开时发送失败是常态，其余情况带堆栈
+        if (e instanceof IOException) {
+            log.info("发送{}消息失败，关闭会话，原因: {} - SessionId: {}", messageType, e.getMessage(), getSessionId());
+        } else {
+            log.warn("发送{}消息失败，关闭会话 - SessionId: {}", messageType, getSessionId(), e);
+        }
         close();
     }
 }

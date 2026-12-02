@@ -87,7 +87,7 @@ public class SessionManager {
         try {
             staleDeviceIds = deviceRegistry.getOwnDeviceIds();
         } catch (Exception e) {
-            log.error("读取本实例遗留设备失败", e);
+            log.warn("读取本实例遗留设备失败，跳过遗留设备重置", e);
         }
         log.info("项目启动，instanceId: {}, 本实例遗留设备 {} 个",
                 instanceIdHolder.getInstanceId(), staleDeviceIds.size());
@@ -173,7 +173,7 @@ public class SessionManager {
 
     public void registerSession(String sessionId, ChatSession chatSession) {
         sessions.put(sessionId, chatSession);
-        log.info("会话已注册 - SessionId: {}  SessionType: {}", sessionId, chatSession.getClass().getSimpleName());
+        log.debug("会话已注册，类型: {} - SessionId: {}", chatSession.getClass().getSimpleName(), sessionId);
     }
 
     public void removeSession(String sessionId) {
@@ -229,9 +229,9 @@ public class SessionManager {
                     return;
                 }
                 deviceWriter.updateState(deviceId, newState);
-                log.info("连接已关闭 - SessionId: {}, DeviceId: {}, 新状态: {}", sessionId, deviceId, newState);
+                log.debug("设备状态已更新为 {}, DeviceId: {} - SessionId: {}", newState, deviceId, sessionId);
             } catch (Exception e) {
-                log.error("更新设备状态失败", e);
+                log.warn("更新设备状态失败 - DeviceId: {}", deviceId, e);
             }
         });
     }
@@ -276,7 +276,7 @@ public class SessionManager {
                 chatSession.close();
                 String closeDeviceId = chatSession.getDevice() != null ? chatSession.getDevice().getDeviceId() : null;
                 applicationContext.publishEvent(new ChatSessionClosedEvent(this, chatSession.getSessionId(), closeDeviceId));
-                log.info("会话已关闭 - SessionId: {} SessionType: {}", chatSession.getSessionId(), chatSession.getClass().getSimpleName());
+                log.debug("会话已关闭，类型: {} - SessionId: {}", chatSession.getClass().getSimpleName(), chatSession.getSessionId());
             }
             chatSession.clearAudioSinks();
         } catch (Exception e) {
@@ -289,7 +289,7 @@ public class SessionManager {
 
     public void registerDevice(String sessionId, DeviceBO device) {
         if (device == null || device.getDeviceId() == null) {
-            log.warn("注册设备失败: device 或 deviceId 为 null, sessionId={}", sessionId);
+            log.warn("注册设备失败，设备或设备号为空 - SessionId: {}", sessionId);
             return;
         }
         ChatSession chatSession = sessions.get(sessionId);

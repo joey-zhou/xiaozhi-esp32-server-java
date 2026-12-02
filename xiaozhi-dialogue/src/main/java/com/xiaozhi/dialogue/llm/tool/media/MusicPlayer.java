@@ -90,7 +90,7 @@ public class MusicPlayer {
             sendAudioWithLyrics(audioFile);
 
         } catch (Exception e) {
-            log.error("播放音乐时发生错误", e);
+            log.error("播放音乐出错 - SessionId: {}", session.getSessionId(), e);
             Persona persona = session.getPersona();
             if (persona != null) {
                 persona.say("播放音乐时发生错误");
@@ -110,7 +110,7 @@ public class MusicPlayer {
     private void sendAudioWithLyrics(Path audioPath) {
 
         if (!Files.exists(audioPath)) {
-            log.error("音频文件不存在: {}", audioPath);
+            log.warn("音频文件不存在: {}", audioPath);
             return;
         }
         if (CollectionUtils.isEmpty(lyrics) || lyrics.size() < 2) {
@@ -148,7 +148,7 @@ public class MusicPlayer {
                 int endIndex = startIndex + ms * avg;
                 if(endIndex>audioData.length){
 
-                    log.warn("歌词超出音频长度，已截断");
+                    log.debug("歌词超出音频长度，已截断");
                     break;
                 }
                 byte[] frameData = Arrays.copyOfRange(audioData, startIndex, endIndex);
@@ -192,14 +192,14 @@ public class MusicPlayer {
 
             try (Response response = okHttpClient.newCall(request).execute()) {
                 if (!response.isSuccessful()) {
-                    log.error("获取音乐信息失败，响应码: {}", response.code());
+                    log.warn("获取音乐信息失败，响应码: {}", response.code());
                     return null;
                 }
 
                 // 解析JSON响应
                 String responseBody = response.body() != null ? response.body().string() : null;
                 if (responseBody == null) {
-                    log.error("获取音乐信息失败，响应体为空");
+                    log.warn("获取音乐信息失败，响应体为空");
                     return null;
                 }
 
@@ -225,7 +225,7 @@ public class MusicPlayer {
                             URLEncoder.encode(audioPath, StandardCharsets.UTF_8) +
                             "&name=" + URLEncoder.encode(song + ".mp3", StandardCharsets.UTF_8));
                 } else {
-                    log.error("API响应中缺少音频URL信息");
+                    log.warn("音乐接口返回里没有音频地址");
                     return null;
                 }
 
@@ -240,13 +240,13 @@ public class MusicPlayer {
                             "&name=" + URLEncoder.encode(song + ".lrc", StandardCharsets.UTF_8));
                 } else {
                     // 歌词可选，没有歌词也可以播放
-                    log.warn("API响应中缺少歌词URL信息");
+                    log.debug("音乐接口返回里没有歌词地址");
                 }
 
                 return result;
             }
         } catch (Exception e) {
-            log.error("获取音乐信息时发生错误", e);
+            log.warn("获取音乐信息出错", e);
             return null;
         }
     }
@@ -264,19 +264,19 @@ public class MusicPlayer {
 
             try (Response response = okHttpClient.newCall(request).execute()) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    log.error("下载文件失败，响应码: {}", response.code());
+                    log.warn("下载音乐失败，响应码: {}", response.code());
                     return null;
                 }
 
                 // 播放时整段读入内存，读完即删
                 Path outputPath = Files.createTempFile("xiaozhi-media-", "-" + fileName);
                 Files.write(outputPath, response.body().bytes());
-                log.info("文件已保存到: {}", outputPath);
+                log.debug("音乐已下载到: {}", outputPath);
 
                 return outputPath;
             }
         } catch (Exception e) {
-            log.error("下载文件时发生错误", e);
+            log.warn("下载音乐出错", e);
             return null;
         }
     }
@@ -288,7 +288,7 @@ public class MusicPlayer {
         List<LyricLine> result = new ArrayList<>();
 
         if (lyricUrl == null || lyricUrl.isEmpty()) {
-            log.warn("歌词URL为空，无法解析歌词");
+            log.debug("没有歌词地址，不解析歌词");
             return result;
         }
 
@@ -302,7 +302,7 @@ public class MusicPlayer {
 
             try (Response response = okHttpClient.newCall(request).execute()) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    log.error("获取歌词失败，响应码: {}", response.code());
+                    log.warn("获取歌词失败，响应码: {}", response.code());
                     return result;
                 }
 
@@ -331,7 +331,7 @@ public class MusicPlayer {
             }
 
         } catch (Exception e) {
-            log.error("解析歌词时发生错误", e);
+            log.warn("解析歌词出错", e);
         }
 
         return result;

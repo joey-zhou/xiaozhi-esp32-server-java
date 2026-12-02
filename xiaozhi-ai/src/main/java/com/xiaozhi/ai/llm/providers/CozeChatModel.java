@@ -59,7 +59,7 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
         // 数据库coze相关的配置行，其字段里的appId已用作token的作用，configName字段实际作为coze 的botId。也相当于入参的model。
         this.botId = model;
 
-        log.info("初始化Coze服务，botId: {}, baseUrl: {}", botId, baseUrl);
+        log.debug("Coze 客户端初始化: botId={}, baseUrl={}", botId, baseUrl);
     }
 
     @Override
@@ -87,7 +87,7 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
         // the developer can also set the timeout.
         try {
             ChatPoll chatPoll = coze.chat().createAndPoll(req, timeout);
-            log.debug(chatPoll.toString());
+            log.debug("Coze 同步回复: {}", chatPoll);
             var message = chatPoll.getMessages().getLast();
             Map<String, Object> messageMetadata = Optional.ofNullable(message.getMetaData())
                     .map(metaData -> new HashMap<String, Object>(metaData))
@@ -95,7 +95,7 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
             var assistantMessage = AssistantMessage.builder().content(message.getContent()).properties(messageMetadata).build();
             var generation = new Generation(assistantMessage,
                     ChatGenerationMetadata.builder().metadata(BeanUtil.beanToMap(chatPoll.getChat())).build());
-            log.info("耗时：{}ms", DateUtils.elapsedMillis(start));
+            log.debug("Coze 同步调用耗时: {}ms", DateUtils.elapsedMillis(start));
             return ChatResponse.builder().generations(List.of(generation)).build();
         } catch (Exception e) {
             throw new LlmCallFailedException("调用扣子失败: " + e.getMessage(), e);
@@ -156,7 +156,7 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
                         if (ChatEventType.CONVERSATION_CHAT_COMPLETED.equals(event.getEvent())) {
                             Message message = event.getMessage();
                             if (message != null && MessageType.FOLLOW_UP.equals(message.getType())) {
-                                log.debug(message.getContent());
+                                log.debug("Coze 追问建议: {}", message.getContent());
                             } else if (event.getChat() != null && event.getChat().getUsage() != null) {
                                 log.debug("Coze token 用量: {}", event.getChat().getUsage().getTokenCount());
                             }
@@ -204,7 +204,6 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
 
             return new MessageAggregator().aggregate(chatResponse, observationContext::setResponse);
         } catch (Exception e) {
-            log.error("创建流式请求时出错: {}", e.getMessage(), e);
             return Flux.error(e);
         }
     }

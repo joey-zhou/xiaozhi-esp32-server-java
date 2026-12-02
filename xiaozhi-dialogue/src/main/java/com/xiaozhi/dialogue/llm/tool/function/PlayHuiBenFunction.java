@@ -46,7 +46,7 @@ public class PlayHuiBenFunction implements ToolsGlobalRegistry.GlobalFunction {
                     return "尝试播放绘本《" + num + "》";
 
                 } catch (Exception e) {
-                    log.error("播放绘本异常，绘本编号: {}", num, e);
+                    log.error("播放绘本失败，编号: {}", num, e);
                     return "绘本播放失败";
                 }
             })

@@ -71,9 +71,8 @@ public class DifyChatModel implements ChatModel {
         try {
             // 发送消息并获取响应
             ChatMessageResponse response = chatClient.sendChatMessage(message);
-            log.debug("回复: {}", response.getAnswer());
-            log.debug("会话ID: {}", response.getConversationId());
-            log.debug("消息ID: {}", response.getMessageId());
+            log.debug("Dify 回复: conversationId={}, messageId={}, answer={}",
+                response.getConversationId(), response.getMessageId(), response.getAnswer());
             saveCurrentConversationId(prompt, response.getConversationId());
             return new ChatResponse(List.of(new Generation(AssistantMessage.builder()
                     .content(response.getAnswer())
@@ -156,7 +155,6 @@ public class DifyChatModel implements ChatModel {
 
                     @Override
                     public void onException(Throwable throwable) {
-                        log.error("Dify 调用出错", throwable);
                         sink.error(throwable);
                     }
 
