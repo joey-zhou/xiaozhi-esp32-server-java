@@ -67,7 +67,7 @@ public class DefaultConversationFactory implements ConversationFactory {
                 ? chatMemory.findLastSummaryBySession(sessionId)
                 : chatMemory.findLastSummary(ownerId, roleId);
         List<Message> history = history(ownerId, roleId, sessionId, sessionScoped, last);
-        log.info("加载对话历史: ownerId={}, sessionId={}, sessionScoped={}, size={}, hasSummary={}",
+        log.debug("加载对话历史: ownerId={}, sessionId={}, sessionScoped={}, size={}, hasSummary={}",
                 ownerId, sessionId, sessionScoped, history.size(), last != null);
 
         ChatModel chatModel = chatModelFactory.getChatModel(role);

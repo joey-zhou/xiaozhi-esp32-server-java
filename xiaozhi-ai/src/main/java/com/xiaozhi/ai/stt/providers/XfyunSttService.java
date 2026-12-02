@@ -199,11 +199,9 @@ public class XfyunSttService implements SttService {
                                     if (isClosed.get()) return;
                                     try {
                                         if (chunk == null || chunk.length == 0) {
-                                            log.debug("audioSink 数据为空，跳过此帧");
                                             return;
                                         }
                                         if ((status.compareAndSet(StatusFirstFrame, StatusContinueFrame))) {
-                                            log.debug("xfyun开始发送音频首帧");
                                             frameQueue.offer(buildFirstFrame(chunk, chunk.length));
                                         } else {
                                             frameQueue.offer(buildContinueFrame(chunk, chunk.length));
@@ -218,7 +216,6 @@ public class XfyunSttService implements SttService {
                                 () -> {
                                     if (isClosed.get()) return;
                                     // 流结束，通过队列发送最后一帧，保证帧顺序
-                                    log.debug("audioSink结束发送结束通知");
                                     JsonObject frame = buildLastFrame();
                                     frameQueue.offer(frame);
                                 }

@@ -9,7 +9,6 @@ import com.xiaozhi.storage.service.StorageServiceFactory;
 import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.HashUtil;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,7 +20,6 @@ import java.util.UUID;
 /**
  * 通用上传：按类别校验后存进当前生效的对象存储，按 类别/yyyy/MM/dd 分目录、换成随机文件名
  */
-@Slf4j
 @Service
 public class FileUploadAppService {
 
@@ -55,7 +53,6 @@ public class FileUploadAppService {
         } catch (IOException e) {
             throw new OperationFailedException("文件上传失败，请稍后重试", e);
         }
-        log.info("文件上传成功（{}）: {}", storageService.getProvider(), stored);
 
         FileUploadResp resp = new FileUploadResp();
         resp.setFileName(originalFilename);

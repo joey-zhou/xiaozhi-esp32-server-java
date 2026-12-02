@@ -51,8 +51,6 @@ public class InactiveSessionChecker {
                 INACTIVE_CHECK_INTERVAL_SECONDS, INACTIVE_CHECK_INTERVAL_SECONDS, TimeUnit.SECONDS);
         scheduler.scheduleAtFixedRate(this::refreshDeviceRegistry,
                 DEVICE_REGISTRY_REFRESH_INTERVAL_SECONDS, DEVICE_REGISTRY_REFRESH_INTERVAL_SECONDS, TimeUnit.SECONDS);
-        log.info("不活跃会话检查任务已启动，检查间隔: {}秒，设备注册续期间隔: {}秒",
-                INACTIVE_CHECK_INTERVAL_SECONDS, DEVICE_REGISTRY_REFRESH_INTERVAL_SECONDS);
     }
 
     @PreDestroy
@@ -66,7 +64,6 @@ public class InactiveSessionChecker {
             scheduler.shutdownNow();
             Thread.currentThread().interrupt();
         }
-        log.info("不活跃会话检查任务已关闭");
     }
 
     void checkInactiveSessions() {

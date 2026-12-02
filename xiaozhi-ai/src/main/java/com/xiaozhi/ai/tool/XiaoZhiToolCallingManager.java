@@ -184,7 +184,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
             applicationContext.publishEvent(new ToolCallCompletedEvent(
                     XiaoZhiToolCallingManager.class, sessionId, toolName, arguments, result, success, durationMs));
         } catch (Exception e) {
-            log.debug("发布工具调用事件失败: {}", e.getMessage());
+            log.warn("发布工具调用事件失败", e);
         }
     }
 
@@ -427,11 +427,6 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                 valid.add(tc);
             }
         }
-
-        if (valid.size() != toolCalls.size()) {
-            log.debug("工具调用分片合并: {} 条 → {} 条",
-                    toolCalls.size(), valid.size());
-        }
         return valid;
     }
 
@@ -503,7 +498,6 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                         catch (ToolExecutionException ex) {
                             log.warn("工具执行出错: {} - SessionId: {}", toolName, sessionId, ex);
                             toolResult = this.toolExecutionExceptionProcessor.process(ex);
-                            log.debug("工具出错后返回给模型的结果: {}", toolResult);
                             successRef[0] = false;
                         }
                         catch (ToolCallTimeoutException ex) {

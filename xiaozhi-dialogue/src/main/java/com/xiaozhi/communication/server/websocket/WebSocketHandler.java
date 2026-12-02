@@ -151,8 +151,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         // 检查是否是客户端正常关闭连接导致的异常
         if (isClientCloseRequest(exception)) {
-            // 客户端主动关闭，记录为信息级别日志而非错误
-            log.debug("WebSocket连接被客户端主动关闭 - SessionId: {}", sessionId);
+            // 客户端主动关闭不算错误
             messageHandler.afterConnectionClosed(sessionId);
         } else {
             // 真正的传输错误

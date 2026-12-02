@@ -54,7 +54,6 @@ public class XingChenChatModel implements ChatModel {
                     "AGENT_USER_INPUT", prompt.getUserMessage().getText(),
                     "func_call", chatOptions.getToolCallbacks()
             );
-            log.debug("工具数量: {}", chatOptions.getToolCallbacks().size());
         } else {
             input = Map.of(
                     "AGENT_USER_INPUT", prompt.getUserMessage().getText(),
@@ -125,13 +124,11 @@ public class XingChenChatModel implements ChatModel {
                     public void onMessage(XingChenResponse event) {
                         // 安全检查: 确保 choices 不为空
                         if (event.getChoices() == null || event.getChoices().isEmpty()) {
-                            log.debug("收到空的 choices，跳过");
                             return;
                         }
                         
                         XingChenResponse.Choices choice = event.getChoices().get(0);
                         if (choice.getDelta() == null) {
-                            log.debug("收到空的 delta，跳过");
                             return;
                         }
                         
@@ -149,12 +146,9 @@ public class XingChenChatModel implements ChatModel {
 
                     @Override
                     public void onMessageEnd(XingChenResponse event) {
-                        // 如果没有触发工具调用,这里就是真正的结束点
+                        // 没有触发工具调用时这里就是结束点，有工具调用则等 resume 完成
                         if (!hasToolCall[0]) {
-                            log.debug("初始流结束且无工具调用,完成流程");
                             sink.complete();
-                        } else {
-                            log.debug("初始流结束但有工具调用,等待 resume 完成");
                         }
                     }
 
@@ -162,7 +156,6 @@ public class XingChenChatModel implements ChatModel {
                     public void onFunctionCall(XingChenResponse event) {
                         // 标记有工具调用
                         hasToolCall[0] = true;
-                        log.debug("触发工具调用");
                         
                         // 安全检查
                         if (event.getEventData() == null || event.getEventData().getValue() == null) {
@@ -263,13 +256,11 @@ public class XingChenChatModel implements ChatModel {
                 public void onMessage(XingChenResponse event) {
                     // 安全检查: 确保 choices 不为空
                     if (event.getChoices() == null || event.getChoices().isEmpty()) {
-                        log.debug("续接收到空的 choices，跳过");
                         return;
                     }
                     
                     XingChenResponse.Choices choice = event.getChoices().get(0);
                     if (choice.getDelta() == null) {
-                        log.debug("续接收到空的 delta，跳过");
                         return;
                     }
                     

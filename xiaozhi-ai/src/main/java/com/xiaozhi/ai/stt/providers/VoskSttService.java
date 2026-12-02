@@ -89,9 +89,6 @@ public class VoskSttService implements SttService {
                 // 如果是 macOS 并且是 ARM 架构（M 系列芯片）
                 Path libPath = Path.of(nativeLibDir).toAbsolutePath().normalize().resolve("libvosk.dylib");
                 System.load(libPath.toString());
-                log.info("已为 macOS M 系列芯片加载 Vosk 库");
-            } else {
-                log.debug("不是 macOS M 系列芯片，跳过加载 Vosk 库");
             }
             // 禁用Vosk日志输出
             LibVosk.setLogLevel(LogLevel.WARNINGS);
@@ -192,7 +189,6 @@ public class VoskSttService implements SttService {
                                     if (jsonResult.has("text") && !jsonResult.getString("text").isEmpty()) {
                                         String text = jsonResult.getString("text").replaceAll("\\s+", "");
                                         recognizedText.add(text);
-                                        log.debug("Vosk识别中间结果: {}", text);
                                         notifyPartial(onPartialText, text);
                                     }
                                 } else {
@@ -225,13 +221,11 @@ public class VoskSttService implements SttService {
                                     String text = jsonFinal.getString("text").replaceAll("\\s+", "");
                                     if (!text.isEmpty()) {
                                         recognizedText.add(text);
-                                        log.debug("Vosk识别最终结果: {}", text);
                                     }
                                 }
                                 break;
                             }
                         } catch (InterruptedException e) {
-                            log.debug("音频数据队列等待被中断");
                             Thread.currentThread().interrupt();
                             break;
                         }
@@ -258,7 +252,6 @@ public class VoskSttService implements SttService {
         try {
             future.get(90, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
-            log.debug("等待Vosk识别完成时被中断");
             Thread.currentThread().interrupt();
             future.cancel(true);
         } catch (TimeoutException e) {

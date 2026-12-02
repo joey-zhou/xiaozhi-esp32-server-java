@@ -714,7 +714,6 @@ public class DialogueService{
                 Path path = runtimePathConfig.resolveStorageKey(key);
                 AudioUtils.saveAsWav(path, pcm);
                 storageServiceFactory.getStorageService().upload(path, key);
-                log.debug("唤醒词音频已采集: {} - SessionId: {}", key, session.getSessionId());
             } catch (Exception e) {
                 log.warn("采集唤醒词音频失败 - SessionId: {}", session.getSessionId(), e);
             }
@@ -752,7 +751,6 @@ public class DialogueService{
                 byte[] fullPcmData = AudioUtils.joinPcmFrames(pcmFrames);
                 if (fullPcmData.length > 0) {
                     AudioUtils.saveAsWav(path, fullPcmData);
-                    log.debug("用户音频已保存: {} - SessionId: {}", path, session.getSessionId());
 
                     // 时长必须在上传前用本地文件算好：上传云存储后本地文件会被删除，
                     // 且云端 storedPath（完整 URL）无法当作本地文件读取。

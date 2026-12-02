@@ -185,7 +185,6 @@ public class StorageServiceFactory {
         scheduleShutdown(cachedCloudService);
         cachedCloudService = null;
         cachedSignature = null;
-        log.info("存储服务缓存已清除，将按最新配置重建");
     }
 
     /**

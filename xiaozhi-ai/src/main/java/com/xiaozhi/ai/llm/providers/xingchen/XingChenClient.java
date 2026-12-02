@@ -52,7 +52,6 @@ public class XingChenClient {
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
 
-        log.debug("星辰客户端初始化: baseUrl={}, flowId={}", this.baseUrl, flowId);
     }
 
     public String getFlowId() {
@@ -63,7 +62,6 @@ public class XingChenClient {
      * 发送同步聊天消息
      */
     public XingChenResponse sendChatMessage(XingChenRequest request) throws IOException {
-        log.debug("发送同步对话消息: flowId={}, uid={}", request.getFlowId(), request.getUid());
         
         // 确保非流式
         request.setStream(false);
@@ -105,7 +103,6 @@ public class XingChenClient {
      */
     public void sendChatMessageStream(XingChenRequest request, XingChenChatStreamCallback callback,
                                        Consumer<Call> onCallCreated) throws IOException {
-        log.debug("发送流式对话消息: flowId={}, uid={}", request.getFlowId(), request.getUid());
 
         // 确保流式模式
         request.setStream(true);
@@ -153,7 +150,6 @@ public class XingChenClient {
                     if (line.startsWith(DATA_PREFIX)) {
                         String jsonData = line.substring(DATA_PREFIX.length()).trim();
                         if (jsonData.isEmpty() || "[DONE]".equals(jsonData)) {
-                            log.debug("流结束");
                             callback.onMessageEnd(null);
                             break;
                         }
@@ -177,7 +173,6 @@ public class XingChenClient {
                                 // 普通消息事件
                                 XingChenResponse.Choices choice = event.getChoices().get(0);
                                 if ("stop".equals(choice.getFinishReason())) {
-                                    log.debug("消息结束");
                                     callback.onMessageEnd(event);
                                     break;
                                 } else {
@@ -249,7 +244,6 @@ public class XingChenClient {
                     if (line.startsWith(DATA_PREFIX)) {
                         String jsonData = line.substring(DATA_PREFIX.length()).trim();
                         if (jsonData.isEmpty() || "[DONE]".equals(jsonData)) {
-                            log.debug("续接流结束");
                             callback.onMessageEnd(null);
                             break;
                         }
@@ -267,7 +261,6 @@ public class XingChenClient {
                             if (event.getChoices() != null && !event.getChoices().isEmpty()) {
                                 XingChenResponse.Choices choice = event.getChoices().get(0);
                                 if ("stop".equals(choice.getFinishReason())) {
-                                    log.debug("续接消息结束");
                                     callback.onMessageEnd(event);
                                     break;
                                 }

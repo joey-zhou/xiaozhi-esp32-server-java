@@ -8,7 +8,6 @@ import com.coze.openapi.client.connversations.message.model.MessageType;
 import com.coze.openapi.service.auth.Auth;
 import com.coze.openapi.service.service.CozeAPI;
 import com.xiaozhi.ai.llm.LlmCallFailedException;
-import com.xiaozhi.utils.DateUtils;
 
 import io.reactivex.Flowable;
 
@@ -59,7 +58,6 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
         // 数据库coze相关的配置行，其字段里的appId已用作token的作用，configName字段实际作为coze 的botId。也相当于入参的model。
         this.botId = model;
 
-        log.debug("Coze 客户端初始化: botId={}, baseUrl={}", botId, baseUrl);
     }
 
     @Override
@@ -82,7 +80,6 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
                 .build();
 
         long timeout = 10L;
-        long start = System.nanoTime();
 
         // the developer can also set the timeout.
         try {
@@ -95,7 +92,6 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
             var assistantMessage = AssistantMessage.builder().content(message.getContent()).properties(messageMetadata).build();
             var generation = new Generation(assistantMessage,
                     ChatGenerationMetadata.builder().metadata(BeanUtil.beanToMap(chatPoll.getChat())).build());
-            log.debug("Coze 同步调用耗时: {}ms", DateUtils.elapsedMillis(start));
             return ChatResponse.builder().generations(List.of(generation)).build();
         } catch (Exception e) {
             throw new LlmCallFailedException("调用扣子失败: " + e.getMessage(), e);

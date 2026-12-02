@@ -46,7 +46,6 @@ public class SileroVadModel implements VadModel {
                 session = env.createSession(modelPath, opts);
             }
 
-            log.info("Silero VAD模型初始化成功, windowSize={}, contextSize={}, effectiveWindowSize={}", windowSize, CONTEXT_SIZE, effectiveWindowSize);
         } catch (UnsatisfiedLinkError e) {
             log.error("ONNX Runtime 本地库加载失败，Windows 需安装 Visual C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe", e);
             throw new RuntimeException("ONNX Runtime native libraries加载失败，请安装Visual C++ Redistributable", e);

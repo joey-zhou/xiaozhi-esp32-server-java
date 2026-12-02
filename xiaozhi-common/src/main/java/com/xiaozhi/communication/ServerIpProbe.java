@@ -291,7 +291,6 @@ public class ServerIpProbe {
                         if (parts[0].equals("0.0.0.0") && parts[1].equals("0.0.0.0")) {
                             String gateway = parts[2];
                             if (gateway.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
-                                log.debug("Windows网关IP: {}", gateway);
                                 return gateway;
                             }
                         }
@@ -317,7 +316,6 @@ public class ServerIpProbe {
                         if (parts.length > 1) {
                             String gateway = parts[1].trim();
                             if (gateway.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
-                                log.debug("Windows默认网关: {} (适配器: {})", gateway, currentAdapter);
                                 return gateway;
                             }
                         }
@@ -349,7 +347,6 @@ public class ServerIpProbe {
                         // 尝试提取网关IP
                         String gatewayIp = extractGatewayIp(line, cmdArray[0]);
                         if (gatewayIp != null) {
-                            log.debug("Linux网关IP: {} (命令: {})", gatewayIp, String.join(" ", cmdArray));
                             return gatewayIp;
                         }
                     }
@@ -378,7 +375,6 @@ public class ServerIpProbe {
                                 int c = Integer.parseInt(hex.substring(2, 4), 16);
                                 int d = Integer.parseInt(hex.substring(0, 2), 16);
                                 String gateway = a + "." + b + "." + c + "." + d;
-                                log.debug("从/proc/net/route读取到网关IP: {}", gateway);
                                 return gateway;
                             }
                         }

@@ -38,14 +38,12 @@ public class RedisDialogueServerRegistry implements DialogueServerRegistry {
         stringRedisTemplate.opsForValue().set(
                 HEARTBEAT_KEY_PREFIX + serverInfo.getInstanceId(), "1",
                 HEARTBEAT_TTL_SECONDS, TimeUnit.SECONDS);
-        log.info("Dialogue服务器已注册: {}", serverInfo.getInstanceId());
     }
 
     @Override
     public void unregister(String instanceId) {
         stringRedisTemplate.opsForHash().delete(REGISTRY_HASH_KEY, instanceId);
         stringRedisTemplate.delete(HEARTBEAT_KEY_PREFIX + instanceId);
-        log.info("Dialogue服务器已注销: {}", instanceId);
     }
 
     @Override

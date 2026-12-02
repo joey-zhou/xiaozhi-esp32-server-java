@@ -147,8 +147,6 @@ public class MusicPlayer {
                 int ms = lines[i+1].timeMs()-lines[i].timeMs();
                 int endIndex = startIndex + ms * avg;
                 if(endIndex>audioData.length){
-
-                    log.debug("歌词超出音频长度，已截断");
                     break;
                 }
                 byte[] frameData = Arrays.copyOfRange(audioData, startIndex, endIndex);
@@ -238,9 +236,6 @@ public class MusicPlayer {
                     result.put("lyricUrl", API_BASE_URL + "/get_file?path=" +
                             URLEncoder.encode(lyricPath, StandardCharsets.UTF_8) +
                             "&name=" + URLEncoder.encode(song + ".lrc", StandardCharsets.UTF_8));
-                } else {
-                    // 歌词可选，没有歌词也可以播放
-                    log.debug("音乐接口返回里没有歌词地址");
                 }
 
                 return result;
@@ -271,7 +266,6 @@ public class MusicPlayer {
                 // 播放时整段读入内存，读完即删
                 Path outputPath = Files.createTempFile("xiaozhi-media-", "-" + fileName);
                 Files.write(outputPath, response.body().bytes());
-                log.debug("音乐已下载到: {}", outputPath);
 
                 return outputPath;
             }
@@ -288,7 +282,6 @@ public class MusicPlayer {
         List<LyricLine> result = new ArrayList<>();
 
         if (lyricUrl == null || lyricUrl.isEmpty()) {
-            log.debug("没有歌词地址，不解析歌词");
             return result;
         }
 

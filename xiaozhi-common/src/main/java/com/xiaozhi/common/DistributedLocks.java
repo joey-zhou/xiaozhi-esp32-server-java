@@ -1,6 +1,5 @@
 package com.xiaozhi.common;
 
-import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Component;
@@ -13,7 +12,6 @@ import java.util.function.Supplier;
  * 跨进程互斥的唯一入口，锁名统一加 {@link #LOCK_PREFIX}，调用方只给业务名。
  * 不指定租期，由 Redisson 看门狗随持锁线程存活续期，进程崩溃后锁自动过期。
  */
-@Slf4j
 @Component
 public class DistributedLocks {
 
@@ -34,10 +32,7 @@ public class DistributedLocks {
         return callWithin(lockName, Duration.ZERO, () -> {
             task.run();
             return true;
-        }, () -> {
-            log.debug("已有实例在执行，跳过本轮: {}", lockName);
-            return false;
-        });
+        }, () -> false);
     }
 
     /**

@@ -49,11 +49,9 @@ public class ToolsSessionHolder {
      */
     public boolean unregisterFunction(String name) {
         if (functionRegistry.remove(name) == null) {
-            log.debug("[{}] - SessionId:{} 没有这个工具: {}", TAG, sessionId, name);
             return false;
         }
         functionRegistry.remove(name);
-        log.debug("[{}] - SessionId:{} 已注销工具: {}", TAG, sessionId, name);
         return true;
     }
 

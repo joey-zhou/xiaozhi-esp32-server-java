@@ -93,7 +93,6 @@ public class AddresseeClassifier {
             log.warn("插话判定失败 - text: {}", utterance, e.getCause());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.debug("等待插话判定被中断 - text: {}", utterance);
         }
         return Verdict.UNKNOWN;
     }

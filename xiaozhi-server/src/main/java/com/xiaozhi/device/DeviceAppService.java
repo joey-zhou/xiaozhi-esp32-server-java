@@ -408,7 +408,6 @@ public class DeviceAppService {
         if (device == null) {
             return false;
         }
-        log.info("OTA激活结果查询成功, deviceId: {} 激活时间: {}", deviceId, device.getCreateTime());
         return true;
     }
 }

@@ -323,7 +323,6 @@ public class WebChatAppService {
             });
         }
         List<String> deleted = conversationService.delete(userId, sessionIds);
-        log.info("Web 聊天会话已删除: userId={}, sessionIds={}", userId, deleted);
         return deleted.size();
     }
 

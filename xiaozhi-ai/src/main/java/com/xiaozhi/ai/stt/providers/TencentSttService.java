@@ -153,7 +153,6 @@ public class TencentSttService implements SttService {
 
                 @Override
                 public void onRecognitionStart(SpeechRecognizerResponse response) {
-                    log.debug("腾讯云识别开始 - VoiceId: {}", voiceId);
                 }
 
                 @Override
@@ -258,7 +257,6 @@ public class TencentSttService implements SttService {
                         try {
                             audioChunk = audioQueue.poll(QUEUE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
                         } catch (InterruptedException e) {
-                            log.debug("音频数据队列等待被中断");
                             Thread.currentThread().interrupt(); // 重新设置中断标志
                             break;
                         }

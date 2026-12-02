@@ -145,7 +145,6 @@ public class AudioUtils {
 
         int wavChannels = readWavChannels(wavData);
         if (wavChannels == 2) {
-            log.debug("WAV是双声道，左右声道取均值下混为单声道");
             pcmData = downmixStereoToMono(pcmData);
         } else if (wavChannels > 2) {
             log.warn("WAV声道数{}暂不支持下混，按原始数据处理，可能导致解析异常", wavChannels);
@@ -153,7 +152,6 @@ public class AudioUtils {
 
         int wavSampleRate = readWavSampleRate(wavData);
         if (wavSampleRate > 0 && wavSampleRate != SAMPLE_RATE) {
-            log.debug("WAV采样率{}Hz与服务端{}Hz不一致，已重采样", wavSampleRate, SAMPLE_RATE);
             return resamplePcm(pcmData, wavSampleRate, SAMPLE_RATE);
         }
         return pcmData;

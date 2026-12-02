@@ -82,7 +82,6 @@ public class DeviceMcpService {
             maxConcurrentRequests = configuredMaxConcurrentRequests;
             inFlightPermits = new Semaphore(maxConcurrentRequests);
         }
-        log.info("设备指令并发上限 {}, 单条等待上限 {} 秒", maxConcurrentRequests, mcpRequestTimeoutSeconds);
     }
 
     /**
@@ -157,12 +156,7 @@ public class DeviceMcpService {
         payload.setParams(deviceMcpInitialize(chatSession));
         message.setPayload(payload);
 
-        DeviceMcpMessage result = sendMcpRequest(chatSession, message);
-        if (result != null) {
-            log.debug("设备 MCP 初始化完成 - SessionId: {}", chatSession.getSessionId());
-            return result;
-        }
-        return null;
+        return sendMcpRequest(chatSession, message);
     }
 
     @NotNull
@@ -308,7 +302,6 @@ public class DeviceMcpService {
         try {
             deviceWriter.updateMcpList(deviceId, mcpList);
             chatSession.getDevice().setMcpList(mcpList);
-            log.debug("设备工具清单已更新: {} - DeviceId: {}", mcpList, deviceId);
         } catch (Exception e) {
             log.warn("设备工具清单落库失败 - DeviceId: {}", deviceId, e);
         }
@@ -426,7 +419,7 @@ public class DeviceMcpService {
                     "设备在" + mcpRequestTimeoutSeconds + "秒内没有响应，可能不在线或正忙。可以稍后重试，或者告诉用户这次没能执行");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.warn("设备指令被中断，id: {} - SessionId: {}", id, chatSession.getSessionId());
+            log.debug("设备指令被中断，id: {} - SessionId: {}", id, chatSession.getSessionId());
             return new McpCallResult(null, "本次设备指令被中断，没有执行");
         } catch (Exception e) {
             log.warn("设备指令下发失败，id: {} - SessionId: {}", id, chatSession.getSessionId(), e);

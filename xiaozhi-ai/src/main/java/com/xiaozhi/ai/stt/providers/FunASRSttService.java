@@ -132,7 +132,6 @@ public class FunASRSttService implements SttService {
         WebSocketClient webSocketClient = new WebSocketClient(URI.create(apiUrl)) {
             @Override
             public void onOpen(ServerHandshake handshake) {
-                log.debug("FunASR WebSocket连接已打开");
                 send(speakingStart);
                 
                 // 启动虚拟线程发送音频数据
@@ -144,7 +143,6 @@ public class FunASRSttService implements SttService {
                             try {
                                 audioChunk = audioQueue.poll(QUEUE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
                             } catch (InterruptedException e) {
-                                log.debug("音频数据队列等待被中断");
                                 Thread.currentThread().interrupt(); // 重新设置中断标志
                                 break;
                             }
@@ -190,7 +188,6 @@ public class FunASRSttService implements SttService {
                         if (text != null && !text.isEmpty()) {
                             offlineResult.append(text);
                         }
-                        log.debug("FunASR 离线修正片段: {}", text);
                     }
                 } catch (Exception e) {
                     log.error("解析FunASR响应失败", e);

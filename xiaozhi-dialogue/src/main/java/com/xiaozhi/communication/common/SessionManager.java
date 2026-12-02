@@ -110,8 +110,7 @@ public class SessionManager {
             if (pending.isEmpty()) {
                 return;
             }
-            int updated = deviceWriter.batchUpdateState(pending, DeviceBO.DEVICE_STATE_OFFLINE);
-            log.info("项目启动，重置本实例 {} 个遗留设备状态为离线", updated);
+            deviceWriter.batchUpdateState(pending, DeviceBO.DEVICE_STATE_OFFLINE);
             for (String deviceId : pending) {
                 if (!deviceIdToSessionId.containsKey(deviceId)) {
                     deviceRegistry.unbind(deviceId);
@@ -173,7 +172,6 @@ public class SessionManager {
 
     public void registerSession(String sessionId, ChatSession chatSession) {
         sessions.put(sessionId, chatSession);
-        log.debug("会话已注册，类型: {} - SessionId: {}", chatSession.getClass().getSimpleName(), sessionId);
     }
 
     public void removeSession(String sessionId) {
@@ -229,7 +227,6 @@ public class SessionManager {
                     return;
                 }
                 deviceWriter.updateState(deviceId, newState);
-                log.debug("设备状态已更新为 {}, DeviceId: {} - SessionId: {}", newState, deviceId, sessionId);
             } catch (Exception e) {
                 log.warn("更新设备状态失败 - DeviceId: {}", deviceId, e);
             }
@@ -276,7 +273,6 @@ public class SessionManager {
                 chatSession.close();
                 String closeDeviceId = chatSession.getDevice() != null ? chatSession.getDevice().getDeviceId() : null;
                 applicationContext.publishEvent(new ChatSessionClosedEvent(this, chatSession.getSessionId(), closeDeviceId));
-                log.debug("会话已关闭，类型: {} - SessionId: {}", chatSession.getClass().getSimpleName(), chatSession.getSessionId());
             }
             chatSession.clearAudioSinks();
         } catch (Exception e) {
@@ -298,7 +294,6 @@ public class SessionManager {
             deviceIdToSessionId.put(device.getDeviceId(), sessionId);
             updateLastActivity(sessionId);
             deviceRegistry.bind(device.getDeviceId());
-            log.debug("设备配置已注册 - SessionId: {}, DeviceId: {}", sessionId, device.getDeviceId());
             applicationContext.publishEvent(new DeviceOnlineEvent(this, device.getDeviceId()));
         }
     }

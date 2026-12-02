@@ -1,6 +1,5 @@
 package com.xiaozhi.ai.llm;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.ollama.OllamaChatModel;
@@ -22,7 +21,6 @@ import java.util.function.Function;
  * 只认得出 OpenAI 兼容、Ollama、智谱三种模型，其它模型不带选项照常调用；提示词里必须出现 JSON 字样，
  * OpenAI 系接口对没提 JSON 的请求会直接拒绝。摘要是自然语言，不走这里。
  */
-@Slf4j
 public final class JsonMode {
 
     private JsonMode() {
@@ -58,7 +56,6 @@ public final class JsonMode {
         try {
             return invoke.apply(options);
         } catch (NonTransientAiException e) {
-            log.debug("模型不接受 JSON 模式，退回普通调用: {}", e.getMessage());
             return invoke.apply(null);
         }
     }

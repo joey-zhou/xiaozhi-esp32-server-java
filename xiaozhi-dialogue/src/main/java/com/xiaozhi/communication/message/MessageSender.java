@@ -24,7 +24,6 @@ public class MessageSender {
 
     public void sendTtsMessage(ChatSession session, String text, String state) {
         if (session == null || !session.isOpen()) {
-            log.debug("sendTtsMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();
@@ -36,8 +35,6 @@ public class MessageSender {
         }
 
         String jsonMessage = messageJson.toString();
-        log.debug("sendTtsMessage发送消息 - SessionId: {}, state: {}, 文本长度: {}", session.getSessionId(), state,
-                text == null ? 0 : text.length());
         sendTextMessage(session, jsonMessage);
 
         if ("stop".equals(state)) {
@@ -47,7 +44,6 @@ public class MessageSender {
 
     public void sendSttMessage(ChatSession session, String text) {
         if (session == null || !session.isOpen()) {
-            log.debug("sendSttMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();
@@ -56,14 +52,11 @@ public class MessageSender {
         messageJson.put("text", text);
 
         String jsonMessage = messageJson.toString();
-        log.debug("sendSttMessage发送消息 - SessionId: {}, 文本长度: {}", session.getSessionId(),
-                text == null ? 0 : text.length());
         sendTextMessage(session, jsonMessage);
     }
 
     public void sendIotCommandMessage(ChatSession session, List<Map<String, Object>> commands) {
         if (session == null || !session.isOpen()) {
-            log.debug("sendIotCommandMessage无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();
@@ -72,13 +65,11 @@ public class MessageSender {
         messageJson.set("commands", JsonUtil.toTree(commands));
 
         String jsonMessage = messageJson.toString();
-        log.debug("sendIotCommandMessage发送iot消息 - SessionId: {}, Message: {}", session.getSessionId(), messageJson);
         sendTextMessage(session, jsonMessage);
     }
 
     public void sendEmotion(ChatSession session, String emotion) {
         if (session == null || !session.isOpen()) {
-            log.debug("sendEmotion无法发送消息 - 会话已关闭或为null");
             return;
         }
         ObjectNode messageJson = JsonUtil.objectNode();
@@ -87,7 +78,6 @@ public class MessageSender {
         messageJson.put("emotion", emotion);
         messageJson.put("text", emotion);
         String jsonMessage = messageJson.toString();
-        log.debug("sendEmotion发送Emotion消息 - SessionId: {}, emotion: {}", session.getSessionId(), emotion);
         sendTextMessage(session, jsonMessage);
     }
 
@@ -96,9 +86,9 @@ public class MessageSender {
             if (chatSession == null || !chatSession.isOpen()) {
                 return;
             }
+            log.debug("下行消息: {} - SessionId: {}", message, chatSession.getSessionId());
             chatSession.sendTextMessage(message);
         } catch (Exception e) {
-            log.debug("发送消息时发生异常 - SessionId: {}, Error: {}", chatSession.getSessionId(), e.getMessage());
             throw new RuntimeException("发送消息失败, 消息内容: " + message, e);
         }
     }
@@ -110,7 +100,6 @@ public class MessageSender {
             }
             chatSession.sendBinaryMessage(opusFrame, timestamp);
         } catch (Exception e) {
-            log.debug("发送消息时发生异常 - SessionId: {}, Error: {}", chatSession.getSessionId(), e.getMessage());
             throw new RuntimeException("发送音频消息失败, 消息内容", e);
         }
     }

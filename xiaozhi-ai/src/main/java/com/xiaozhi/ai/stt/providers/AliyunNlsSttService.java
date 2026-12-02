@@ -240,7 +240,6 @@ public class AliyunNlsSttService implements SttService {
 
                 @Override
                 public void onTranscriptionComplete(SpeechTranscriberResponse response) {
-                    log.debug("NLS实时识别完成 - TaskId: {}", response.getTaskId());
                     recognitionCompleted.set(true);
                     latch.countDown();
                 }
@@ -327,10 +326,8 @@ public class AliyunNlsSttService implements SttService {
                 return SttResult.textOnly(result).withFailureIfEmpty(SttResult.FAILURE_TIMEOUT);
             }
             if (recognitionFailed.get() || errorHolder[0].get()) {
-                log.debug("识别过程中发生错误，已识别: {}", result);
                 return SttResult.textOnly(result).withFailure(SttResult.FAILURE_UPSTREAM_ERROR);
             }
-            log.debug("语音识别完成(aliyun-nls): {}", result);
             return SttResult.textOnly(result);
 
         } catch (Exception e) {

@@ -152,8 +152,6 @@ public class AliyunSttService implements SttService {
                                         String emoTag = result.getSentence().getEmoTag();
                                         Double emoConfidence = result.getSentence().getEmoConfidence();
                                         SttResult sttResult = SttResult.withEmotion(text, emoTag, emoConfidence);
-                                        log.debug("语音识别结果({}): {} [情感: {}, 置信度: {}]",
-                                                modelName, text, emoTag, emoConfidence);
                                         sink.next(sttResult);
                                         // 单句结束相对整轮识别（可能多句）仍属中间结果，一并通知上层
                                         notifyPartial(onPartialText, text);
@@ -245,7 +243,6 @@ public class AliyunSttService implements SttService {
                             if (recognizerResult.getTranscriptionResult() != null) {
                                 if (recognizerResult.isSentenceEnd()) {
                                     String text = recognizerResult.getTranscriptionResult().getText();
-                                    log.debug("语音识别结果({}): {}", model, text);
                                     synchronized (result) {
                                         result.append(text);
                                     }
@@ -365,7 +362,6 @@ public class AliyunSttService implements SttService {
                             break;
                         case "conversation.item.input_audio_transcription.completed":
                             String transcript = optString(message, "transcript");
-                            log.debug("语音识别结果({}): {}", model, transcript);
                             synchronized (result) {
                                 result.append(transcript);
                             }
@@ -391,9 +387,6 @@ public class AliyunSttService implements SttService {
                             if (isCompleted.compareAndSet(false, true)) {
                                 latch.countDown();
                             }
-                            break;
-                        default:
-                            log.debug("未处理的realtime事件({}): {}", model, type);
                             break;
                     }
                 }

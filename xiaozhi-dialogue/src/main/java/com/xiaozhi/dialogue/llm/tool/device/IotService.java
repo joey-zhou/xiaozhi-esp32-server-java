@@ -136,8 +136,7 @@ public class IotService {
                     return false;
                 }
                 property.setValue(value);
-                log.debug("IoT 状态设置: {}.{} = {} - SessionId: {}", iotName, propertyName, value, sessionId);
-                sendIotMessage(sessionId, iotName, propertyName, Collections.singletonMap(propertyName, value));
+                    sendIotMessage(sessionId, iotName, propertyName, Collections.singletonMap(propertyName, value));
                 return true;
             }
         }

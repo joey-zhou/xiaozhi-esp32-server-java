@@ -169,7 +169,7 @@ public class AecService {
                 if (state.disposed) return micPcm;
 
                 if (state.feed.onEchoTimestamp(echoTimestamp)) {
-                    log.info("AEC 进入时间戳对齐模式 - SessionId: {}", sessionId);
+                    log.debug("AEC 进入时间戳对齐模式 - SessionId: {}", sessionId);
                 }
 
                 // 每处理一块麦克风前先喂参考，render/capture 节拍恒定，

@@ -118,7 +118,6 @@ public class OpenAiModelProvider implements ChatModelProvider {
     protected void applyThinkingOptions(OpenAiChatOptions.Builder builder, boolean enableThinking, String model) {
         if (enableThinking) {
             builder.reasoningEffort("medium");
-            log.debug("模型 {} 开启思考，reasoningEffort=medium", model);
         }
     }
 

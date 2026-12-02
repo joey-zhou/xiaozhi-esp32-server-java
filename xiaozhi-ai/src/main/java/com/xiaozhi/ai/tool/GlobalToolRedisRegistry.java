@@ -38,12 +38,10 @@ public class GlobalToolRedisRegistry {
         try {
             if (tools.isEmpty()) {
                 stringRedisTemplate.delete(REDIS_KEY);
-                log.info("系统全局工具列表为空，已清空 Redis 缓存: {}", REDIS_KEY);
                 return;
             }
             String json = JsonUtil.toJson(tools);
             stringRedisTemplate.opsForValue().set(REDIS_KEY, json);
-            log.info("已发布系统全局工具元数据到 Redis，数量: {}", tools.size());
         } catch (Exception e) {
             log.warn("发布系统全局工具元数据到 Redis 失败", e);
         }

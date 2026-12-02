@@ -363,9 +363,6 @@ public class MessageHandler {
         if (chatSession != null) {
             chatSession.setDeviceAudioParams(deviceParams);
         }
-        log.debug("客户端音频参数 - 格式: {}, 采样率: {}, 声道: {}, 帧时长: {}ms - SessionId: {}",
-                deviceParams.getFormat(), deviceParams.getSampleRate(),
-                deviceParams.getChannels(), deviceParams.getFrameDuration(), sessionId);
         String mismatch = deviceParams.mismatchAgainstServer();
         if (mismatch != null) {
             log.warn("设备音频参数与服务端不一致，可能影响识别或播放 - SessionId: {}, {}", sessionId, mismatch);
@@ -467,7 +464,6 @@ public class MessageHandler {
 
         // 处理设备状态更新
         if (message.getStates() != null) {
-            log.debug("收到IoT设备状态更新: {} - SessionId: {}", message.getStates(), sessionId);
             // 处理设备状态更新的逻辑
             iotService.handleDeviceStates(sessionId, message.getStates());
         }
@@ -504,7 +500,6 @@ public class MessageHandler {
     public void handleMessage(Message msg, String sessionId) {
         var chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null) {
-            log.debug("收到消息但会话已不存在, 类型: {} - SessionId: {}", msg.getClass().getSimpleName(), sessionId);
             return;
         }
         switch (msg) {

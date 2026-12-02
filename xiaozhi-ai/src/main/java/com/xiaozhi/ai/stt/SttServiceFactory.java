@@ -144,7 +144,6 @@ public class SttServiceFactory {
         }
         try {
             if (sttConfig == null) {
-                log.debug("角色使用本地语音识别 - Role: {}, 引擎: {}", role.getRoleName(), localDefaultProvider);
                 return getDefaultSttService();
             }
             return getSttService(sttConfig);

@@ -153,7 +153,6 @@ public class StorageSharingSelfCheck {
         try {
             String provider = storageServiceFactory.getStorageService().getProvider();
             if (!"local".equals(provider)) {
-                log.info("当前存储为 {}，跳过本地存储共享性自检", provider);
                 return false;
             }
             return true;
@@ -222,7 +221,6 @@ public class StorageSharingSelfCheck {
                     continue;
                 }
                 stringRedisTemplate.opsForHash().delete(PROBE_REGISTRY_KEY, peerIds.get(i));
-                log.debug("清理过期的存储探针登记: {}", peerIds.get(i));
             }
             return peers;
         } catch (Exception e) {

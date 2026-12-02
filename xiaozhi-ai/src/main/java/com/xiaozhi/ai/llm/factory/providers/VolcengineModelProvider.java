@@ -27,19 +27,14 @@ public class VolcengineModelProvider extends OpenAiModelProvider {
 
     @Override
     protected void applyThinkingOptions(OpenAiChatOptions.Builder builder, boolean enableThinking, String model) {
-        if (enableThinking) {
-            // 不下发 reasoning_effort，火山默认按 high 思考
-            log.debug("火山模型 {} 开启思考，reasoningEffort 用默认 high", model);
-        } else {
-            // 火山省略参数会默认思考，必须显式 minimal 才能关闭
+        // 开启时不下发，火山默认按 high 思考；省略参数也会思考，关闭必须显式 minimal
+        if (!enableThinking) {
             builder.reasoningEffort("minimal");
-            log.debug("火山模型 {} 关闭思考，reasoningEffort=minimal", model);
         }
     }
 
     @Override
     protected void applyProviderOptions(OpenAiChatOptions.Builder builder, String model) {
         builder.serviceTier("fast");
-        log.debug("火山模型 {} 开启优先推理，serviceTier=fast", model);
     }
 }

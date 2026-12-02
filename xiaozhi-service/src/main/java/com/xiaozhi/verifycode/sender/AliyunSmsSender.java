@@ -54,16 +54,14 @@ public class AliyunSmsSender {
             RuntimeOptions runtime = new RuntimeOptions();
             SendSmsResponse sendSmsResponse = client.sendSmsWithOptions(sendSmsRequest, runtime);
 
-            // 记录请求ID
-            log.debug("短信接口 requestId: {}", sendSmsResponse.getBody().getRequestId());
-
             // 检查发送结果
             String resultCode = sendSmsResponse.getBody().getCode();
             if ("OK".equals(resultCode)) {
                 log.debug("短信发送成功，手机号: {}", maskPhone(phoneNumber));
                 return true;
             } else {
-                log.warn("短信发送失败，错误码: {}, 错误信息: {}", resultCode, sendSmsResponse.getBody().getMessage());
+                log.warn("短信发送失败，错误码: {}, 错误信息: {}, requestId: {}", resultCode,
+                        sendSmsResponse.getBody().getMessage(), sendSmsResponse.getBody().getRequestId());
                 return false;
             }
         } catch (Exception e) {

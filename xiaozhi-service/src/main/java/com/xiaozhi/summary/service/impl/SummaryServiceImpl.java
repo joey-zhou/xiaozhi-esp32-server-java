@@ -13,7 +13,6 @@ import com.xiaozhi.summary.model.SummaryProjection;
 import com.xiaozhi.summary.service.SummaryService;
 import com.xiaozhi.utils.DateUtils;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -26,7 +25,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 
-@Slf4j
 @Service
 public class SummaryServiceImpl implements SummaryService {
 
@@ -99,8 +97,6 @@ public class SummaryServiceImpl implements SummaryService {
         } catch (DuplicateKeyException e) {
             // 主键是设备、角色加批次最后一条消息的时间：同一段历史被两个对话实例各压缩了一次
             // （两个标签页续接同一会话、重连时上一实例还在收尾），先到的那份已经落库，这份不必再存，也不算失败
-            log.debug("摘要已由另一个对话实例保存，跳过: deviceId={}, roleId={}, lastMessageTimestamp={}",
-                summaryDO.getDeviceId(), summaryDO.getRoleId(), summaryDO.getLastMessageTimestamp());
         }
     }
 

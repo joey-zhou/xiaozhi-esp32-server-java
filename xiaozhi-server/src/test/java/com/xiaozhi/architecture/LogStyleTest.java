@@ -61,7 +61,7 @@ class LogStyleTest {
                 }
             }
         }
-        assertThat(templates).as("扫到的日志模板").isGreaterThan(500);
+        assertThat(templates).as("扫到的日志模板").isGreaterThan(400);
         assertThat(offenders).isEmpty();
     }
 

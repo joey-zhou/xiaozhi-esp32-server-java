@@ -123,7 +123,6 @@ public class RedisBroadcast {
     private void publish(String channel, String message) {
         try {
             stringRedisTemplate.convertAndSend(channel, message);
-            log.debug("已广播消息 - channel: {}, message: {}", channel, message);
         } catch (Exception e) {
             log.error("广播消息失败 - channel: {}, message: {}", channel, message, e);
         }

@@ -252,7 +252,6 @@ public class VadService {
             state.autoSegment = autoSegment;
             state.thresholds = thresholds;
         }
-        log.debug("VAD会话已初始化，自动断句: {} - SessionId: {}", autoSegment, sessionId);
     }
 
     /**
@@ -469,7 +468,6 @@ public class VadService {
      */
     private float detectSpeech(VadState state, float[] samples) {
         if (vadModel == null || samples == null || samples.length == 0) {
-            log.debug("VAD模型为空或样本为空");
             return 0.0f;
         }
         try {

@@ -69,7 +69,6 @@ public class TencentTtsService implements TtsService {
 
     private Flux<byte[]> stream(String text) throws Exception {
         if (text == null || text.isEmpty()) {
-            log.debug("文本为空，跳过合成");
             return Flux.empty();
         }
 

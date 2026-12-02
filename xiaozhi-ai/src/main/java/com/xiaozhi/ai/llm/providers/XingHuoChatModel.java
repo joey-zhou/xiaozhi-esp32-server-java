@@ -139,7 +139,6 @@ public class XingHuoChatModel implements ChatModel {
     @Override
     public Flux<ChatResponse> stream(Prompt prompt) {
         return Flux.create(sink -> {
-            log.debug("星火大模型流式调用: model={}", model);
             
             // 使用数组来存储标志(因为在匿名内部类中需要修改)
             final boolean[] hasToolCall = {false};

@@ -67,7 +67,6 @@ class FileUploadControllerTest extends ControllerTestSupport {
         MockMultipartFile file = new MockMultipartFile("file", "avatar.png", "image/png", PNG);
         when(storageServiceFactory.getStorageService()).thenReturn(storageService);
         when(storageService.upload(any(InputStream.class), anyLong(), anyString(), anyString())).thenReturn("uploads/image/avatar.png");
-        when(storageService.getProvider()).thenReturn("local");
         when(storageServiceFactory.accessUrlOf("uploads/image/avatar.png"))
             .thenReturn("uploads/image/avatar.png?exp=1&sig=abc");
         when(serverAddressProvider.getServerAddress()).thenReturn("https://server.test");

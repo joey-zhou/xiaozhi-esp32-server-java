@@ -62,7 +62,7 @@ public class LogInterceptor implements HandlerInterceptor {
             String handlerName = (String) request.getAttribute(HANDLER_ATTRIBUTE);
             String clientIp = RequestContextUtils.getClientIp(request);
 
-            if (ex != null || response.getStatus() >= 500) {
+            if (ex != null) {
                 log.error(
                     "HTTP {} {} -> 状态={} 耗时={}ms ip={} userId={} 处理方法={}",
                     request.getMethod(),

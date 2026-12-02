@@ -223,7 +223,6 @@ public class VolcengineSttService implements SttService {
                 finalResult.updateAndGet(current -> current.withFailureIfEmpty(SttResult.FAILURE_TIMEOUT));
             }
         } catch (InterruptedException e) {
-            log.debug("等待识别结果时被中断");
             Thread.currentThread().interrupt();
             finalResult.updateAndGet(current -> current.withFailureIfEmpty(SttResult.FAILURE_LOCAL_ERROR));
         } finally {
@@ -479,10 +478,6 @@ public class VolcengineSttService implements SttService {
         // 检查是否是最后一包响应（flags 包含 0b0010 或 0b0011）
         boolean isLast = (flags & 0b0010) != 0;
         if (isLast) {
-            SttResult current = finalResult.get();
-            log.debug("语音识别完成(volcengine): {} [情感: {}, 置信度: {}, 强度: {}, 强度置信度: {}]",
-                    current.text(), current.emotion(), current.emotionScore(),
-                    current.emotionDegree(), current.emotionDegreeScore());
             if (latchReleased.compareAndSet(false, true)) {
                 latch.countDown();
             }
