@@ -538,6 +538,8 @@ export default {
       llmOpenAICompatibleApiUrl: '支持任意 OpenAI 兼容接口（中转站、聚合平台或自建网关），填写以 /v1 结尾的地址',
       llmOpenRouterApiKey: '在 https://openrouter.ai/ 申请',
       llmOpenRouterApiUrl: 'OpenRouter API 接口地址',
+      llmOnomeoApiKey: '在 https://onomeo.com/account 申请',
+      llmOnomeoApiUrl: 'onomeo API 接口地址',
       llmSILICONFLOWApiKey: '在 https://cloud.siliconflow.cn/account/ak 申请',
       llmStepFunApiKey: '在 StepFun 平台申请',
       llmStepFunApiUrl: 'StepFun API 接口地址',

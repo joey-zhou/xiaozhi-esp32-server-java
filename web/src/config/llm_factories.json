@@ -4256,6 +4256,50 @@
             ]
         },
         {
+            "name": "onomeo",
+            "logo": "",
+            "tags": "LLM,IMAGE2TEXT",
+            "status": "1",
+            "url": "https://onomeo.com/v1",
+            "llm": [
+                {
+                    "llm_name": "deepseek-v4.1-flash",
+                    "tags": "LLM,CHAT",
+                    "max_tokens": 131072,
+                    "model_type": "chat",
+                    "is_tools": true
+                },
+                {
+                    "llm_name": "claude-sonnet-5.5",
+                    "tags": "LLM,CHAT,IMAGE2TEXT",
+                    "max_tokens": 200000,
+                    "model_type": "chat",
+                    "is_tools": true
+                },
+                {
+                    "llm_name": "claude-haiku-5.5",
+                    "tags": "LLM,CHAT,IMAGE2TEXT",
+                    "max_tokens": 200000,
+                    "model_type": "chat",
+                    "is_tools": true
+                },
+                {
+                    "llm_name": "gpt-6.2-sol",
+                    "tags": "LLM,CHAT,IMAGE2TEXT",
+                    "max_tokens": 128000,
+                    "model_type": "chat",
+                    "is_tools": true
+                },
+                {
+                    "llm_name": "gemini-4-neon",
+                    "tags": "LLM,CHAT,IMAGE2TEXT",
+                    "max_tokens": 1048576,
+                    "model_type": "chat",
+                    "is_tools": true
+                }
+            ]
+        },
+        {
             "name": "New API",
             "logo": "",
             "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT,TTS,SPEECH2TEXT",

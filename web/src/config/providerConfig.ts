@@ -29,6 +29,28 @@ export const configTypeMap: Record<string, ConfigTypeInfo> = {
     // 各类别对应的参数字段定义
     typeFields: {
       // OpenAI 系列
+      // onomeo
+      'onomeo': [
+        {
+          name: 'apiKey',
+          label: 'API Key',
+          required: true,
+          inputType: 'password',
+          placeholder: 'sk-...',
+          span: 12,
+          help: 'config.help.llmOnomeoApiKey'
+        },
+        {
+          name: 'apiUrl',
+          label: 'API URL',
+          required: true,
+          inputType: 'text',
+          placeholder: 'https://onomeo.com/v1',
+          span: 12,
+          suffix: '/chat/completions',
+          help: 'config.help.llmOnomeoApiUrl'
+        }
+      ],
       'OpenAI': [
         {
           name: 'apiKey',

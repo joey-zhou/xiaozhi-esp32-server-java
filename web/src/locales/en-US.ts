@@ -538,6 +538,8 @@ export default {
       llmOpenAICompatibleApiUrl: 'Base URL (ending with /v1) for any OpenAI-compatible gateway or self-hosted endpoint',
       llmOpenRouterApiKey: 'Apply at https://openrouter.ai/',
       llmOpenRouterApiUrl: 'OpenRouter API endpoint',
+      llmOnomeoApiKey: 'Apply at https://onomeo.com/account',
+      llmOnomeoApiUrl: 'onomeo API endpoint',
       llmSILICONFLOWApiKey: 'Apply at https://cloud.siliconflow.cn/account/ak',
       llmStepFunApiKey: 'Apply on the StepFun platform',
       llmStepFunApiUrl: 'StepFun API endpoint',
