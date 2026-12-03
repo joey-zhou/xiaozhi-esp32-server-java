@@ -122,15 +122,12 @@ public class DeviceAppService {
         Optional<Device> existingDevice = deviceRepository.findById(verifyCode.getDeviceId());
         if (existingDevice.isPresent()) {
             Device d = existingDevice.get();
-            if (userId != null && userId.equals(d.getUserId())) {
-                if (chosenRole == null) {
-                    return deviceConvert.toResp(d, roleNameOf(d.getRoleId()));
-                }
-                d.bindRole(chosenRole.getRoleId());
-                deviceRepository.save(d);
-                return deviceConvert.toResp(d, chosenRole.getRoleName());
+            d.bindUser(userId, chosenRole != null ? chosenRole.getRoleId() : null);
+            if (chosenRole == null) {
+                return deviceConvert.toResp(d, roleNameOf(d.getRoleId()));
             }
-            throw new IllegalStateException("设备已被其他用户绑定");
+            deviceRepository.save(d);
+            return deviceConvert.toResp(d, chosenRole.getRoleName());
         }
 
         RoleBO selectedRole = chosenRole != null ? chosenRole : roleService.getDefaultOrFirstBO(userId);
@@ -166,10 +163,8 @@ public class DeviceAppService {
         Optional<Device> existingDevice = deviceRepository.findById(deviceId);
         if (existingDevice.isPresent()) {
             Device d = existingDevice.get();
-            if (userId != null && userId.equals(d.getUserId())) {
-                return deviceConvert.toResp(d, roleNameOf(d.getRoleId()));
-            }
-            throw new IllegalStateException("设备已被其他用户绑定");
+            d.bindUser(userId, null);
+            return deviceConvert.toResp(d, roleNameOf(d.getRoleId()));
         }
 
         VerifyCodeBO verifyCode = verifyCodeService.findValid(null, deviceId, null);

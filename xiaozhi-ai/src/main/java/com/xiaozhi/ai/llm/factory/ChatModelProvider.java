@@ -33,14 +33,5 @@ public interface ChatModelProvider {
     default EmbeddingModel createEmbeddingModel(ConfigBO config) {
         throw new UnsupportedOperationException(getProviderName() + " 不支持 Embedding 模型");
     }
-
-    /**
-     * 是否支持该提供商
-     * @param provider 提供商名称(小写)
-     * @return true表示支持
-     */
-    default boolean supports(String provider) {
-        return getProviderName().equalsIgnoreCase(provider);
-    }
 }
 

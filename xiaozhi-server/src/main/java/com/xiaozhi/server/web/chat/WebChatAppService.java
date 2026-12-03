@@ -368,10 +368,8 @@ public class WebChatAppService {
         }
     }
 
-    /**
-     * 检查会话是否存在
-     */
-    public boolean hasSession(String sessionId) {
+    /** 会话是否还在进程内，测试用 */
+    boolean hasSession(String sessionId) {
         return sessions.containsKey(sessionId);
     }
 

@@ -42,20 +42,6 @@ public class ToolsSessionHolder {
     }
 
     /**
-     * Unregister a function by name
-     *
-     * @param name the name of the function to unregister
-     * @return true if successful, false otherwise
-     */
-    public boolean unregisterFunction(String name) {
-        if (functionRegistry.remove(name) == null) {
-            return false;
-        }
-        functionRegistry.remove(name);
-        return true;
-    }
-
-    /**
      * Get a function by name
      *
      * @param name the name of the function to retrieve
@@ -81,12 +67,5 @@ public class ToolsSessionHolder {
      */
     public List<String> getAllFunctionName() {
         return List.copyOf(functionRegistry.keySet());
-    }
-
-    /**
-     * 注册全局函数到FunctionHolder
-     */
-    public void registerGlobalFunctionTools() {
-        // 全局函数由 ToolRegistrationService 统一管理
     }
 }

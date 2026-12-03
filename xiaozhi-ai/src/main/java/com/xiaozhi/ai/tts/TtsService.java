@@ -4,14 +4,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 /**
- * TTS服务接口。
- * 与 Spring AI 的 {@link org.springframework.ai.audio.tts.TextToSpeechModel} 对齐关系：
- * <ul>
- *   <li>TtsService → TextToSpeechModel（call 模式） — 通过 {@link TtsServiceAdapter} 桥接</li>
- *   <li>{@link XiaozhiTtsOptions} → TextToSpeechOptions — 直接实现</li>
- * </ul>
- *
- * @see TtsServiceAdapter 将 TtsService 适配为 Spring AI TextToSpeechModel 的适配器
+ * TTS服务接口：整句合成出文件。
  */
 public interface TtsService {
 

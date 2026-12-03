@@ -80,14 +80,18 @@ public class Device {
 
     // ===================== 行为方法 =====================
 
-    /** 绑定用户（设备激活），同时指定默认角色 */
+    /** 绑定到用户：已被别的用户绑定时拒绝；roleId 为 null 时不改角色 */
     public void bindUser(Integer userId, Integer roleId) {
         if (this.userId != null && !this.userId.equals(userId)) {
             throw new IllegalStateException("设备已被其他用户绑定");
         }
-        this.userId = userId;
-        this.roleId = roleId;
-        signals.add(DomainSignal.UPDATED);
+        if (!Objects.equals(this.userId, userId)) {
+            this.userId = userId;
+            signals.add(DomainSignal.UPDATED);
+        }
+        if (roleId != null) {
+            bindRole(roleId);
+        }
     }
 
     /** 切换关联角色 */

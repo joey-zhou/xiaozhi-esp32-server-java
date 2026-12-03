@@ -328,25 +328,6 @@ public class AudioUtils {
     }
 
     /**
-     * 从文件读取Opus帧数据，自动处理各种音频格式
-     *
-     * @param filePath 音频文件路径
-     * @return Opus帧列表
-     */
-    public static List<byte[]> readAsOpus(String filePath) throws IOException {
-        if (isOggOpus(filePath)) {
-            // 直接读取 OGG Opus 文件
-            return readOpus(new File(filePath));
-        } else {
-            // 其他格式先转为 PCM，再编码为 Opus
-            byte[] pcmData = readAsPcm(filePath);
-            return new OpusProcessor().pcmToOpus(pcmData, false).stream()
-                    .map(OpusProcessor.EncodedFrame::opus)
-                    .toList();
-        }
-    }
-
-    /**
      * 将PCM数据从指定采样率重采样到目标采样率（线性插值）
      * 适用于实时流式场景（纯内存操作，无I/O延迟）
      *

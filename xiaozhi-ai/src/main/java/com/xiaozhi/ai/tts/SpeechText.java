@@ -260,27 +260,6 @@ public class SpeechText {
     }
 
     /**
-     * 提取句子中的表情符号
-     *
-     * @param text 输入的句子
-     * @return 包含所有表情符号的列表
-     */
-    public static List<String> extractEmojis(String text) {
-        List<String> emojis = new ArrayList<>();
-        for (int i = 0; i < text.length();) {
-            int codePoint = text.codePointAt(i);
-            if (Character.isValidCodePoint(codePoint)) {
-                String emoji = new String(Character.toChars(codePoint));
-                if (isEmoji(codePoint)) {
-                    emojis.add(emoji);
-                }
-            }
-            i += Character.charCount(codePoint);
-        }
-        return emojis;
-    }
-
-    /**
      * 通过表情符号获取情绪单词
      *
      * @param emoji 表情符号
