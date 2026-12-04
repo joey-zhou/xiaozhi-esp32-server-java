@@ -12,10 +12,7 @@ import java.time.Duration;
 import java.util.Optional;
 
 /**
- * 出故障时给用户一句话。识别、模型坏掉时设备完全不吭声，用户只会觉得「音箱坏了」。
- * <p>
- * 其他类只上报事实或来拉一句话；故障类别、连续失败后的升级、限流、此刻能不能说、用谁的声音都在这里决定。
- * 提示语不是回复：不进历史、不算已播句子、不录音；设备状态由播放器在真正开播时切换
+ * 故障提示统一决策器：集中管理故障话术类别、连续失败升级、限流与播报通道。
  */
 @Slf4j
 @Component
@@ -52,11 +49,7 @@ public class FaultNotifier {
         return notice(session, FaultNotice.DISTRACTED);
     }
 
-    /**
-     * 模型一个字都没回就失败了。话由 Persona 在本轮里说，跟着本轮的打断一起作废
-     *
-     * @return 这次不该说时为空
-     */
+    /** 模型无出字失败时拉取一句兜底提示，不该说时返回空 */
     public Optional<String> replyFailed(ChatSession session) {
         return claim(session) ? Optional.of(FaultNotice.DISTRACTED.pick()) : Optional.empty();
     }

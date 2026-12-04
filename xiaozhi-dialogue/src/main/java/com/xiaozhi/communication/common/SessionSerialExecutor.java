@@ -11,17 +11,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * 按 key 串行执行的任务队列：同一个 key 的任务严格按提交顺序执行且互不重叠，不同 key 之间并行。
- * 任务跑在虚拟线程上，允许在任务体内做数据库、远程调用等阻塞操作。
- *
- * <p>
- * <ul>
- *   <li>只保证「提交顺序 == 执行顺序」，同一个 key 的提交方必须自身有序（如同一条 Netty EventLoop）；</li>
- *   <li>每个 key 的待执行队列有界，积压超过上限时丢弃最旧的任务，实时音频链路不允许无限排队；</li>
- *   <li>任务体不得持有需要显式释放的资源（如 ByteBuf），被丢弃的任务不会执行。</li>
- * </ul>
- */
+/** 按 key 串行执行的有界任务队列：同 key 严格保序且互不重叠，积压超限时丢弃最旧任务 */
 @Slf4j
 public class SessionSerialExecutor {
 

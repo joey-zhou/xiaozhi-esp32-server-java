@@ -5,6 +5,10 @@ import viteConfig from './vite.config'
 export default mergeConfig(
   viteConfig({ mode: 'test', command: 'serve', isSsrBuild: false, isPreview: false }),
   defineConfig({
+    // 站点根路径的 public 资源在 Windows 下被解析成 file:///logo.png 而报错，指到真实文件
+    resolve: {
+      alias: [{ find: /^\/logo\.png$/, replacement: fileURLToPath(new URL('./public/logo.png', import.meta.url)) }],
+    },
     test: {
       environment: 'jsdom',
       include: ['src/**/__tests__/**/*.{test,spec}.ts'],

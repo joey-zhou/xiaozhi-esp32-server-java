@@ -28,8 +28,8 @@ class IotServiceRegistrationTest {
         // properties、methods 都不设置，模拟设备只上报了 name/description 的 fuzz 报文
 
         ToolsSessionHolder holder = new ToolsSessionHolder("s1", null, null);
-        invokeRegister("registerPropertiesFunctionTools", holder, descriptor);
-        invokeRegister("registerMethodFunctionTools", holder, descriptor);
+        invokeRegister("registerPropertyTools", holder, descriptor);
+        invokeRegister("registerMethodTools", holder, descriptor);
         // 不抛异常即符合预期
     }
 
@@ -46,7 +46,7 @@ class IotServiceRegistrationTest {
         descriptor.setMethods(methods);
 
         ToolsSessionHolder holder = new ToolsSessionHolder("s1", null, null);
-        invokeRegister("registerMethodFunctionTools", holder, descriptor);
+        invokeRegister("registerMethodTools", holder, descriptor);
 
         String schema = holder.getFunction("iot_speaker_mute").getToolDefinition().inputSchema();
         assertThat(schema).doesNotContain("${");
@@ -66,7 +66,7 @@ class IotServiceRegistrationTest {
         descriptor.setMethods(methods);
 
         ToolsSessionHolder holder = new ToolsSessionHolder("s1", null, null);
-        invokeRegister("registerMethodFunctionTools", holder, descriptor);
+        invokeRegister("registerMethodTools", holder, descriptor);
 
         assertThat(holder.getFunction("iot_living_room_turn_on")).isNotNull();
         assertThat(holder.getFunction("iot_living_room_turn_on").getToolDefinition().name()).isEqualTo("iot_living_room_turn_on");
@@ -96,7 +96,7 @@ class IotServiceRegistrationTest {
         descriptor.setMethods(methods);
 
         ToolsSessionHolder holder = new ToolsSessionHolder("s1", null, null);
-        invokeRegister("registerMethodFunctionTools", holder, descriptor);
+        invokeRegister("registerMethodTools", holder, descriptor);
 
         String schema = holder.getFunction("iot_light_setcolor").getToolDefinition().inputSchema();
         assertThat(schema).contains("\"red\"").contains("\"green\"").contains("response_success");

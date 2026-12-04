@@ -1,19 +1,19 @@
 package com.xiaozhi.dialogue.playback;
 
 import com.xiaozhi.common.Speech;
-
 import com.xiaozhi.communication.common.ChatSession;
-import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.common.DeviceState;
+import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.utils.AudioUtils;
 import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.OpusProcessor;
-import io.jsonwebtoken.lang.Assert;
-import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Deque;
 import java.util.List;
@@ -22,148 +22,15 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import lombok.extern.slf4j.Slf4j;
 /**
- *
- * 播放器，负责处理音频播放（下发至终端设备）。
- * 其生命周期大致与ChatSession相当，当没有播放音乐或绘本之类的时候，播放器不用切换。
- * 收到Abort事件时，才是需要主动停止播放的场景。其它时候应该都是自然停止。
- * 需要打断时从ChatSession 找到这个播放器用来打断并清理队列中的资源。
- * 当say goodbye 或工具调用发送友好提示时，也需要 插入播放。
- * 后期可以考虑 通过Composite的模式支持更多 需要播放的音频格式类型。播放器应该是有与终端设备约定的格式的。
- * TODO 所以 后续重构方向应该是将这个播放器做成 针对不同的格式的 播放器。
- *
- * 停播后的一次性回调（functionAfterChat）只由 Persona 的告别入口设置，播放包之外不读写它。
- *
- * 用户真正关心的是从说完话到开始播音的时间间隔。不是TTS的生成时间。所以Player需要有一个Instant。
- *
- * 问：是否需要实现Runnable接口？
- * 答：不是所有的Player实现类都需要实现Runnable，也可以通过ExecutorService / ScheduledExecutorService实现，可者聚合多个Player（Composite模式）。
- *
+ * 播放器基类：负责协议报文（tts start/sentence_start/stop 与音频帧）下发、设备状态边沿切换、
+ * 已下发句子记录与回声比对，以及停播回调与录音委托。
  */
 @Slf4j
-@Data
 public abstract class Player {
-    // 默认情况下，应当是false的。 随着向设备发送的消息而改变状态。
-    private volatile boolean isPlaying = false;
-    /**
-     * 标记当前是否正在进行工具调用。
-     * 工具调用期间（如拍照），
-     * 需要等待工具返回后LLM继续输出。
-     */
-    private volatile boolean toolCalling = false;
-    /**
-     * 下一次停播（播完或被打断）后执行一次的回调，告别用它关会话
-     */
-    private volatile Runnable functionAfterChat = null;
-    /**
-     * 每次发出 tts stop 都会触发的回调，Persona 据此判定本轮回复已完整播出
-     */
-    private volatile Runnable onPlaybackStopped;
-    protected final ChatSession session;
-    protected final OpusProcessor opusProcessor = new OpusProcessor();
-    private final MessageSender messageService;
-    /**
-     * 可选的 Opus 录制组件：将播放器发送的 Opus 帧同时写入 OGG 文件。
-     * 通过组合模式替代原 PlayerWithOpusFile 的继承方式。
-     */
-    @Setter
-    @Getter
-    private OpusRecorder opusRecorder;
-    /**
-     * 本轮已开始下发的回复句子（发过 sentence_start 且来源是 LLM 回复的）。
-     * 打断时据此把历史截到用户听到的位置：正在下发的那句算听到。
-     * 问候语、推送、工具友好提示也会发 sentence_start，但不计入。
-     */
-    @Getter(AccessLevel.NONE)
-    @Setter(AccessLevel.NONE)
-    private final List<String> spokenSentences = new CopyOnWriteArrayList<>();
-    /**
-     * 最近下发过的所有句子（含问候语、推送、工具提示）及下发时刻，用于识别设备拾回自己声音形成的回声
-     */
-    @Getter(AccessLevel.NONE)
-    @Setter(AccessLevel.NONE)
-    private final Deque<RecentSentence> recentSentences = new ConcurrentLinkedDeque<>();
-    private static final long RECENT_SENTENCE_WINDOW_MS = 10_000;
-    private static final int RECENT_SENTENCE_LIMIT = 20;
 
-    private record RecentSentence(String normalized, long sentAtMillis) {}
-
-    /**
-     * 音频播放器构造方法
-     * @param session
-     * @param messageService
-     */
-    protected Player(ChatSession session, MessageSender messageService) {
-        Assert.notNull(session, "session不能为空");
-        Assert.notNull(messageService, "messageService不能为空");
-        this.session = session;
-        this.messageService = messageService;
-    }
-
-    public void sendStt(String userText){
-        messageService.sendSttMessage(session, userText);
-    }
-
-    /**
-     * 发送TTS开始消息
-     */
-    protected void sendStart() {
-        if (opusRecorder != null) {
-            opusRecorder.onSendStart();
-        }
-        messageService.sendTtsMessage(session, null, "start");
-        isPlaying = true;
-        session.transitionTo(DeviceState.SPEAKING);
-    }
-
-    /**
-     * 发送TTS句子开始消息
-     */
-    /**
-     * @param reply 该句是否本轮 LLM 回复，只有回复句子计入打断截断
-     */
-    protected void sendSentenceStart(String text, boolean reply) {
-        if (reply) {
-            spokenSentences.add(text);
-        }
-        recentSentences.addLast(new RecentSentence(normalize(text), DateUtils.millis()));
-        while (recentSentences.size() > RECENT_SENTENCE_LIMIT) {
-            recentSentences.pollFirst();
-        }
-        messageService.sendTtsMessage(session, text, "sentence_start");
-    }
-
-    /**
-     * 识别文本是否就是设备拾回的自己的声音。
-     * 最近 10 秒内下发过的句子：去标点空白后相等，或不少于 5 字且被包含。
-     * 正在播放时再放宽：最近 6 秒内下发的句子，识别文本至少 3 字且几乎全部按顺序出现在句中
-     */
-    public boolean recentlySpoke(String text) {
-        String normalized = normalize(text);
-        if (normalized.isEmpty()) {
-            return false;
-        }
-        long now = DateUtils.millis();
-        long since = now - RECENT_SENTENCE_WINDOW_MS;
-        long playingSince = now - PLAYING_SENTENCE_WINDOW_MS;
-        int length = normalized.codePointCount(0, normalized.length());
-        for (RecentSentence recent : recentSentences) {
-            if (recent.sentAtMillis() < since) {
-                continue;
-            }
-            if (recent.normalized().equals(normalized)
-                    || (length >= 5 && recent.normalized().contains(normalized))) {
-                return true;
-            }
-            if (isPlaying && recent.sentAtMillis() >= playingSince && length >= 3
-                    && subsequenceLength(normalized, recent.normalized()) * 1.0 / length > FUZZY_ECHO_RATIO) {
-                return true;
-            }
-        }
-        return false;
-    }
-
+    private static final long RECENT_WINDOW_MS = 10_000;
+    private static final int RECENT_LIMIT = 20;
     private static final long PLAYING_SENTENCE_WINDOW_MS = 6_000;
     private static final double FUZZY_ECHO_RATIO = 0.8;
 
@@ -173,6 +40,108 @@ public abstract class Player {
             Map.entry('唔', '嗯'), Map.entry('恩', '嗯'),
             Map.entry('噢', '哦'), Map.entry('喔', '哦'),
             Map.entry('呀', '啊'), Map.entry('呐', '啊'));
+
+    private record RecentSentence(String normalized, long sentAtMillis) {}
+
+    /** 默认情况下为 false，随下行 start/stop 报文切换 */
+    @Getter
+    private volatile boolean isPlaying;
+
+    /** 工具调用期间暂不因队列排空而发 tts stop */
+    @Getter
+    @Setter
+    private volatile boolean toolCalling;
+
+    /** 停播后的一次性回调（仅播放包与 Persona 使用，用于告别后关会话） */
+    @Setter
+    private volatile Runnable functionAfterChat;
+
+    /** 每次发出 tts stop 都会触发的回调，Persona 据此判定本轮回复已完整播出 */
+    @Setter
+    private volatile Runnable onPlaybackStopped;
+
+    protected final ChatSession session;
+    protected final OpusProcessor opusProcessor = new OpusProcessor();
+    private final MessageSender messageService;
+
+    /** 可选的 Opus 录制组件：将播放器发送的 Opus 帧同时写入 OGG 文件 */
+    @Setter
+    @Getter
+    private OpusRecorder opusRecorder;
+
+    /** 本轮已下发过的回复句（不含问候、提示、推送），供打断截断历史 */
+    private final List<String> spokenSentences = new CopyOnWriteArrayList<>();
+    /** 最近下发过的所有句子及下发时刻，用于回声比对 */
+    private final Deque<RecentSentence> recentSentences = new ConcurrentLinkedDeque<>();
+
+    protected Player(ChatSession session, MessageSender messageService) {
+        this.session = session;
+        this.messageService = messageService;
+    }
+
+    protected void setPlaying(boolean playing) {
+        this.isPlaying = playing;
+    }
+
+    public void sendStt(String userText) {
+        messageService.sendSttMessage(session, userText);
+    }
+
+    /** 发送 TTS 开始消息 */
+    protected void sendStart() {
+        if (opusRecorder != null) {
+            opusRecorder.onSendStart();
+        }
+        messageService.sendTtsMessage(session, null, "start");
+        setPlaying(true);
+        session.transitionTo(DeviceState.SPEAKING);
+    }
+
+    /**
+     * 发送 TTS 句子开始消息
+     *
+     * @param reply 该句是否本轮 LLM 回复，只有回复句子计入打断截断
+     */
+    protected void sendSentenceStart(String text, boolean reply) {
+        if (reply) {
+            spokenSentences.add(text);
+        }
+        recentSentences.addLast(new RecentSentence(normalize(text), DateUtils.millis()));
+        while (recentSentences.size() > RECENT_LIMIT) {
+            recentSentences.pollFirst();
+        }
+        messageService.sendTtsMessage(session, text, "sentence_start");
+    }
+
+    /**
+     * 识别文本是否就是设备拾回的自己的声音。
+     * 最近 10 秒内下发过的句子：去标点空白后相等，或不少于 5 字且被包含；
+     * 正在播放时对最近 6 秒内下发的句子启用至少 3 字的顺序模糊比对。
+     */
+    public boolean recentlySpoke(String text) {
+        String normalized = normalize(text);
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        long now = DateUtils.millis();
+        long since = now - RECENT_WINDOW_MS;
+        long playingSince = now - PLAYING_SENTENCE_WINDOW_MS;
+        int len = normalized.codePointCount(0, normalized.length());
+        for (RecentSentence recent : recentSentences) {
+            if (recent.sentAtMillis() < since) {
+                continue;
+            }
+            String candidate = recent.normalized();
+            if (candidate.equals(normalized) || (len >= 5 && candidate.contains(normalized))) {
+                return true;
+            }
+            if (isPlaying && recent.sentAtMillis() >= playingSince && len >= 3
+                    && subsequenceLength(normalized, candidate) * 1.0 / len > FUZZY_ECHO_RATIO) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static String normalize(String text) {
         if (text == null) {
@@ -202,58 +171,46 @@ public abstract class Player {
         return prev[b.length()];
     }
 
-    /**
-     * 新一轮回复开始前清空
-     */
+    /** 新一轮回复开始前清空 */
     public void resetSpokenSentences() {
         spokenSentences.clear();
     }
 
-    /**
-     * 本轮已开始下发的句子，按下发顺序
-     */
+    /** 本轮已开始下发的句子，按下发顺序 */
     public List<String> spokenSentences() {
         return List.copyOf(spokenSentences);
     }
 
-    /**
-     * 本轮已开始下发的句子拼成的文本，没有则为空串
-     */
+    /** 本轮已开始下发的句子拼成的文本，没有则为空串 */
     public String spokenText() {
         return String.join("", spokenSentences);
     }
 
-    /**
-     * 下发帧是否需要带上编码前的 PCM：只有在做服务端 AEC 的会话才需要，
-     * 其余会话带着它只会让待发队列白白多占一份 PCM
-     */
+    /** 仅开启服务端 AEC 时随帧保留编码前 PCM */
     protected boolean needsReferencePcm() {
         return opusRecorder != null && opusRecorder.needsReferencePcm();
     }
 
     /**
-     * 发送Opus帧数据
+     * 发送 Opus 帧数据
      *
-     * @param referencePcm 该帧编码前的 PCM，直接作为服务端 AEC 的参考信号；
-     *                     缓存命中直读的帧没有源 PCM，传 null 由 AEC 侧解码补上
+     * @param referencePcm 该帧编码前的 PCM，直接作为服务端 AEC 的参考信号；无源 PCM 时传 null 由 AEC 侧解码补上
      * @param reply        是否本轮回复的帧，只有回复帧写进录音
      */
-    protected void sendOpusFrame(byte[] opusFrame, byte[] referencePcm, boolean reply)  {
-        // 毫秒级时间戳（取低 32 位），随帧头下发；设备播放后在上行帧回显，用于 AEC 参考对齐
+    protected void sendOpusFrame(byte[] opusFrame, byte[] referencePcm, boolean reply) {
         long timestamp = DateUtils.millis() & 0xFFFFFFFFL;
         messageService.sendBinaryMessage(session, opusFrame, timestamp);
-        if (opusRecorder != null) {
-            if (reply) {
-                opusRecorder.onSendOpusFrame(opusFrame, referencePcm, timestamp);
-            } else {
-                opusRecorder.onSendUnrecordedFrame(opusFrame, referencePcm, timestamp);
-            }
+        if (opusRecorder == null) {
+            return;
+        }
+        if (reply) {
+            opusRecorder.onSendOpusFrame(opusFrame, referencePcm, timestamp);
+        } else {
+            opusRecorder.onSendUnrecordedFrame(opusFrame, referencePcm, timestamp);
         }
     }
 
-    /**
-     * 下发一帧静音，保持设备播放时间轴连续。只作为 AEC 参考，不计入录音，不触发首帧回调
-     */
+    /** 下发一帧静音，保持设备播放时间轴连续。只作为 AEC 参考，不计入录音 */
     protected void sendSilenceFrame() {
         long timestamp = DateUtils.millis() & 0xFFFFFFFFL;
         byte[] frame = OpusProcessor.silenceFrame();
@@ -263,18 +220,12 @@ public abstract class Player {
         }
     }
 
-    /**
-     * 发送表情信息。如果句子里没有分析出表情，则默认返回 happy
-     */
-    protected void sendEmotion( String emotion) {
+    /** 发送表情信息 */
+    protected void sendEmotion(String emotion) {
         messageService.sendEmotion(session, emotion);
     }
 
-    /**
-     * 打断：停掉在播和待播的，无条件告诉设备停播（设备可能在开播前就发来 abort），录音收尾，
-     * 告别途中被打断就把告别后的收尾（关会话）照做。停播失败也要把后面做完，否则设备收不到 tts stop，
-     * 一直停在说话状态不重开麦。设备状态由打断方按打断原因切：插话打断时新一轮的识别已经在跑
-     */
+    /** 打断：停播并无条件发 tts stop、收尾录音、执行告别回调；设备状态由打断方按原因切 */
     public void abort() {
         try {
             stop();
@@ -283,12 +234,41 @@ public abstract class Player {
         }
         try {
             messageService.sendTtsMessage(session, null, "stop");
-            isPlaying = false;
+            setPlaying(false);
         } finally {
-            if (opusRecorder != null) {
-                opusRecorder.onSendStop();
-            }
+            closeRecording();
         }
+        runAfterChat();
+    }
+
+    /** 自然播完时发 tts stop、切回 LISTENING、关录音并跑停播回调 */
+    protected void sendStop() {
+        try {
+            try {
+                messageService.sendTtsMessage(session, null, "stop");
+                setPlaying(false);
+                session.transitionTo(DeviceState.LISTENING);
+            } finally {
+                closeRecording();
+            }
+            Runnable stopped = onPlaybackStopped;
+            if (stopped != null) {
+                stopped.run();
+            }
+            runAfterChat();
+        } catch (Exception e) {
+            log.warn("发送停止消息失败 - SessionId: {}", session.getSessionId(), e);
+        }
+    }
+
+    private void closeRecording() {
+        if (opusRecorder != null) {
+            opusRecorder.onSendStop();
+        }
+    }
+
+    /** 停播后的一次性回调（如告别后关会话）：先取本地再清空再跑，不会跑两次 */
+    private void runAfterChat() {
         Runnable afterChat = functionAfterChat;
         if (afterChat != null) {
             functionAfterChat = null;
@@ -296,43 +276,7 @@ public abstract class Player {
         }
     }
 
-    /**
-     * 发送停止消息
-     * 此方法不对外暴露，只有播放器能发起停止消息。外部应该通过stop 或其它间接方式停止。
-     */
-    protected void sendStop() {
-        try {
-            try {
-                // 设备收到 stop 才从 SPEAKING 切回 LISTENING，先下发再收尾录音
-                messageService.sendTtsMessage(session, null, "stop");
-                isPlaying = false;
-                // tts stop 下发后设备切换到聆听状态，服务端同步为 LISTENING
-                session.transitionTo(DeviceState.LISTENING);
-            } finally {
-                // 下发失败也要关掉录音文件，否则留下写了一半的 OGG
-                if (opusRecorder != null) {
-                    opusRecorder.onSendStop();
-                }
-            }
-            Runnable stopped = onPlaybackStopped;
-            if (stopped != null) {
-                stopped.run();
-            }
-            // 检查是否需要执行后续操作（如关闭会话）；先取本地再清空再跑，避免重复执行
-            Runnable afterChat = functionAfterChat;
-            if (afterChat != null) {
-                functionAfterChat = null;
-                afterChat.run();
-            }
-        } catch (Exception e) {
-            // sendStop 有可能是由于连接断掉而触发的，所以只打印异常，不再往外抛。
-            log.warn("发送停止消息失败 - SessionId: {}", session.getSessionId(), e);
-        }
-    }
-
-    /**
-     * 播放非回复音频（问候语、推送、工具提示、音乐等）
-     */
+    /** 播放非回复音频（问候语、推送、工具提示、音乐等） */
     public void play(Flux<Speech> speechFlux) {
         play(speechFlux, false);
     }
@@ -340,29 +284,26 @@ public abstract class Player {
     /**
      * @param reply 是否本轮 LLM 回复，只有回复句子才计入打断截断
      */
-    abstract public void play(Flux<Speech> speechFlux, boolean reply);
+    public abstract void play(Flux<Speech> speechFlux, boolean reply);
 
     public void play(Path audioPath) {
-        play("",audioPath);
+        play("", audioPath);
     }
 
     public void play(String text, Path audioPath) {
-
-        File audioFile = audioPath.toFile();
-        if (!audioFile.exists()) {
+        if (!audioPath.toFile().exists()) {
             log.warn("音频文件不存在: {} - SessionId: {}", audioPath, session.getSessionId());
             return;
         }
-        // 分块读取PCM，避免全量加载进内存
         try {
             playChunks(text, AudioUtils.readAsPcmChunks(audioPath.toString()));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new UncheckedIOException("读取音频文件失败: " + audioPath, e);
         }
     }
 
     /**
-     * 播放已读入内存的音频。音频存在对象存储上时本地没有文件可读，只能拿到字节。
+     * 播放已读入内存的音频。
      *
      * @param audioName 判断音频格式用的文件名或存储路径，只取扩展名
      */
@@ -374,7 +315,7 @@ public abstract class Player {
         try {
             playChunks(text, AudioUtils.readAsPcmChunks(audioData, audioName));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new UncheckedIOException("解码音频失败: " + audioName, e);
         }
     }
 
@@ -385,25 +326,17 @@ public abstract class Player {
                 .map(chunk -> first.compareAndSet(true, false) ? new Speech(chunk, text) : new Speech(chunk)));
     }
 
-    /**
-     * 检查播放器是否有内容正在播放或待播放。
-     * 基类默认实现等同于isPlaying()，子类可覆盖以包含队列等状态判断。
-     * 用于打断判断，比isPlaying()更全面。
-     */
+    /** 检查播放器是否有内容正在播放或待播放，用于打断判断 */
     public boolean hasContent() {
         return isPlaying;
     }
 
-    /**
-     * 待播内容是否已全部下发：为 true 且合成器已空闲，说明用户听到了完整回复
-     */
+    /** 待播内容是否已全部下发：为 true 且合成器已空闲，说明用户听到了完整回复 */
     public boolean isDrained() {
         return true;
     }
 
-    /**
-     * 暂停下发，尚未开始的播放也不会开始；超过 maxMillis 未 resume 则自动恢复
-     */
+    /** 暂停下发，尚未开始的播放也不会开始；超过 maxMillis 未 resume 则自动恢复 */
     public void pause(long maxMillis) {
     }
 
@@ -414,14 +347,8 @@ public abstract class Player {
         return false;
     }
 
-    /**
-     * 用于中断或用户打断时，清理资源。
-     * 但这个对象是否需要被销毁取决于是否需要更换播放器。
-     * 自然说完的时候，内部会控制sendStop，但内部不能调用这个stop方法。
-     */
+    /** 用于中断或用户打断时清理资源；自然说完走 sendStop，内部不调本方法 */
     public void stop() {
-        isPlaying = false;
-        // 子类（如ScheduledPlayer）会覆盖此方法进行更详细的清理
+        setPlaying(false);
     }
-
 }

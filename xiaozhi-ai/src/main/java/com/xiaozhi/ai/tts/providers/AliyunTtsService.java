@@ -203,16 +203,19 @@ public class AliyunTtsService implements TtsService {
         return VOICE_MAP.get(actualVoiceName) != null ? ttsQwen(text) : ttsCosyvoice(text);
     }
 
-    private Path ttsQwen(String text) throws Exception {
+    private MultiModalConversationParam qwenParam(String text) {
         AudioParameters.Voice voice = VOICE_MAP.get(parseQwenVoiceParam(getVoiceName())[1]);
-        MultiModalConversationParam param = MultiModalConversationParam.builder()
+        return MultiModalConversationParam.builder()
                 // 非实时SDK（MultiModalConversation）只支持 qwen3-tts-flash，不能用 realtime 模型名
                 .model("qwen3-tts-flash")
                 .apiKey(apiKey)
                 .text(text)
                 .voice(voice)
                 .build();
-        MultiModalConversationResult result = await(sharedExecutor.submit(() -> new MultiModalConversation().call(param)),
+    }
+
+    private Path ttsQwen(String text) throws Exception {
+        MultiModalConversationResult result = await(sharedExecutor.submit(() -> new MultiModalConversation().call(qwenParam(text))),
                 "千问语音合成");
         if (result == null || result.getOutput() == null || result.getOutput().getAudio() == null
                 || result.getOutput().getAudio().getUrl() == null) {
@@ -231,9 +234,7 @@ public class AliyunTtsService implements TtsService {
         return outPath;
     }
 
-    // cosyvoice默认并发只有3个，失败由 TtsRetryPolicy 重试
     private Path ttsCosyvoice(String text) throws Exception {
-        // 解析音色参数，获取模型名和音色名
         String[] parsed = parseCosyVoiceParam(getVoiceName());
         String modelName = parsed[0];
         String actualVoiceName = parsed[1];
@@ -253,15 +254,18 @@ public class AliyunTtsService implements TtsService {
             try {
                 return synthesizer.call(text);
             } finally {
-                // 主动关闭WebSocket连接，避免僵尸连接占满连接池
-                try {
-                    synthesizer.getDuplexApi().close(1000, "completed");
-                } catch (Exception e) {
-                    log.debug("关闭CosyVoice TTS连接时发生错误", e);
-                }
+                closeQuietly(synthesizer);
             }
         }), "CosyVoice 语音合成");
         return writeAudio(audio, modelName + " / " + actualVoiceName);
+    }
+
+    private static void closeQuietly(com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer synthesizer) {
+        try {
+            synthesizer.getDuplexApi().close(1000, "completed");
+        } catch (Exception e) {
+            log.debug("关闭CosyVoice TTS连接时发生错误", e);
+        }
     }
 
     private Path ttsSambert(String text) throws Exception {

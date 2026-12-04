@@ -7,6 +7,7 @@ import com.xiaozhi.communication.auth.DeviceAuthService;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.domain.DeviceMcpMessage;
 import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpPayload;
+import com.xiaozhi.communication.protocol.ProtocolTestHarness.FakeDevice;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static com.xiaozhi.communication.protocol.ProtocolTestHarness.awaitPresent;
+import static com.xiaozhi.communication.protocol.ProtocolTestHarness.awaitUntil;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -128,7 +131,7 @@ class DeviceMcpProtocolTest {
         replyAfterRegistered(device, session, requestIdOf(toolsList), TOOLS_LIST_RESULT);
 
         // mcp_list 写回发生在工具注册之后，等到它就说明整轮握手已经跑完
-        AwaitHelper.until("MCP 握手跑完，工具已注册且 mcp_list 已写回",
+        awaitUntil("MCP 握手跑完，工具已注册且 mcp_list 已写回",
                 () -> session.getDevice().getMcpList() != null);
 
         // 握手只发这两条请求，且顺序固定
@@ -182,10 +185,10 @@ class DeviceMcpProtocolTest {
         AtomicReference<DeviceMcpMessage> response = new AtomicReference<>();
         Thread.startVirtualThread(() -> response.set(deviceMcpService.sendMcpRequest(session, request)));
 
-        AwaitHelper.until("MCP 请求已出站", () -> sentRequestId.get() > 0);
+        awaitUntil("MCP 请求已出站", () -> sentRequestId.get() > 0);
         // 回包等 pending 登记完成，用例不真的去等 30 秒超时
         replyAfterRegistered(device, session, sentRequestId.get(), "{\"isError\":\"false\",\"content\":\"ok\"}");
-        AwaitHelper.until("在途请求已收到应答", () -> response.get() != null);
+        awaitUntil("在途请求已收到应答", () -> response.get() != null);
         assertThat(response.get().getPayload().getResult()).containsEntry("content", "ok");
 
         assertThat(registeredAtSendTime.get()).isTrue();
@@ -240,7 +243,7 @@ class DeviceMcpProtocolTest {
         long id = requestIdOf(sent);
         Map<Long, CompletableFuture<DeviceMcpMessage>> pending =
                 session.getDeviceMcpHolder().getMcpPendingRequests();
-        AwaitHelper.until("在途请求已登记进 pending 表", () -> pending.containsKey(id));
+        awaitUntil("在途请求已登记进 pending 表", () -> pending.containsKey(id));
 
         int outboundBefore = device.transport().outbound().size();
         // 设备回了一条 id 不在 pending 表里的应答，分发是同步的，返回即代表已处理完
@@ -254,7 +257,7 @@ class DeviceMcpProtocolTest {
 
         // 合法 id 的应答仍能正确 complete 对应的 future
         device.mcpReply(id, "{\"isError\":\"false\",\"content\":\"ok\"}");
-        AwaitHelper.until("在途请求已收到应答", () -> response.get() != null);
+        awaitUntil("在途请求已收到应答", () -> response.get() != null);
         assertThat(response.get().getPayload().getId()).isEqualTo(id);
         assertThat(response.get().getPayload().getResult()).containsEntry("content", "ok");
         assertThat(pending).isEmpty();
@@ -304,7 +307,7 @@ class DeviceMcpProtocolTest {
         JsonNode toolsList = awaitMcpRequest(device, "tools/list");
         replyAfterRegistered(device, session, requestIdOf(toolsList), TOOLS_LIST_RESULT);
 
-        AwaitHelper.until("MCP 握手跑完，工具已注册",
+        awaitUntil("MCP 握手跑完，工具已注册",
                 () -> session.getToolsSessionHolder().getFunction("self_get_status") != null);
         return session;
     }
@@ -315,18 +318,18 @@ class DeviceMcpProtocolTest {
         AtomicReference<String> output = new AtomicReference<>();
         Thread.startVirtualThread(() -> output.set(callback.call("{}")));
 
-        AwaitHelper.until("工具调用已登记进 pending 表",
+        awaitUntil("工具调用已登记进 pending 表",
                 () -> !session.getDeviceMcpHolder().getMcpPendingRequests().isEmpty());
         long id = session.getDeviceMcpHolder().getMcpPendingRequests().keySet().iterator().next();
         device.mcpReply(id, resultJson);
 
-        AwaitHelper.until("工具调用已拿到结果", () -> output.get() != null);
+        awaitUntil("工具调用已拿到结果", () -> output.get() != null);
         return output.get();
     }
 
     /** 等待某个 method 的 MCP 请求出站并返回整条报文 */
     private static JsonNode awaitMcpRequest(FakeDevice device, String method) {
-        return AwaitHelper.untilPresent("出站 MCP 请求 " + method,
+        return awaitPresent("出站 MCP 请求 " + method,
                 () -> mcpRequest(device, method).orElse(null));
     }
 
@@ -355,7 +358,7 @@ class DeviceMcpProtocolTest {
      * 生产代码是先发消息后登记，用例若在发送那一刻立即回包，应答会被丢弃并阻塞 30 秒。
      */
     private static void replyAfterRegistered(FakeDevice device, ChatSession session, long id, String resultJson) {
-        AwaitHelper.until("MCP 请求 " + id + " 已登记进 pending 表",
+        awaitUntil("MCP 请求 " + id + " 已登记进 pending 表",
                 () -> session.getDeviceMcpHolder().getMcpPendingRequests().containsKey(id));
         device.mcpReply(id, resultJson);
     }

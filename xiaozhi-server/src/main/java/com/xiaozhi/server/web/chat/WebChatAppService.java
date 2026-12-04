@@ -56,26 +56,14 @@ public class WebChatAppService {
     @Resource
     private WebChatAttachmentService webChatAttachmentService;
 
-    /**
-     * 会话空闲多久后回收。浏览器崩溃、断网、进程被杀时收不到 /chat/close，只能靠空闲回收兜底。
-     */
+    /** 会话空闲超时回收阈值（兜底断网/关标签页场景） */
     @Value("${web-chat.session-idle-timeout-minutes:30}")
     private long sessionIdleTimeoutMinutes;
 
-    /**
-     * sessionId → 进程内会话状态。
-     * 只是缓存：会话本体是 sys_conversation 里的那一行，重启、空闲回收后拿同一个 sessionId 再聊会按库重建，
-     * 前端不需要重新 open。
-     */
+    /** 进程内会话缓存；回收或重启后按 sys_conversation 重建 */
     private final ConcurrentHashMap<String, WebChatSession> sessions = new ConcurrentHashMap<>();
 
-    /**
-     * 一个 Web 聊天会话的进程内状态。
-     * lastAccessMillis 每次取用时刷新，空闲回收只看它。
-     * 这里只记 roleId 不缓存模型：模型实例的缓存与失效都归模型工厂，
-     * 会话再存一份就没有人能在配置变更后把它换掉。
-     * saved 表示会话表里已经有这条会话，新会话在第一轮对话时才建档。
-     */
+    /** 进程内会话状态：记录角色与活跃时间，首轮落库后再置 saved */
     private static final class WebChatSession {
         private final Conversation conversation;
         private final Integer userId;

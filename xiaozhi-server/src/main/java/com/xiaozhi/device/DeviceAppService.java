@@ -145,13 +145,7 @@ public class DeviceAppService {
         return deviceConvert.toResp(device, selectedRole.getRoleName());
     }
 
-    /**
-     * 扫码绑定：通过设备二维码中的设备ID（MAC 地址）直接绑定到当前用户。
-     * <p>
-     * 防抢绑：贴纸二维码是静态的，任何拿到码的人都能发起绑定，因此要求设备
-     * "近期在线"——未绑定设备开机联网（OTA 上报或建立会话）时会生成验证码，
-     * 10 分钟内存在有效验证码即视为设备在用户手上。
-     */
+    /** 扫码绑定：要求设备近期在线（10 分钟内有有效验证码）防止静态二维码被抢绑 */
     @Transactional
     public DeviceResp scanBind(DeviceScanBindReq req, Integer userId) {
         String deviceId = normalizeDeviceId(req.getDeviceId());

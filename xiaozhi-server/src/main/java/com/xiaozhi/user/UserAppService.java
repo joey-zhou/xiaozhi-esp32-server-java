@@ -268,13 +268,7 @@ public class UserAppService {
         return hash;
     }
 
-    /**
-     * 手机号验证码登录，未注册则自动建号。
-     * <p>
-     * 建号与初始化默认资源（角色模板、虚拟设备）在同一个事务里，中途失败整体回滚，
-     * 不会留下没有角色也没有虚拟设备的半截账号。验证码消费留在调用方，
-     * 消费成功但建号失败时验证码已作废，避免同一个码被重试放大成多次建号尝试。
-     */
+    /** 手机号验证码登录，未注册时同事务自动建号并初始化默认资源 */
     @Transactional
     public UserBO loginByTel(String tel) {
         UserBO user = userService.getByTel(tel);
@@ -292,15 +286,7 @@ public class UserAppService {
         return createUserWithDefaults(createUser);
     }
 
-    /**
-     * 微信登录，未注册则自动建号并落授权记录。
-     * <p>
-     * 建号与授权记录必须同事务：分成两段各自提交时，授权记录写失败会留下一个建好的用户，
-     * 但没有任何 openId 指向它——同一个微信号下次登录只会又建一个新账号，
-     * 之前那个连同它的角色、虚拟设备、聊天记录再也回不去，只能人工清库。
-     *
-     * @param profile 微信返回的原始资料 JSON，由调用方序列化后传入
-     */
+    /** 微信登录，未注册时同事务建号并落授权记录 */
     @Transactional
     public WechatLogin loginByWechat(String openId, String unionId, String profile) {
         UserAuthBO userAuth = userAuthService.getByOpenIdAndPlatform(openId, PLATFORM_WECHAT);

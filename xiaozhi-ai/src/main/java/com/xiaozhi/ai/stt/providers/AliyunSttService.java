@@ -5,18 +5,24 @@ import com.alibaba.dashscope.audio.asr.recognition.RecognitionParam;
 import com.alibaba.dashscope.audio.asr.translation.TranslationRecognizerParam;
 import com.alibaba.dashscope.audio.asr.translation.TranslationRecognizerRealtime;
 import com.alibaba.dashscope.audio.asr.translation.results.TranslationRecognizerResult;
-import com.alibaba.dashscope.audio.omni.*;
+import com.alibaba.dashscope.audio.omni.OmniRealtimeCallback;
+import com.alibaba.dashscope.audio.omni.OmniRealtimeConfig;
+import com.alibaba.dashscope.audio.omni.OmniRealtimeConversation;
+import com.alibaba.dashscope.audio.omni.OmniRealtimeModality;
+import com.alibaba.dashscope.audio.omni.OmniRealtimeParam;
+import com.alibaba.dashscope.audio.omni.OmniRealtimeTranscriptionParam;
 import com.alibaba.dashscope.common.ResultCallback;
 import com.alibaba.dashscope.exception.NoApiKeyException;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.xiaozhi.common.annotation.MonitoredOperation;
 import com.xiaozhi.ai.stt.SttResult;
 import com.xiaozhi.ai.stt.SttService;
+import com.xiaozhi.common.annotation.MonitoredOperation;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.utils.AudioUtils;
 import io.reactivex.BackpressureStrategy;
 import io.reactivex.Flowable;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 
 import java.nio.ByteBuffer;
@@ -28,14 +34,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-import lombok.extern.slf4j.Slf4j;
-
+/**
+ * 阿里云百炼流式语音识别服务，支持 Paraformer / Fun-ASR、Gummy、Qwen-ASR 三类模型。
+ */
 @Slf4j
 public class AliyunSttService implements SttService {
+
     private static final String PROVIDER_NAME = "aliyun";
+    private static final long RECOGNITION_TIMEOUT_SECONDS = 90;
 
     private final String apiKey;
     private final String model;
+
     public AliyunSttService(ConfigBO config) {
         this.apiKey = config.getApiKey();
         this.model = config.getConfigName();
@@ -44,32 +54,6 @@ public class AliyunSttService implements SttService {
     @Override
     public String getProviderName() {
         return PROVIDER_NAME;
-    }
-
-    /**
-     * 安全地把中间识别结果通知给上层：空文本不回调，回调异常不影响识别主流程。
-     */
-    private void notifyPartial(Consumer<String> onPartialText, String text) {
-        if (onPartialText == null || text == null || text.isEmpty()) {
-            return;
-        }
-        try {
-            onPartialText.accept(text);
-        } catch (Exception e) {
-            log.debug("中间识别结果回调异常，已忽略", e);
-        }
-    }
-
-    /**
-     * 增量转写载荷为 text（已确认前缀）+ stash（待确认后缀），拼接后即当前预览文本。
-     */
-    private String joinTranscriptPreview(JsonObject message) {
-        return optString(message, "text") + optString(message, "stash");
-    }
-
-    private String optString(JsonObject message, String field) {
-        JsonElement element = message.get(field);
-        return element == null || element.isJsonNull() ? "" : element.getAsString();
     }
 
     @MonitoredOperation(name = "xiaozhi.stt.stream")
@@ -82,106 +66,84 @@ public class AliyunSttService implements SttService {
     @MonitoredOperation(name = "xiaozhi.stt.stream")
     @Override
     public SttResult stream(Flux<byte[]> audioSink, Consumer<String> onPartialText) {
+        String lower = model.toLowerCase();
         try {
-            if (model.toLowerCase().contains("gummy")) {
-                return streamRecognitionGummy(audioSink, onPartialText);
-            } else if (model.toLowerCase().contains("qwen") && model.toLowerCase().contains("realtime")) {
-                return streamRecognitionQwen(audioSink, onPartialText);
-            } else {
-                // paraformer 逻辑
-                String actualModel = model;
-                // 兼容以前的数据，如果不包含已知模型类型，则使用默认模型
-                if (!model.toLowerCase().contains("paraformer")
-                        && !model.toLowerCase().contains("fun-asr")) {
-                    actualModel = "paraformer-realtime-v2";
-                    log.warn("未识别的模型类型: {}，使用默认模型: {}", model, actualModel);
-                }
-                return streamRecognitionParaformer(audioSink, actualModel, onPartialText);
+            if (lower.contains("gummy")) {
+                return streamGummy(audioSink, onPartialText);
             }
+            if (lower.contains("qwen") && lower.contains("realtime")) {
+                return streamQwen(audioSink, onPartialText);
+            }
+            String actualModel = model;
+            if (!lower.contains("paraformer") && !lower.contains("fun-asr")) {
+                actualModel = "paraformer-realtime-v2";
+                log.warn("未识别的模型类型: {}，使用默认模型: {}", model, actualModel);
+            }
+            return streamParaformer(audioSink, actualModel, onPartialText);
         } catch (Exception e) {
             log.warn("使用{}模型语音识别失败", model, e);
             return SttResult.failure(SttResult.FAILURE_UPSTREAM_ERROR);
         }
     }
 
-    /**
-     * 模型要求的输入采样率：8k 系列固定 8000Hz，v1 固定 16000Hz，v2 支持任意采样率。
-     * 见 https://help.aliyun.com/zh/model-studio/paraformer-real-time-speech-recognition-java-sdk
-     */
+    /** 8k 系列固定 8000Hz，其余保持 16000Hz */
     static int requiredSampleRate(String modelName) {
         return modelName.toLowerCase().contains("8k") ? 8000 : AudioUtils.SAMPLE_RATE;
     }
 
-    /**
-     * Paraformer 模型的流式识别。
-     * 支持情感识别的模型（如 paraformer-realtime-8k-v2）会返回情感信息，其余模型情感字段为 null。
-     */
-    private SttResult streamRecognitionParaformer(Flux<byte[]> audioSink, String modelName,
-                                                  Consumer<String> onPartialText) {
+    private SttResult streamParaformer(Flux<byte[]> audioSink, String modelName, Consumer<String> onPartialText) {
         var recognizer = new Recognition();
-        // 识别失败原因短码，成功为 null
         AtomicReference<String> failureReason = new AtomicReference<>();
 
-        // 8k 模型（唯一支持情感识别）只接受 8000Hz，设备上行是 16kHz，需降采样后再送
-        int modelSampleRate = requiredSampleRate(modelName);
-        Flux<byte[]> audioForModel = modelSampleRate == AudioUtils.SAMPLE_RATE
+        int sampleRate = requiredSampleRate(modelName);
+        Flux<byte[]> audioForModel = sampleRate == AudioUtils.SAMPLE_RATE
                 ? audioSink
-                : audioSink.map(pcm -> AudioUtils.resamplePcm(pcm, AudioUtils.SAMPLE_RATE, modelSampleRate));
+                : audioSink.map(pcm -> AudioUtils.resamplePcm(pcm, AudioUtils.SAMPLE_RATE, sampleRate));
 
         var param = RecognitionParam.builder()
                 .model(modelName)
                 .format("pcm")
-                .sampleRate(modelSampleRate)
+                .sampleRate(sampleRate)
                 .apiKey(apiKey)
                 .build();
 
-        // 收集每个 isSentenceEnd=true 的句子结果
         var recognition = Flux.<SttResult>create(sink -> {
             try {
-                recognizer.streamCall(param, Flowable.create(emitter -> {
-                            audioForModel.subscribe(
-                                    chunk -> emitter.onNext(ByteBuffer.wrap(chunk)),
-                                    emitter::onError,
-                                    emitter::onComplete
-                            );
-                        }, BackpressureStrategy.BUFFER))
-                        .timeout(90, TimeUnit.SECONDS)
-                        .subscribe(result -> {
+                Flowable<ByteBuffer> upstream = Flowable.create(emitter -> audioForModel.subscribe(
+                        chunk -> emitter.onNext(ByteBuffer.wrap(chunk)),
+                        emitter::onError,
+                        emitter::onComplete), BackpressureStrategy.BUFFER);
+                recognizer.streamCall(param, upstream)
+                        .timeout(RECOGNITION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        .subscribe(
+                                result -> {
+                                    String text = result.getSentence().getText();
                                     if (result.isSentenceEnd()) {
-                                        String text = result.getSentence().getText();
-                                        String emoTag = result.getSentence().getEmoTag();
-                                        Double emoConfidence = result.getSentence().getEmoConfidence();
-                                        SttResult sttResult = SttResult.withEmotion(text, emoTag, emoConfidence);
-                                        sink.next(sttResult);
-                                        // 单句结束相对整轮识别（可能多句）仍属中间结果，一并通知上层
-                                        notifyPartial(onPartialText, text);
-                                    } else {
-                                        // 句中的增量识别结果，仅作旁路通知，不参与最终结果拼装
-                                        notifyPartial(onPartialText, result.getSentence().getText());
+                                        sink.next(SttResult.withEmotion(text,
+                                                result.getSentence().getEmoTag(),
+                                                result.getSentence().getEmoConfidence()));
                                     }
+                                    notifyPartial(onPartialText, text);
                                 },
                                 error -> {
                                     log.warn("流式识别过程中发生错误({})", modelName, error);
                                     failureReason.set(SttResult.FAILURE_UPSTREAM_ERROR);
-                                    // 使用complete而非error，保留已识别的部分结果
                                     sink.complete();
                                 },
-                                sink::complete
-                        );
+                                sink::complete);
             } catch (Exception e) {
                 sink.error(e);
             }
         });
 
-        // 多句合并：文本拼接，情感取置信度最高的一句
         try {
-            return recognition.reduce(new SttResultAccumulator(), SttResultAccumulator::add)
+            return recognition.reduce(new ResultAccumulator(), ResultAccumulator::add)
                     .blockOptional()
-                    .map(SttResultAccumulator::toSttResult)
+                    .map(ResultAccumulator::toResult)
                     .orElse(SttResult.textOnly(""))
                     .withFailure(failureReason.get());
         } finally {
-            // 主动关闭WebSocket连接，避免连接进入"无引用状态"后等待61秒才释放
+            // 主动关 WebSocket，避免连接进入无引用状态滞留 61 秒
             try {
                 recognizer.getDuplexApi().close(1000, "completed");
             } catch (Exception ignored) {
@@ -189,41 +151,34 @@ public class AliyunSttService implements SttService {
         }
     }
 
-    /**
-     * 多句结果累加器：合并文本，情感取置信度最高的句子。
-     */
-    private static class SttResultAccumulator {
+    /** 合并多句结果：拼接文本，情感取置信度最高的一句 */
+    private static final class ResultAccumulator {
         private final StringBuilder text = new StringBuilder();
-        private String topEmoTag = null;
-        private Double topEmoConfidence = null;
+        private String topEmotion;
+        private Double topScore;
 
-        SttResultAccumulator add(SttResult result) {
+        ResultAccumulator add(SttResult result) {
             text.append(result.text());
-            if (result.hasEmotion() && result.emotionScore() != null) {
-                if (topEmoConfidence == null || result.emotionScore() > topEmoConfidence) {
-                    topEmoTag = result.emotion();
-                    topEmoConfidence = result.emotionScore();
-                }
+            if (result.hasEmotion() && result.emotionScore() != null
+                    && (topScore == null || result.emotionScore() > topScore)) {
+                topEmotion = result.emotion();
+                topScore = result.emotionScore();
             }
             return this;
         }
 
-        SttResult toSttResult() {
-            return topEmoTag != null
-                    ? SttResult.withEmotion(text.toString(), topEmoTag, topEmoConfidence)
+        SttResult toResult() {
+            return topEmotion != null
+                    ? SttResult.withEmotion(text.toString(), topEmotion, topScore)
                     : SttResult.textOnly(text.toString());
         }
     }
 
-    /**
-     * Gummy 模型的流式识别（支持实时翻译）
-     */
-    private SttResult streamRecognitionGummy(Flux<byte[]> audioSink, Consumer<String> onPartialText) {
+    private SttResult streamGummy(Flux<byte[]> audioSink, Consumer<String> onPartialText) {
         StringBuilder result = new StringBuilder();
         CountDownLatch latch = new CountDownLatch(1);
-        AtomicBoolean hasError = new AtomicBoolean(false);
+        AtomicBoolean hasError = new AtomicBoolean();
 
-        // 初始化请求参数
         var param = TranslationRecognizerParam.builder()
                 .apiKey(apiKey)
                 .model(model)
@@ -232,59 +187,47 @@ public class AliyunSttService implements SttService {
                 .transcriptionEnabled(true)
                 .sourceLanguage("auto")
                 .build();
-        // 初始化回调接口
-        ResultCallback<TranslationRecognizerResult> callback =
-                new ResultCallback<TranslationRecognizerResult>() {
-                    @Override
-                    public void onEvent(TranslationRecognizerResult recognizerResult) {
-                        try {
 
-                            // 处理识别结果
-                            if (recognizerResult.getTranscriptionResult() != null) {
-                                if (recognizerResult.isSentenceEnd()) {
-                                    String text = recognizerResult.getTranscriptionResult().getText();
-                                    synchronized (result) {
-                                        result.append(text);
-                                    }
-                                    // 单句结束相对整轮识别（可能多句）仍属中间结果，一并通知上层
-                                    notifyPartial(onPartialText, text);
-                                } else {
-                                    // 句中的增量识别结果，仅作旁路通知，不参与最终结果拼装
-                                    notifyPartial(onPartialText, recognizerResult.getTranscriptionResult().getText());
-                                }
-                            }
-                        } catch (Exception e) {
-                            log.error("处理识别结果时发生错误", e);
+        ResultCallback<TranslationRecognizerResult> callback = new ResultCallback<>() {
+            @Override
+            public void onEvent(TranslationRecognizerResult recognizerResult) {
+                try {
+                    if (recognizerResult.getTranscriptionResult() == null) {
+                        return;
+                    }
+                    String text = recognizerResult.getTranscriptionResult().getText();
+                    if (recognizerResult.isSentenceEnd()) {
+                        synchronized (result) {
+                            result.append(text);
                         }
                     }
+                    notifyPartial(onPartialText, text);
+                } catch (Exception e) {
+                    log.error("处理识别结果时发生错误", e);
+                }
+            }
 
-                    @Override
-                    public void onComplete() {
-                        latch.countDown();
-                    }
+            @Override
+            public void onComplete() {
+                latch.countDown();
+            }
 
-                    @Override
-                    public void onError(Exception e) {
-                        log.warn("语音识别错误({})", model, e);
-                        hasError.set(true);
-                        latch.countDown();
-                    }
-                };
+            @Override
+            public void onError(Exception e) {
+                log.warn("语音识别错误({})", model, e);
+                hasError.set(true);
+                latch.countDown();
+            }
+        };
 
-        // 初始化流式识别服务
         TranslationRecognizerRealtime translator = new TranslationRecognizerRealtime();
         boolean completed = false;
-
         try {
-            // 启动流式语音识别
             translator.call(param, callback);
-
-            // 订阅音频流并发送数据
             audioSink.subscribe(
-                    audioChunk -> {
+                    chunk -> {
                         try {
-                            ByteBuffer buffer = ByteBuffer.wrap(audioChunk);
-                            translator.sendAudioFrame(buffer);
+                            translator.sendAudioFrame(ByteBuffer.wrap(chunk));
                         } catch (Exception e) {
                             log.warn("发送音频数据时发生错误", e);
                         }
@@ -294,23 +237,15 @@ public class AliyunSttService implements SttService {
                         translator.stop();
                         latch.countDown();
                     },
-                    () -> {
-                        translator.stop();
-                    }
-            );
-
-            // 等待识别完成，最多90秒
-            completed = latch.await(90, TimeUnit.SECONDS);
-
+                    translator::stop);
+            completed = latch.await(RECOGNITION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!completed) {
                 log.warn("语音识别超时({})", model);
             }
-
         } catch (Exception e) {
             log.error("流式识别过程中发生错误({})", model, e);
             hasError.set(true);
         } finally {
-            // 关闭 websocket 连接
             try {
                 translator.getDuplexApi().close(1000, "bye");
             } catch (Exception e) {
@@ -322,166 +257,153 @@ public class AliyunSttService implements SttService {
         if (hasError.get()) {
             sttResult = sttResult.withFailure(SttResult.FAILURE_UPSTREAM_ERROR);
         }
-        // 超时且没有已识别文本时才记超时失败，已有部分文本按部分结果返回
         return completed ? sttResult : sttResult.withFailureIfEmpty(SttResult.FAILURE_TIMEOUT);
     }
 
-    /**
-     * Qwen 模型的流式识别（qwen3-asr-flash-realtime）
-     */
-    private SttResult streamRecognitionQwen(Flux<byte[]> audioSink, Consumer<String> onPartialText) {
+    private SttResult streamQwen(Flux<byte[]> audioSink, Consumer<String> onPartialText) {
         StringBuilder result = new StringBuilder();
         CountDownLatch latch = new CountDownLatch(1);
-        AtomicBoolean hasError = new AtomicBoolean(false);
-        AtomicBoolean isCompleted = new AtomicBoolean(false);
-        AtomicReference<OmniRealtimeConversation> conversationRef = new AtomicReference<>(null);
+        AtomicBoolean hasError = new AtomicBoolean();
+        AtomicBoolean isCompleted = new AtomicBoolean();
+        AtomicReference<OmniRealtimeConversation> conversationRef = new AtomicReference<>();
         boolean completed = false;
-        // 初始化请求参数
+
         OmniRealtimeParam param = OmniRealtimeParam.builder()
                 .model(model)
                 .url("wss://dashscope.aliyuncs.com/api-ws/v1/realtime")
                 .apikey(apiKey)
                 .build();
         try {
-            // 初始化回调接口
-            OmniRealtimeConversation conversation = new OmniRealtimeConversation(param, new OmniRealtimeCallback() {
-                @Override
-                public void onOpen() {
-                }
-
-                @Override
-                public void onEvent(JsonObject message) {
-                    String type = optString(message, "type");
-                    switch(type) {
-                        case "session.created":
-                            break;
-                        // 增量转写。事件名按模型族分两套：asr-realtime 用 .text，omni-realtime 用 .delta
-                        case "conversation.item.input_audio_transcription.text":
-                        case "conversation.item.input_audio_transcription.delta":
-                            notifyPartial(onPartialText, joinTranscriptPreview(message));
-                            break;
-                        case "conversation.item.input_audio_transcription.completed":
-                            String transcript = optString(message, "transcript");
-                            synchronized (result) {
-                                result.append(transcript);
-                            }
-                            notifyPartial(onPartialText, transcript);
-                            // 收到识别结果后关闭连接
-                            if (conversationRef.get() != null && !isCompleted.get()) {
-                                try {
-                                    conversationRef.get().close(1000, "transcription_completed");
-                                } catch (Exception e) {
-                                    log.warn("关闭连接时发生错误", e);
-                                    // 如果关闭失败，手动触发完成
-                                    if (isCompleted.compareAndSet(false, true)) {
-                                        latch.countDown();
-                                    }
-                                }
-                            }
-                            break;
-                        case "input_audio_buffer.speech_started":
-                            break;
-                        case "input_audio_buffer.speech_stopped":
-                            break;
-                        case "response.done":
-                            if (isCompleted.compareAndSet(false, true)) {
-                                latch.countDown();
-                            }
-                            break;
-                    }
-                }
-
-                @Override
-                public void onClose(int code, String reason) {
-                    log.debug("Qwen 语音识别连接关闭 - code: {}, reason: {}", code, reason);
-                    if (isCompleted.compareAndSet(false, true)) {
-                        latch.countDown();
-                    }
-                }
-            });
-
+            OmniRealtimeConversation conversation = new OmniRealtimeConversation(
+                    param, newQwenCallback(result, onPartialText, isCompleted, conversationRef, latch));
             conversationRef.set(conversation);
-
-            // 建立连接
             try {
                 conversation.connect();
             } catch (NoApiKeyException e) {
                 log.error("API Key 无效", e);
-                hasError.set(true);
                 return SttResult.failure(SttResult.FAILURE_UPSTREAM_ERROR);
             }
-            // 配置转录参数
+
             OmniRealtimeTranscriptionParam transcriptionParam = new OmniRealtimeTranscriptionParam();
-            // transcriptionParam.setLanguage("zh");
             transcriptionParam.setInputAudioFormat("pcm");
             transcriptionParam.setInputSampleRate(AudioUtils.SAMPLE_RATE);
-            // 配置会话参数
+            // 关闭服务端 VAD，音频流结束时手动 commit 触发识别
             OmniRealtimeConfig config = OmniRealtimeConfig.builder()
                     .modalities(Collections.singletonList(OmniRealtimeModality.TEXT))
                     .transcriptionConfig(transcriptionParam)
-                    .enableTurnDetection(false)  // 关闭服务端VAD
+                    .enableTurnDetection(false)
                     .build();
-
             conversation.updateSession(config);
 
-            // 订阅音频流并发送数据
             audioSink.subscribe(
-                    audioChunk -> {
+                    chunk -> {
                         try {
-                            // 将音频数据转换为 Base64
-                            String audioB64 = Base64.getEncoder().encodeToString(audioChunk);
-                            conversation.appendAudio(audioB64);
+                            conversation.appendAudio(Base64.getEncoder().encodeToString(chunk));
                         } catch (Exception e) {
                             log.warn("发送音频数据时发生错误", e);
                         }
                     },
                     error -> {
                         log.warn("音频流错误", error);
-                        conversation.close(1000, "error");
-                        if (isCompleted.compareAndSet(false, true)) {
-                            latch.countDown();
-                        }
+                        closeQwen(conversation, "error");
+                        releaseLatch(isCompleted, latch);
                     },
                     () -> {
-                        // 本地VAD检测到语音结束（SPEECH_END）时会触发此回调
-                        // 由于关闭了服务端VAD，需要手动调用 commit() 触发识别
                         if (!isCompleted.get()) {
-                            // 手动提交识别请求（关闭服务端VAD后必须手动commit）
                             conversation.commit();
                         }
-                    }
-            );
+                    });
 
-            // 等待识别完成，最多90秒
-            completed = latch.await(90, TimeUnit.SECONDS);
-
+            completed = latch.await(RECOGNITION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!completed) {
                 log.warn("语音识别超时({})", model);
-                // 超时情况下主动关闭连接
-                try {
-                    conversation.close(1000, "timeout");
-                } catch (Exception e) {
-                    log.warn("关闭连接时发生错误", e);
-                }
+                closeQwen(conversation, "timeout");
             }
         } catch (Exception e) {
             log.error("流式识别过程中发生错误({})", model, e);
             hasError.set(true);
-            // 发生异常时尝试关闭连接
-            try {
-                if (conversationRef.get() != null) {
-                    conversationRef.get().close(1000, "error");
-                }
-            } catch (Exception ex) {
-                log.warn("关闭连接时发生错误", ex);
-            }
+            closeQwen(conversationRef.get(), "error");
         }
 
         SttResult sttResult = SttResult.textOnly(result.toString());
         if (hasError.get()) {
             sttResult = sttResult.withFailure(SttResult.FAILURE_UPSTREAM_ERROR);
         }
-        // 超时且没有已识别文本时才记超时失败，已有部分文本按部分结果返回
         return completed ? sttResult : sttResult.withFailureIfEmpty(SttResult.FAILURE_TIMEOUT);
+    }
+
+    private static OmniRealtimeCallback newQwenCallback(StringBuilder result, Consumer<String> onPartialText,
+                                                        AtomicBoolean isCompleted,
+                                                        AtomicReference<OmniRealtimeConversation> conversationRef,
+                                                        CountDownLatch latch) {
+        return new OmniRealtimeCallback() {
+            @Override
+            public void onOpen() {
+            }
+
+            @Override
+            public void onEvent(JsonObject message) {
+                switch (optString(message, "type")) {
+                    // 增量事件名按模型族分两套：asr-realtime 用 .text，omni-realtime 用 .delta
+                    case "conversation.item.input_audio_transcription.text",
+                            "conversation.item.input_audio_transcription.delta" ->
+                            notifyPartial(onPartialText, optString(message, "text") + optString(message, "stash"));
+                    case "conversation.item.input_audio_transcription.completed" -> {
+                        String transcript = optString(message, "transcript");
+                        synchronized (result) {
+                            result.append(transcript);
+                        }
+                        notifyPartial(onPartialText, transcript);
+                        OmniRealtimeConversation conv = conversationRef.get();
+                        if (conv != null && !isCompleted.get() && !closeQwen(conv, "transcription_completed")) {
+                            releaseLatch(isCompleted, latch);
+                        }
+                    }
+                    case "response.done" -> releaseLatch(isCompleted, latch);
+                    default -> { }
+                }
+            }
+
+            @Override
+            public void onClose(int code, String reason) {
+                log.debug("Qwen 语音识别连接关闭 - code: {}, reason: {}", code, reason);
+                releaseLatch(isCompleted, latch);
+            }
+        };
+    }
+
+    private static boolean closeQwen(OmniRealtimeConversation conversation, String reason) {
+        if (conversation == null) {
+            return true;
+        }
+        try {
+            conversation.close(1000, reason);
+            return true;
+        } catch (Exception e) {
+            log.warn("关闭连接时发生错误", e);
+            return false;
+        }
+    }
+
+    private static void releaseLatch(AtomicBoolean isCompleted, CountDownLatch latch) {
+        if (isCompleted.compareAndSet(false, true)) {
+            latch.countDown();
+        }
+    }
+
+    private static void notifyPartial(Consumer<String> onPartialText, String text) {
+        if (onPartialText == null || text == null || text.isEmpty()) {
+            return;
+        }
+        try {
+            onPartialText.accept(text);
+        } catch (Exception e) {
+            log.debug("中间识别结果回调异常，已忽略", e);
+        }
+    }
+
+    private static String optString(JsonObject message, String field) {
+        JsonElement element = message.get(field);
+        return element == null || element.isJsonNull() ? "" : element.getAsString();
     }
 }

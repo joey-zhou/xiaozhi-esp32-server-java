@@ -74,6 +74,9 @@
         <java-websocket.version>1.6.0</java-websocket.version>
         <!-- 讯飞SDK 传递依赖的 guava 停留在 22.0（2017年），这里锁定到新版本堵掉已知CVE -->
         <guava.version>33.7.1-jre</guava.version>
+        <!-- Surefire 默认 4 并发复用 JVM（兼顾提速与低内存/低 CPU 争抢，避免高核数开发机暴起过多 JVM 导致时序用例抖动） -->
+        <forkCount>4</forkCount>
+        <reuseForks>true</reuseForks>
     </properties>
 
     <dependencyManagement>
@@ -358,6 +361,30 @@
                         <compilerArgs>
                             <arg>-Amapstruct.unmappedTargetPolicy=ERROR</arg>
                         </compilerArgs>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>default-testCompile</id>
+                            <configuration>
+                                <!-- 测试源码无 @Mapper 接口，关闭 MapStruct 注解处理器扫描加速测试编译 -->
+                                <annotationProcessorPaths combine.self="override">
+                                    <path>
+                                        <groupId>org.projectlombok</groupId>
+                                        <artifactId>lombok</artifactId>
+                                        <version>${lombok.version}</version>
+                                    </path>
+                                </annotationProcessorPaths>
+                                <compilerArgs combine.self="override" />
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <forkCount>${forkCount}</forkCount>
+                        <reuseForks>${reuseForks}</reuseForks>
                     </configuration>
                 </plugin>
             </plugins>

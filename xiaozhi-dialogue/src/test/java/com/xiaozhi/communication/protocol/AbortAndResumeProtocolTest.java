@@ -5,6 +5,8 @@ import com.xiaozhi.ai.llm.memory.Conversation;
 import com.xiaozhi.ai.llm.memory.MessageTimeMetadata;
 import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.common.ChatSession;
+import com.xiaozhi.communication.protocol.ProtocolTestHarness.FakeDevice;
+import com.xiaozhi.communication.protocol.ProtocolTestHarness.ScriptedVadService;
 import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.Synthesizer;
@@ -16,7 +18,6 @@ import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.event.ChatAbortedEvent;
-import com.xiaozhi.utils.AudioUtils;
 import com.xiaozhi.utils.OpusProcessor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +37,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
+import static com.xiaozhi.communication.protocol.ProtocolTestHarness.awaitUntil;
+import static com.xiaozhi.communication.protocol.ProtocolTestHarness.stayFalse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -89,7 +92,7 @@ class AbortAndResumeProtocolTest {
         // 播放中用户仍在录音，本轮音频流是开着的（等同 startStt 建流后的状态）
         session.createAudioStream();
         // 播到第几帧不确定，等下行真帧确实出去几帧再打断
-        AwaitHelper.until("播放已开始下发真帧", () -> spokenFrames(device).size() >= 3);
+        awaitUntil("播放已开始下发真帧", () -> spokenFrames(device).size() >= 3);
         device.abort("wake_word_detected");
 
         // 设备给的原因只记日志，收尾与事件里都是固定的枚举，设备可控的文本不驱动收尾分支
@@ -99,11 +102,11 @@ class AbortAndResumeProtocolTest {
         assertThat(aborted.get(0).getSessionId()).isEqualTo(device.sessionId());
 
         Player player = session.getPlayer();
-        AwaitHelper.until("播放器已清空待播内容", () -> !player.hasContent());
+        awaitUntil("播放器已清空待播内容", () -> !player.hasContent());
         int stoppedAt = device.transport().binaryFrames().size();
         // 下行立刻停住：只容忍一帧在途，不容忍继续按节拍下发。
         // 队列没清干净的话，300ms 内会再冒出四五帧
-        AwaitHelper.stayFalse("打断后仍在按节拍下发音频帧", Duration.ofMillis(300),
+        stayFalse("打断后仍在按节拍下发音频帧", Duration.ofMillis(300),
                 () -> device.transport().binaryFrames().size() > stoppedAt + 1);
         // 队列里剩下的帧被丢弃，而不是继续播完
         assertThat(spokenFrames(device).size()).isLessThan(PLAYBACK_FRAMES);
@@ -125,7 +128,7 @@ class AbortAndResumeProtocolTest {
         installPersona(device);
         List<byte[]> frames = fakeOpusFrames(PLAYBACK_FRAMES);
         startPlayback(session, frames, Map.of(0, "北京今天多云转晴，白天最高气温二十六度。"), true);
-        AwaitHelper.until("播放已开始下发真帧", () -> spokenFrames(device).size() >= 2);
+        awaitUntil("播放已开始下发真帧", () -> spokenFrames(device).size() >= 2);
 
         // 用户在播放中插了句"嗯嗯"：ASR 首字先暂停，终稿判定为附和后续播
         harness.stt().withPartials("嗯").withFinalText("嗯嗯");
@@ -133,22 +136,22 @@ class AbortAndResumeProtocolTest {
         device.speak(ScriptedVadService.SPEECH_START);
 
         Player player = session.getPlayer();
-        AwaitHelper.until("ASR 首字已暂停播放", player::isPaused);
-        AwaitHelper.until("暂停期间按节拍下发静音帧", () -> silenceFrames(device).size() >= 2);
+        awaitUntil("ASR 首字已暂停播放", player::isPaused);
+        awaitUntil("暂停期间按节拍下发静音帧", () -> silenceFrames(device).size() >= 2);
         int frozenSpoken = spokenFrames(device).size();
-        AwaitHelper.until("静音帧持续下发", () -> silenceFrames(device).size() >= 6);
+        awaitUntil("静音帧持续下发", () -> silenceFrames(device).size() >= 6);
         // 暂停期间时间轴不断，但一帧真音频都不该再下发
         assertThat(spokenFrames(device)).hasSize(frozenSpoken);
 
         device.speak(ScriptedVadService.SPEECH_END);
-        AwaitHelper.until("终稿判为附和后已续播", () -> !player.isPaused());
-        AwaitHelper.until("续播后真帧继续下发", () -> spokenFrames(device).size() > frozenSpoken);
+        awaitUntil("终稿判为附和后已续播", () -> !player.isPaused());
+        awaitUntil("续播后真帧继续下发", () -> spokenFrames(device).size() > frozenSpoken);
         // 附和不是打断：全程不发 tts stop，也不进新一轮对话
         assertThat(device.transport().jsonSignatures()).doesNotContain("tts:stop");
         assertThat(device.transport().jsonSignatures()).doesNotContain("stt");
         assertThat(conversation.rawMessages()).isEmpty();
 
-        AwaitHelper.until("本轮真帧全部下发完毕", Duration.ofSeconds(10),
+        awaitUntil("本轮真帧全部下发完毕", Duration.ofSeconds(10),
                 () -> spokenFrames(device).size() == PLAYBACK_FRAMES);
         // 暂停前后拼起来正好是原始帧序列，不重不漏不乱序
         assertThat(hex(spokenFrames(device))).containsExactlyElementsOf(hex(frames));
@@ -165,14 +168,14 @@ class AbortAndResumeProtocolTest {
         persona.chat(userMessage("讲个故事"), false);
         List<byte[]> frames = fakeOpusFrames(PLAYBACK_FRAMES);
         startPlayback(session, frames, Map.of(0, "从前有座山，", 5, "山里有座庙。"), true);
-        AwaitHelper.until("两句回复都已开始下发",
+        awaitUntil("两句回复都已开始下发",
                 () -> signatureCount(device, "tts:sentence_start") == 2);
 
         // 用户说了句实义内容，既不是附和也不是回声
         harness.stt().withPartials("换").withFinalText("换一个");
         device.listenStart(ListenMode.AUTO);
         device.speak(ScriptedVadService.SPEECH_START);
-        AwaitHelper.until("ASR 首字已暂停播放", () -> session.getPlayer().isPaused());
+        awaitUntil("ASR 首字已暂停播放", () -> session.getPlayer().isPaused());
         device.speak(ScriptedVadService.SPEECH_END);
 
         // 确认打断：发 tts stop，并按新一轮的识别结果继续
@@ -187,7 +190,7 @@ class AbortAndResumeProtocolTest {
         assertThat(interrupted.isInterrupted()).isTrue();
         assertThat(interrupted.getAssistantMessage().getText()).isEqualTo("从前有座山，山里有座庙。");
 
-        AwaitHelper.until("新一轮用户消息已入历史", () -> conversation.rawMessages().size() == 3);
+        awaitUntil("新一轮用户消息已入历史", () -> conversation.rawMessages().size() == 3);
         List<Message> history = List.copyOf(conversation.rawMessages());
         assertThat(history.get(0)).isInstanceOf(UserMessage.class);
         assertThat(history.get(0).getText()).isEqualTo("讲个故事");
@@ -208,7 +211,7 @@ class AbortAndResumeProtocolTest {
         String sentence = "今天天气不错，适合出门散步。";
         List<byte[]> frames = fakeOpusFrames(PLAYBACK_FRAMES);
         startPlayback(session, frames, Map.of(0, sentence), true);
-        AwaitHelper.until("回复已开始下发", () -> signatureCount(device, "tts:sentence_start") == 1);
+        awaitUntil("回复已开始下发", () -> signatureCount(device, "tts:sentence_start") == 1);
 
         // 设备把自己刚播的那句拾了回来，终稿与下发文本一致
         harness.stt().withPartials("今天天气").withFinalText(sentence);
@@ -216,16 +219,16 @@ class AbortAndResumeProtocolTest {
         device.speak(ScriptedVadService.SPEECH_START);
 
         Player player = session.getPlayer();
-        AwaitHelper.until("ASR 首字已暂停播放", player::isPaused);
+        awaitUntil("ASR 首字已暂停播放", player::isPaused);
         // 等静音帧起来，确保在途的最后一帧真音频已落地，基线才稳
-        AwaitHelper.until("暂停期间按节拍下发静音帧", () -> silenceFrames(device).size() >= 2);
+        awaitUntil("暂停期间按节拍下发静音帧", () -> silenceFrames(device).size() >= 2);
         int frozenSpoken = spokenFrames(device).size();
         device.speak(ScriptedVadService.SPEECH_END);
 
         // 回声只续播，不打断
-        AwaitHelper.until("识别为回声后已续播", () -> !player.isPaused());
-        AwaitHelper.until("续播后真帧继续下发", () -> spokenFrames(device).size() > frozenSpoken);
-        AwaitHelper.until("本轮识别已收尾", () -> harness.stt().completedStreams() == 1);
+        awaitUntil("识别为回声后已续播", () -> !player.isPaused());
+        awaitUntil("续播后真帧继续下发", () -> spokenFrames(device).size() > frozenSpoken);
+        awaitUntil("本轮识别已收尾", () -> harness.stt().completedStreams() == 1);
 
         assertThat(device.transport().jsonSignatures()).doesNotContain("tts:stop");
         // 回声不产生新一轮：不回 stt、不截历史、历史里只有原来那条用户消息
@@ -248,7 +251,7 @@ class AbortAndResumeProtocolTest {
 
         device.speak(ScriptedVadService.SPEECH_START, ScriptedVadService.SPEECH_CONTINUE);
         device.speak(ScriptedVadService.SPEECH_END);
-        AwaitHelper.until("第一轮音频已全部进识别", () -> harness.stt().receivedFrames().size() == 2);
+        awaitUntil("第一轮音频已全部进识别", () -> harness.stt().receivedFrames().size() == 2);
 
         // 第二轮开口，startStt 同步换掉 audioSinks，第一轮就此作废
         device.speak(ScriptedVadService.SPEECH_START);
@@ -256,13 +259,13 @@ class AbortAndResumeProtocolTest {
         device.speak(ScriptedVadService.SPEECH_END);
 
         harness.stt().release();
-        AwaitHelper.until("两轮识别都已返回终稿", () -> harness.stt().completedStreams() == 2);
+        awaitUntil("两轮识别都已返回终稿", () -> harness.stt().completedStreams() == 2);
 
         JsonNode stt = device.transport().awaitJson("stt");
         assertThat(stt.path("text").asText()).isEqualTo("现在几点了");
-        AwaitHelper.until("新一轮用户消息已入历史", () -> conversation.rawMessages().size() == 1);
+        awaitUntil("新一轮用户消息已入历史", () -> conversation.rawMessages().size() == 1);
         // 过期轮次整条丢弃：不补发 stt，也不再起一轮对话
-        AwaitHelper.stayFalse("过期识别结果又出了一条 stt", Duration.ofMillis(300),
+        stayFalse("过期识别结果又出了一条 stt", Duration.ofMillis(300),
                 () -> signatureCount(device, "stt") > 1);
         assertThat(conversation.rawMessages()).hasSize(1);
         assertThat(conversation.rawMessages().get(0).getText()).isEqualTo("现在几点了");

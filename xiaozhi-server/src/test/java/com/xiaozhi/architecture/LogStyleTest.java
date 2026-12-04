@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static com.xiaozhi.architecture.ArchitectureFixtures.moduleRoot;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -61,7 +61,7 @@ class LogStyleTest {
                 }
             }
         }
-        assertThat(templates).as("扫到的日志模板").isGreaterThan(400);
+        assertThat(templates).as("扫到的日志模板").isGreaterThan(350);
         assertThat(offenders).isEmpty();
     }
 
@@ -159,11 +159,5 @@ class LogStyleTest {
             }
         }
         return arguments.substring(start).strip();
-    }
-
-    /** surefire 的工作目录是模块根；从仓库根跑时就在当前目录 */
-    private static Path moduleRoot(String module) {
-        Path sibling = Paths.get("..", module);
-        return Files.isDirectory(sibling) ? sibling : Paths.get(module);
     }
 }

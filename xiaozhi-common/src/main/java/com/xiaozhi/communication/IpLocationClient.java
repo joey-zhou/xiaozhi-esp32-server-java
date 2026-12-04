@@ -485,106 +485,89 @@ public class IpLocationClient {
     private static IPInfo parseIPInfo(String service, String content) {
         try {
             if (service.contains("cip.cc")) {
-                // 提取IP
-                Pattern patternIp = Pattern.compile("IP\\s*:\\s*([\\d.]+)");
-                Matcher matcherIp = patternIp.matcher(content);
-
-                if (matcherIp.find()) {
-                    String ip = matcherIp.group(1);
-
-                    // 提取地址和运营商信息 - 改进解析逻辑
-                    String location = "";
-                    String isp = "";
-
-                    // 解析地址信息 - 查找格式为 "地址 : xxx" 的行
-                    Pattern patternAddr = Pattern.compile("地址\\s*:\\s*([^\n]+)");
-                    Matcher matcherAddr = patternAddr.matcher(content);
-                    String rawAddrMatch = null;
-                    if (matcherAddr.find()) {
-                        rawAddrMatch = matcherAddr.group(1).trim();
-                        location = rawAddrMatch;
-                        // 只保留基本地理位置信息，通常是"国家 省份 城市"格式
-                        if (location.contains(" ")) {
-                            String[] parts = location.split("\\s+");
-                            // 取前三个部分作为地址信息
-                            StringBuilder sb = new StringBuilder();
-                            for (int i = 0; i < Math.min(parts.length, 3); i++) {
-                                if (!parts[i].isEmpty()) {
-                                    if (sb.length() > 0) {
-                                        sb.append(" ");
-                                    }
-                                    sb.append(parts[i]);
-                                }
-                            }
-                            location = sb.toString();
-                        }
-                    }
-
-                    // 解析运营商信息 - 查找格式为 "运营商 : xxx" 的行
-                    Pattern patternIsp = Pattern.compile("运营商\\s*:\\s*([^\n]+)");
-                    Matcher matcherIsp = patternIsp.matcher(content);
-                    if (matcherIsp.find()) {
-                        isp = matcherIsp.group(1).trim();
-                        // 只保留运营商名称，去除可能的额外信息
-                        for (String keyword : ISP_KEYWORDS) {
-                            if (isp.contains(keyword)) {
-                                isp = keyword;
-                                break;
-                            }
-                        }
-
-                        // 如果没有匹配到关键词，则取第一个词作为运营商名称
-                        if (isp.contains(" ")) {
-                            isp = isp.split("\\s+")[0];
-                        }
-                    }
-
-                    // 如果无法提取运营商，尝试从地址中提取
-                    if (isp.isEmpty()) {
-                        String originalLocation = rawAddrMatch != null ? rawAddrMatch : location;
-                        for (String keyword : ISP_KEYWORDS) {
-                            if (originalLocation.contains(keyword)) {
-                                isp = keyword;
-                                break;
-                            }
-                        }
-                    }
-
-                    return new IPInfo(ip, location, isp);
-                }
-            } else if (service.contains("ipip.net")) {
-                // IPIP.net
-                // {"ret":"ok","data":{"ip":"139.226.72.136","location":["中国","上海","上海","","联通"]}}
-                Pattern patternIp = Pattern.compile("\"ip\":\"([\\d.]+)\"");
-                Pattern patternCountry = Pattern.compile("\\[\"([^\"]*?)\""); // 匹配location数组中的第一个元素(国家)
-                Pattern patternProvince = Pattern.compile("\\[\"[^\"]*?\",\"([^\"]*?)\""); // 匹配location数组中的第二个元素(省份)
-                Pattern patternCity = Pattern.compile("\\[\"[^\"]*?\",\"[^\"]*?\",\"([^\"]*?)\""); // 匹配location数组中的第三个元素(城市)
-                Pattern patternIsp = Pattern
-                        .compile("\\[\"[^\"]*?\",\"[^\"]*?\",\"[^\"]*?\",\"[^\"]*?\",\"([^\"]*?)\""); // 匹配location数组中的第五个元素(运营商)
-                Matcher matcherIp = patternIp.matcher(content);
-                Matcher matcherCountry = patternCountry.matcher(content);
-                Matcher matcherProvince = patternProvince.matcher(content);
-                Matcher matcherCity = patternCity.matcher(content);
-                Matcher matcherIsp = patternIsp.matcher(content);
-
-                if (matcherIp.find()) {
-                    String ip = matcherIp.group(1);
-                    String country = matcherCountry.find() ? matcherCountry.group(1) : "";
-                    String province = matcherProvince.find() ? matcherProvince.group(1) : "";
-                    String city = matcherCity.find() ? matcherCity.group(1) : "";
-                    String isp = matcherIsp.find() ? matcherIsp.group(1) : "";
-
-                    String location = country + " " + province + " " + city;
-                    location = location.trim().replaceAll("\\s+", " ");
-                    return new IPInfo(ip, location, isp);
-                }
+                return parseCipCc(content);
+            }
+            if (service.contains("ipip.net")) {
+                return parseIpipNet(content);
             }
         } catch (Exception e) {
             log.warn("解析IP信息失败", e);
-            // 解析异常，返回null
         }
-
         return null;
+    }
+
+    private static IPInfo parseCipCc(String content) {
+        Matcher matcherIp = Pattern.compile("IP\\s*:\\s*([\\d.]+)").matcher(content);
+        if (!matcherIp.find()) {
+            return null;
+        }
+        String ip = matcherIp.group(1);
+        String rawAddr = matchFirstGroup(content, "地址\\s*:\\s*([^\n]+)");
+        String location = rawAddr == null ? "" : keepFirstThreeTokens(rawAddr);
+        String isp = extractIsp(matchFirstGroup(content, "运营商\\s*:\\s*([^\n]+)"), rawAddr);
+        return new IPInfo(ip, location, isp);
+    }
+
+    private static IPInfo parseIpipNet(String content) {
+        String ip = matchFirstGroup(content, "\"ip\":\"([\\d.]+)\"");
+        if (ip == null) {
+            return null;
+        }
+        String country = nullToEmpty(matchFirstGroup(content, "\\[\"([^\"]*?)\""));
+        String province = nullToEmpty(matchFirstGroup(content, "\\[\"[^\"]*?\",\"([^\"]*?)\""));
+        String city = nullToEmpty(matchFirstGroup(content, "\\[\"[^\"]*?\",\"[^\"]*?\",\"([^\"]*?)\""));
+        String isp = nullToEmpty(matchFirstGroup(content, "\\[\"[^\"]*?\",\"[^\"]*?\",\"[^\"]*?\",\"[^\"]*?\",\"([^\"]*?)\""));
+        String location = (country + " " + province + " " + city).trim().replaceAll("\\s+", " ");
+        return new IPInfo(ip, location, isp);
+    }
+
+    private static String matchFirstGroup(String content, String regex) {
+        Matcher matcher = Pattern.compile(regex).matcher(content);
+        return matcher.find() ? matcher.group(1).trim() : null;
+    }
+
+    private static String keepFirstThreeTokens(String text) {
+        String[] parts = text.split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(parts.length, 3); i++) {
+            if (!parts[i].isEmpty()) {
+                if (!sb.isEmpty()) {
+                    sb.append(' ');
+                }
+                sb.append(parts[i]);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String extractIsp(String rawIsp, String rawAddr) {
+        if (rawIsp != null && !rawIsp.isEmpty()) {
+            String keyword = findIspKeyword(rawIsp);
+            if (keyword != null) {
+                return keyword;
+            }
+            return rawIsp.contains(" ") ? rawIsp.split("\\s+")[0] : rawIsp;
+        }
+        if (rawAddr != null) {
+            String keyword = findIspKeyword(rawAddr);
+            if (keyword != null) {
+                return keyword;
+            }
+        }
+        return "";
+    }
+
+    private static String findIspKeyword(String text) {
+        for (String keyword : ISP_KEYWORDS) {
+            if (text.contains(keyword)) {
+                return keyword;
+            }
+        }
+        return null;
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     /**

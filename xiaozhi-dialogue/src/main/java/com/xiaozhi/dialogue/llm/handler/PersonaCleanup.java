@@ -7,18 +7,12 @@ import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * 会话终止时清理 Persona 相关资源（上游合成订阅、播放器），并把这段对话剩下的内容压进摘要。
- */
+/** 会话关闭前清理 Persona 相关资源（上游合成订阅、播放器）并收尾摘要 */
 @Slf4j
 @Component
 public class PersonaCleanup {
 
-    /**
-     * 由 {@code SessionManager.closeSession} 在会话被摘出注册表之前直接调用。
-     * 不挂在 ChatSessionClosedEvent 上：WebSocket 硬断线时连接已关，事件根本发不出去；
-     * 服务端主动关的路径上事件虽然发得出去，但会话已被摘除，靠 sessionId 回查只能拿到 null。
-     */
+    /** 由 SessionManager.closeSession 在移出注册表前直调，确保硬断线与主动关闭路径都能收尾 */
     public void cleanup(ChatSession session) {
         if (session == null) {
             return;
@@ -28,9 +22,7 @@ public class PersonaCleanup {
             stopPlayer(session);
             return;
         }
-        // 说到一半断开也按打断收尾：用户听到的部分进历史
         persona.interrupt();
-        // 设备断开就是这段对话的结束：没到上限的剩余轮次在这里进摘要，否则短对话永远进不了摘要
         persona.getConversation().flush();
     }
 

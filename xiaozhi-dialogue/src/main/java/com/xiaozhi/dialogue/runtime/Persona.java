@@ -46,26 +46,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import lombok.extern.slf4j.Slf4j;
 /**
- * 人物角色、虚拟形象，描述角色的属性和行为。Domain Entity: CharacterRole(聊天角色,Persona)，管理对话历史记录，管理对话工具调用等。
- * 聚合着ChatModel、TTS(Synthersizer)、Player
- *
- * Persona 与 ChatSession 主要有两个关联：
- * 一是收到消息时，需要从 ChatSession 传导给到 Persona，然后 Persona 将消息传递给 ChatModel。
- * 二是发送消息时，需要从 Persona 将消息传递给 ChatSession。
- *
- * 用户音频的持久化路径与时长通过 ChatSession.getUserSpeechAudio() 关联到 DialogueTurn，
- * DialogueTurn 作为 chatStream() 方法内局部变量构建（已实现）。
- *
- * 生命周期不同时间节点的几个事件：
- * 1. 接收到 UserSpeech, 获得完整语音时;
- * 2. ASR 识别出 UserText, 已进行 STT 语音识别后，获得了文本时。
- * 3. LLM 响应 AssistantText, 已进行 LLM 生成消息后，获得了 PromptTokens 时。
- * 4. TTS 合成 AssistantSpeech,
- * 5. Player 播放完语音。
- *
- * Persona 和 Conversation 都属于 Domain，不属于 Infrastructure，不考虑持久化存储。
- * 持久化由 PersonaListener.onDialogueTurn(DialogueTurn) 回调处理。
- * ConversationIdentifier = deviceId + sessionId + roleId
+ * 单个角色在一条会话上的运行时主体：编排对话模型、合成与播放收尾，
+ * 并由 {@link PersonaListener} 将每轮结果回调给持久化与监控层。
  */
 @Slf4j
 @Builder(toBuilder = true)
@@ -357,11 +339,7 @@ public class Persona {
         return synthesizer != null && synthesizer.isActive();
     }
 
-    /**
-     * 打断正在说的话：先断合成上游，再按用户听到的位置收尾历史，最后停播。
-     * 顺序不能换：先停播放器，合成还会继续往清空的队列里送帧；收尾要赶在停播之前，此时播放器还记着下发到了哪句。
-     * 收尾或停播失败只记日志，调用方后面的收尾（通知设备停播等）照常做
-     */
+    /** 按断合成 → 截断历史 → 停播的固定顺序打断 */
     public void interrupt() {
         if (synthesizer != null) {
             synthesizer.cancel();
@@ -385,32 +363,20 @@ public class Persona {
         }
     }
 
-    /**
-     * 打断发生时立刻调用（同步于触发线程）：记下要收尾的轮次并递增代次。
-     * 之后再 prepareTurn 的轮次不受影响，之前 prepareTurn 还没进 chat 的轮次会被判为"还没开口就被打断"。
-     */
+    /** 打断瞬间同步定格受影响轮次与已播文本并递增代次，捕获未及接管的挂起轮次 */
     public void markInterrupted() {
-        Turn turn = currentTurn.get();
-        // 听到的文本也在此刻定格
-        interruptTarget.set(new InterruptTarget(turn, player.spokenText()));
+        interruptTarget.set(new InterruptTarget(currentTurn.get(), player.spokenText()));
         interruptEpoch.incrementAndGet();
     }
 
-    /**
-     * 用户打断后的历史收尾。必须在 synthesizer.cancel() 之后、player.stop() 之前调用，
-     * 此时播放器还记着本轮下发到了哪句。
-     * 准备中或生成中被打断：听到的部分作为助手消息落库并写入历史，一个字没听到就只留用户消息；
-     * 已生成完但没播完：把已落库的助手消息截到听到的位置。
-     */
+    /** 按已定格目标或当前实况截断对话历史，须在停合成后、停播放器前执行 */
     public void onInterrupted() {
-        // 优先收尾打断触发那一刻的轮次；没有记录（从未标记）则取当前轮
         InterruptTarget target = interruptTarget.getAndSet(null);
         Turn turn = target != null ? target.turn() : currentTurn.get();
         if (turn == null || getSession() == null) {
             return;
         }
-        String spokenText = target != null ? target.spokenText() : player.spokenText();
-        interruptTurn(turn, spokenText);
+        interruptTurn(turn, target != null ? target.spokenText() : player.spokenText());
     }
 
     private void interruptTurn(Turn turn, String spokenText) {
@@ -555,39 +521,23 @@ public class Persona {
                 });
     }
 
-    /**
-     * 检查当前Persona是否处于活跃状态（STT 已出结果待处理、LLM生成中、TTS合成中、音频播放中等）。
-     * 用于打断判断：只要管道中任何一层仍在工作，就应该被打断。
-     */
+    /** 检查当前 Persona 是否处于活跃状态（待处理/LLM/TTS/Player 任一层活跃） */
     public boolean isActive() {
-        if (pendingTurns.get() > 0) {
-            return true;
-        }
-        if (synthesizer != null && synthesizer.isActive()) {
-            return true;
-        }
-        return player != null && player.hasContent();
+        return pendingTurns.get() > 0 || synthesizerActive() || (player != null && player.hasContent());
     }
 
-    /**
-     * 送给判定用的会话消息：裸文本快照，元数据前缀由渲染方按需装配。
-     */
+    /** 送给判定用的会话消息：裸文本快照，元数据前缀由渲染方按需装配 */
     public List<Message> conversationMessages() {
         return conversation.rawMessages();
     }
 
-    /**
-     * 播放一句退出话术，播放完成后关闭会话。
-     * 话术由调用方给定：用户主动告别用告别语，服务端超时退出用超时提示语——
-     * 超时时没人说过话，应答式的告别语（"好的""收到"）在那个语境下不成立。
-     */
+    /** 挂上播完关会话钩子后直接合成退出话术，不经大模型 */
     public void sendFarewell(String farewell) {
         ChatSession session = getSession();
-        if (session == null || !session.isAudioChannelOpen()){
-            return ;
+        if (session == null || !session.isAudioChannelOpen()) {
+            return;
         }
         endAfterReply(session);
-        // 直接合成，不过 LLM
         synthesizer.synthesize(farewell);
     }
 

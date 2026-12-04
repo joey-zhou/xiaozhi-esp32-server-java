@@ -2,48 +2,41 @@ package com.xiaozhi.ai.tool;
 
 import com.xiaozhi.ai.tool.session.ToolSession;
 import com.xiaozhi.common.model.resp.McpToolSummaryResp;
+import jakarta.annotation.Resource;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.resolution.ToolCallbackResolver;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 
-import lombok.extern.slf4j.Slf4j;
-
-@Slf4j
 @Service
 public class ToolsGlobalRegistry implements ToolCallbackResolver {
-    private static final String TAG = "FUNCTION_GLOBAL";
-
-    // 用于存储所有function列表
     protected static final ConcurrentHashMap<String, ToolCallback> allFunction
             = new ConcurrentHashMap<>();
 
-    @Autowired(required = false)
-    protected List<GlobalFunction> globalFunctions = List.of();
+    @Resource
+    private ObjectProvider<GlobalFunction> globalFunctions;
 
-    @Autowired(required = false)
+    @Resource
     private GlobalToolRedisRegistry globalToolRedisRegistry;
 
-    /**
-     * 应用启动后，将本进程注册的 GlobalFunction 元数据发布到 Redis，
-     * 使 server 进程能在"排除工具"界面拿到由 dialogue 进程持有的工具列表。
-     */
+    /** 启动后把本进程注册的全局工具摘要发布到 Redis，供 server 进程查询 */
     @EventListener(ApplicationReadyEvent.class)
     public void publishGlobalToolMetadata() {
-        if (globalToolRedisRegistry == null || globalFunctions == null || globalFunctions.isEmpty()) {
-            return;
-        }
-        List<GlobalToolRedisRegistry.ToolSummary> summaries = globalFunctions.stream()
+        List<GlobalToolRedisRegistry.ToolSummary> summaries = globalFunctions.orderedStream()
                 .map(f -> new GlobalToolRedisRegistry.ToolSummary(f.getToolName(), f.getToolDescription()))
                 .toList();
+        if (summaries.isEmpty()) {
+            return;
+        }
         globalToolRedisRegistry.publish(summaries);
     }
 
@@ -52,46 +45,31 @@ public class ToolsGlobalRegistry implements ToolCallbackResolver {
         return allFunction.get(toolName);
     }
 
-    /**
-     * Get all registered functions
-     *
-     * @return a map of all registered functions
-     */
+    /** 按会话构建当前启用的全局工具，按工具名有序返回 */
     public Map<String, ToolCallback> getAllFunctions(ToolSession toolSession) {
-        // 注意：这里不再自动注册所有全局函数到allFunction中
-        // 而是返回一个临时的Map，由 ToolRegistrationService 统一管理工具注册
-        Map<String, ToolCallback> tempFunctions = new HashMap<>();
-        globalFunctions.forEach(
-                globalFunction -> {
-                    ToolCallback toolCallback = globalFunction.getFunctionCallTool(toolSession);
-                    if(toolCallback != null){
-                        tempFunctions.put(toolCallback.getToolDefinition().name(), toolCallback);
-                    }
-                }
-        );
-        return tempFunctions;
+        Map<String, ToolCallback> functions = new TreeMap<>();
+        globalFunctions.orderedStream().forEach(fn -> {
+            ToolCallback callback = fn.getFunctionCallTool(toolSession);
+            if (callback != null) {
+                functions.put(callback.getToolDefinition().name(), callback);
+            }
+        });
+        return functions;
     }
 
-    /**
-     * 获取所有已注册 GlobalFunction 的工具摘要（name + description）
-     */
+    /** 获取所有已注册全局工具的摘要（按工具名有序） */
     public List<McpToolSummaryResp> getGlobalToolSummaries() {
-        return globalFunctions.stream()
+        return globalFunctions.orderedStream()
                 .map(f -> new McpToolSummaryResp(f.getToolName(), f.getToolDescription()))
+                .sorted(Comparator.comparing(McpToolSummaryResp::getName, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 
-    public interface GlobalFunction{
+    public interface GlobalFunction {
         ToolCallback getFunctionCallTool(ToolSession toolSession);
 
-        /**
-         * 工具名称
-         */
         String getToolName();
 
-        /**
-         * 工具描述
-         */
         String getToolDescription();
     }
 }

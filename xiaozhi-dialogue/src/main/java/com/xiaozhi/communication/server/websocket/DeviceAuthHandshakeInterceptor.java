@@ -22,11 +22,8 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * WS 握手鉴权：MAC 设备验 OTA 签发的 HMAC token，其余（web 端 user_chat_*）验管理端登录态。
- * 凭据取 Authorization 头（Bearer 前缀可选），浏览器无法设头时取 query 参数 token。
- *
- * 设备身份只在这里判定一次，判定结果写进握手属性 {@link #ATTR_DEVICE_ID}，
- * 连接建立之后一律只从该属性取，不得再从请求头或 URI 查询参数二次解析。
+ * WS 握手鉴权：MAC 设备验 OTA 签发的 HMAC token，web 端验管理端登录态。
+ * 设备身份只在此判定一次并写入 {@link #ATTR_DEVICE_ID}，建连后不再二次解析请求头或 query。
  */
 @Slf4j
 @Component
@@ -49,8 +46,7 @@ public class DeviceAuthHandshakeInterceptor implements HandshakeInterceptor {
             token = stripBearer(firstNonBlank(params.get("token"), params.get("Authorization")));
         }
 
-        // 网页聊天身份认的是管理端登录态，与设备鉴权开不开无关；
-        // 设备鉴权密钥留空时若一并放行，任何人不带凭据就能以别人的网页聊天身份接入
+        // 网页聊天始终校验管理端登录态，不受设备鉴权开关影响
         if (WebChatDevice.isWebChat(deviceId)) {
             return verifyLogin(response, attributes, deviceId, token);
         }
@@ -68,10 +64,9 @@ public class DeviceAuthHandshakeInterceptor implements HandshakeInterceptor {
             return reject(response, "缺少token", deviceId);
         }
         if (DeviceBO.isMacAddress(deviceId)) {
-            if (deviceAuthService.verifyDeviceToken(token, deviceId)) {
-                return accept(attributes, deviceId);
-            }
-            return reject(response, "设备token无效或已过期", deviceId);
+            return deviceAuthService.verifyDeviceToken(token, deviceId)
+                    ? accept(attributes, deviceId)
+                    : reject(response, "设备token无效或已过期", deviceId);
         }
         return verifyLogin(response, attributes, deviceId, token);
     }
@@ -84,18 +79,17 @@ public class DeviceAuthHandshakeInterceptor implements HandshakeInterceptor {
         }
         try {
             Object loginId = StpUtil.getLoginIdByToken(token);
-            if (loginId != null) {
-                // 逐字比较，大小写变形的身份也拒绝
-                String expected = WebChatDevice.deviceIdOf(CurrentUser.parse(loginId));
-                if (!deviceId.equals(expected)) {
-                    return reject(response, "登录用户与会话身份不一致", deviceId);
-                }
-                return accept(attributes, deviceId);
+            if (loginId == null) {
+                return reject(response, "登录token无效", deviceId);
             }
+            if (!deviceId.equals(WebChatDevice.deviceIdOf(CurrentUser.parse(loginId)))) {
+                return reject(response, "登录用户与会话身份不一致", deviceId);
+            }
+            return accept(attributes, deviceId);
         } catch (RuntimeException e) {
             log.debug("登录态校验异常 - DeviceId: {}", deviceId, e);
+            return reject(response, "登录token无效", deviceId);
         }
-        return reject(response, "登录token无效", deviceId);
     }
 
     /** 放行并把判定出的设备标识写进握手属性，供连接建立阶段取用 */
@@ -118,10 +112,7 @@ public class DeviceAuthHandshakeInterceptor implements HandshakeInterceptor {
     }
 
     private static String stripBearer(String value) {
-        if (value != null && value.startsWith("Bearer ")) {
-            return value.substring(7);
-        }
-        return value;
+        return value != null && value.startsWith("Bearer ") ? value.substring(7) : value;
     }
 
     private static String firstNonBlank(String... values) {

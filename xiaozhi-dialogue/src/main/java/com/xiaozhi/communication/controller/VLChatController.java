@@ -20,10 +20,7 @@ import java.io.IOException;
 import java.util.*;
 
 import lombok.extern.slf4j.Slf4j;
-/**
- * 视觉对话（MCP 识图接口）
- * 由设备 MCP 客户端调用，Bearer token 为 MCP initialize 时下发的会话签名 token。
- */
+/** 视觉对话（设备 MCP 识图接口），Bearer token 为会话签名 token */
 @Slf4j
 @RestController
 @RequestMapping("/api/vl")

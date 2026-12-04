@@ -198,66 +198,66 @@ public class ServerIpProbe {
      */
     private static String getDockerHostIp() {
         try {
-            // 方法1: 尝试从环境变量获取
             String hostIp = getHostIpFromEnv();
             if (hostIp != null) {
                 return hostIp;
             }
-
-            // 方法2: 检查特殊主机名
-            try {
-                InetAddress dockerHost = InetAddress.getByName("host.docker.internal");
-                return dockerHost.getHostAddress();
-            } catch (Exception e) {
-                // 忽略错误，继续尝试其他方法
+            String host = resolveHost("host.docker.internal");
+            if (host != null) {
+                return host;
             }
-
-            try {
-                InetAddress dockerHost = InetAddress.getByName("docker.host.internal");
-                return dockerHost.getHostAddress();
-            } catch (Exception e) {
-                // 忽略错误，继续尝试其他方法
+            host = resolveHost("docker.host.internal");
+            if (host != null) {
+                return host;
             }
-
-            // 方法3: 尝试从/etc/hosts文件中查找host.docker.internal或docker.host.internal
-            File hostsFile = new File("/etc/hosts");
-            if (hostsFile.exists()) {
-                try (BufferedReader reader = new BufferedReader(new FileReader(hostsFile))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        if (line.contains("host.docker.internal") || line.contains("docker.host.internal")) {
-                            String[] parts = line.trim().split("\\s+");
-                            if (parts.length >= 1) {
-                                return parts[0];
-                            }
-                        }
-                    }
-                }
+            host = readDockerHostFromEtcHosts();
+            if (host != null) {
+                return host;
             }
-
-            // 方法4: 尝试获取默认网关IP
             String gatewayIp = getDockerGatewayIp();
             if (gatewayIp != null) {
                 return gatewayIp;
             }
-
-            // 方法5: 尝试通过网络接口获取非Docker网络的IP
             String nonDockerIp = getNonDockerLocalIp();
             if (nonDockerIp != null) {
                 return nonDockerIp;
             }
-
-            // 方法6: 尝试默认网关
             for (String gateway : DOCKER_DEFAULT_GATEWAYS) {
                 if (isReachable(gateway)) {
                     return gateway;
                 }
             }
-
         } catch (Exception e) {
             log.info("获取Docker宿主机IP失败: {}", e.getMessage());
         }
+        return null;
+    }
 
+    private static String resolveHost(String hostName) {
+        try {
+            return InetAddress.getByName(hostName).getHostAddress();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String readDockerHostFromEtcHosts() throws Exception {
+        File hostsFile = new File("/etc/hosts");
+        if (!hostsFile.exists()) {
+            return null;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(hostsFile))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.contains("host.docker.internal") && !line.contains("docker.host.internal")) {
+                    continue;
+                }
+                String[] parts = line.trim().split("\\s+");
+                if (parts.length >= 1) {
+                    return parts[0];
+                }
+            }
+        }
         return null;
     }
 
@@ -266,58 +266,51 @@ public class ServerIpProbe {
      */
     private static String getDockerGatewayIp() {
         String os = System.getProperty("os.name").toLowerCase();
-
-        if (os.contains("windows")) {
-            return getWindowsGatewayIp();
-        } else {
-            return getLinuxGatewayIp();
-        }
+        return os.contains("windows") ? getWindowsGatewayIp() : getLinuxGatewayIp();
     }
 
     /**
      * 获取Windows环境下的网关IP
      */
     private static String getWindowsGatewayIp() {
+        String fromRoute = queryWindowsRouteGateway();
+        return fromRoute != null ? fromRoute : queryWindowsIpconfigGateway();
+    }
+
+    private static String queryWindowsRouteGateway() {
         try {
-            // 使用Windows的route命令
             Process process = Runtime.getRuntime().exec(new String[]{"route", "print", "0.0.0.0"});
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    // 解析Windows route print的输出
-                    // 格式类似: 0.0.0.0 0.0.0.0 192.168.1.1 192.168.1.100 1
                     String[] parts = line.trim().split("\\s+");
-                    if (parts.length >= 4) {
-                        if (parts[0].equals("0.0.0.0") && parts[1].equals("0.0.0.0")) {
-                            String gateway = parts[2];
-                            if (gateway.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
-                                return gateway;
-                            }
-                        }
+                    if (parts.length >= 4 && "0.0.0.0".equals(parts[0]) && "0.0.0.0".equals(parts[1])
+                            && parts[2].matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
+                        return parts[2];
                     }
                 }
             }
         } catch (Exception e) {
             log.debug("Windows网关检测失败: {}", e.getMessage());
         }
+        return null;
+    }
 
-        // 尝试使用ipconfig命令
+    private static String queryWindowsIpconfigGateway() {
         try {
             Process process = Runtime.getRuntime().exec(new String[]{"ipconfig"});
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                 String line;
-                String currentAdapter = null;
                 while ((line = reader.readLine()) != null) {
                     line = line.trim();
-                    if (line.contains("适配器") || line.contains("Adapter")) {
-                        currentAdapter = line;
-                    } else if (line.contains("默认网关") || line.contains("Default Gateway")) {
-                        String[] parts = line.split(":");
-                        if (parts.length > 1) {
-                            String gateway = parts[1].trim();
-                            if (gateway.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
-                                return gateway;
-                            }
+                    if (!line.contains("默认网关") && !line.contains("Default Gateway")) {
+                        continue;
+                    }
+                    String[] parts = line.split(":");
+                    if (parts.length > 1) {
+                        String gateway = parts[1].trim();
+                        if (gateway.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
+                            return gateway;
                         }
                     }
                 }
@@ -325,7 +318,6 @@ public class ServerIpProbe {
         } catch (Exception e) {
             log.debug("Windows ipconfig检测失败: {}", e.getMessage());
         }
-
         return null;
     }
 

@@ -20,21 +20,8 @@ import java.util.*;
 import java.util.concurrent.ThreadFactory;
 
 /**
- * Conversation 是一个 对应于 sys_message 表的，但高于 sys_message 的一个抽象实体。
- * deviceID, roleID, sessionID, 实质构成了一次Conversation的全局唯一ID。这个ID必须final 的。
- * 在关系型数据库里，可以将deviceID, roleID, sessionID 建一个组合索引，注意顺序sessionID放在最后。
- * 在图数据库里， conversation label的节点，连接 device节点、role节点。
- * deviceID与roleID本质上不是Conversation的真正属性，而是外键，代表连接的2个对象。
- * 只有sessionID是真正挂在Conversation的属性。
- * <p>
- * 对话记忆只有这一种：消息窗口加超限压缩。上下文 token 到预算或条数到上限时，后台把最近几条之外的完整对话组
- * 交给 {@link Summarizer} 合成摘要，成功后移出上下文。不注入 Summarizer 时是纯内存对话，不做压缩。
- * <p>
- * 上下文大小优先信模型回传的输入 token：不带工具调用的一轮，它就是上一次实际送出的全部内容。之后新增的消息用
- * {@link TokenEstimator} 累加；工具调用轮次 Spring AI 会把两次调用的用量加在一起，接近真实值的两倍，按估算值的
- * 倍数识别后忽略；拿不到用量的厂商全程估算，系统提示词与工具定义这些对话看不到的部分按固定余量计。
- * <p>
- * Conversation 不负责存储：历史与摘要由工厂加载后传入。
+ * 内存态对话窗口：由 (ownerId, roleId, sessionId) 唯一标识，负责维护消息窗口与超限异步压缩。
+ * 上下文 token 优先以模型回传输入用量为基准并累加后续估算，超限时后台交给 {@link Summarizer} 摘要。
  */
 @Slf4j
 public class Conversation extends ConversationIdentifier {

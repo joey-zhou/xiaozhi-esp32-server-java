@@ -48,10 +48,8 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        // 设备身份只认握手拦截器写入的属性，不从请求头或 query 二次解析
-        String deviceIdAuth = (String) session.getAttributes()
-                .get(DeviceAuthHandshakeInterceptor.ATTR_DEVICE_ID);
-        if (!StringUtils.hasText(deviceIdAuth)) {
+        String deviceId = (String) session.getAttributes().get(DeviceAuthHandshakeInterceptor.ATTR_DEVICE_ID);
+        if (!StringUtils.hasText(deviceId)) {
             log.error("握手未给出设备ID，关闭连接 - SessionId: {}", session.getId());
             try {
                 session.close(CloseStatus.BAD_DATA.withReason("设备ID为空"));
@@ -61,19 +59,16 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
             return;
         }
 
-        // 播放线程、容器线程、工具调用线程会同时下行，原生 session 禁止并发写，
-        // 装饰器负责串行化；缓冲溢出丢最旧帧而不是断连，避免弱网直接掉线
-        com.xiaozhi.communication.server.websocket.WebSocketSession xiaoZhiSession
-                = new com.xiaozhi.communication.server.websocket.WebSocketSession(
+        // 用装饰器串行化多线程下行写入，缓冲溢出丢最旧帧避免弱网直接掉线
+        com.xiaozhi.communication.server.websocket.WebSocketSession chatSession =
+                new com.xiaozhi.communication.server.websocket.WebSocketSession(
                         new ConcurrentWebSocketSessionDecorator(session, sendTimeLimitMs, sendBufferSizeLimit,
                                 ConcurrentWebSocketSessionDecorator.OverflowStrategy.DROP));
-        // 握手头先给出版本，hello 到达后以其声明为准
-        xiaoZhiSession.setProtocolVersion(resolveProtocolVersion(
+        chatSession.setProtocolVersion(resolveProtocolVersion(
                 parseVersion(session.getHandshakeHeaders().getFirst("Protocol-Version")), session.getId()));
-        messageHandler.afterConnection(xiaoZhiSession, deviceIdAuth);
-        sessionManager.openAudioChannel(xiaoZhiSession.getSessionId(), deviceIdAuth);
-
-        log.info("WebSocket连接建立成功 - SessionId: {}, DeviceId: {}", session.getId(), deviceIdAuth);
+        messageHandler.afterConnection(chatSession, deviceId);
+        sessionManager.openAudioChannel(chatSession.getSessionId(), deviceId);
+        log.info("WebSocket连接建立成功 - SessionId: {}, DeviceId: {}", session.getId(), deviceId);
     }
 
     @Override
@@ -81,29 +76,22 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         ChatSession chatSession = sessionManager.getSession(sessionId);
         DeviceBO device = chatSession != null ? chatSession.getDevice() : null;
-        String payload = message.getPayload();
 
         try {
-            var msg = JsonUtil.fromJson(payload, Message.class);
+            Message msg = JsonUtil.fromJson(message.getPayload(), Message.class);
             if (msg == null) {
-                // 非 JSON、字段类型不匹配等硬性解析失败：整条丢弃，不进设备绑定、不进业务分发
                 log.warn("无法解析设备消息，已丢弃 - SessionId: {}", sessionId);
                 return;
             }
             if (msg instanceof HelloMessage m) {
                 handleHelloMessage(session, m);
             } else if (msg instanceof PingMessage || msg instanceof UnknownMessage) {
-                // 保活报文/未识别的 type：不进设备绑定、不进业务分发、不回应答
                 return;
             } else {
                 if (device == null || device.getRoleId() == null) {
-                    // 设备未绑定，尝试自动绑定
-                    boolean autoBound = messageHandler.handleUnboundDevice(sessionId, device);
-                    if (!autoBound) {
-                        // 自动绑定失败或需要验证码，不继续处理消息
+                    if (!messageHandler.handleUnboundDevice(sessionId, device)) {
                         return;
                     }
-                    // 自动绑定成功，重新获取设备信息
                     device = chatSession != null ? chatSession.getDevice() : null;
                     if (device == null || device.getRoleId() == null) {
                         log.warn("自动绑定后设备信息异常 - SessionId: {}", sessionId);
@@ -142,19 +130,15 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         String sessionId = session.getId();
         messageHandler.afterConnectionClosed(sessionId);
-
         log.info("WebSocket连接关闭 - SessionId: {}, 状态: {}", sessionId, status);
     }
 
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
         String sessionId = session.getId();
-        // 检查是否是客户端正常关闭连接导致的异常
         if (isClientCloseRequest(exception)) {
-            // 客户端主动关闭不算错误
             messageHandler.afterConnectionClosed(sessionId);
         } else {
-            // 真正的传输错误
             log.warn("WebSocket传输错误 - SessionId: {}", sessionId, exception);
         }
     }
@@ -170,47 +154,40 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
             return false;
         }
         String message = exception.getMessage();
-        return message != null && (
-                message.contains("Connection reset") ||
-                message.contains("Broken pipe") ||
-                message.contains("Connection closed") ||
-                message.contains("远程主机强迫关闭了一个现有的连接"));
+        return message != null && (message.contains("Connection reset")
+                || message.contains("Broken pipe")
+                || message.contains("Connection closed")
+                || message.contains("远程主机强迫关闭了一个现有的连接"));
     }
 
     private void handleHelloMessage(WebSocketSession session, HelloMessage message) {
-        var sessionId = session.getId();
+        String sessionId = session.getId();
         log.debug("收到hello: {} - SessionId: {}", message, sessionId);
 
         messageHandler.applyAecCapability(sessionId, message);
 
         ChatSession current = sessionManager.getSession(sessionId);
-        int protocolVersion = current != null ? current.getProtocolVersion() : BinaryProtocolCodec.VERSION_V1;
-        // hello 未声明版本时沿用握手头协商的结果
+        if (current == null) {
+            log.warn("会话未注册，hello响应无法下发 - SessionId: {}", sessionId);
+            return;
+        }
+        int protocolVersion = current.getProtocolVersion();
         if (message.getVersion() != null) {
             protocolVersion = resolveProtocolVersion(message.getVersion(), sessionId);
-            if (current != null) {
-                current.setProtocolVersion(protocolVersion);
-            }
+            current.setProtocolVersion(protocolVersion);
         }
 
         messageHandler.applyAudioParams(sessionId, message.getAudioParams());
 
-        // 回复hello消息
-        var resp = new HelloResponseMessage()
+        HelloResponseMessage resp = new HelloResponseMessage()
                 .setVersion(protocolVersion)
                 .setTransport("websocket")
                 .setSessionId(sessionId)
                 .setAudioParams(AudioParams.serverCapability());
 
         try {
-            // 走会话对象下行，直接写原生 session 会绕过串行化装饰器
-            if (current == null) {
-                log.warn("会话未注册，hello响应无法下发 - SessionId: {}", sessionId);
-                return;
-            }
             current.sendTextMessage(JsonUtil.toJson(resp));
             if (message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getMcp())) {
-                //如果客户端开启mcp协议，异步初始化MCP工具
                 Thread.startVirtualThread(() -> {
                     DeviceBO device = current.getDevice();
                     if (device != null && device.getRoleId() != null) {

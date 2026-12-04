@@ -6,42 +6,35 @@ import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
+import com.xiaozhi.ai.utils.HttpUtil;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.utils.AudioUtils;
-import com.xiaozhi.ai.utils.HttpUtil;
-
-import okhttp3.*;
+import lombok.extern.slf4j.Slf4j;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 import okio.BufferedSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Path;
-import java.util.*;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.Base64;
+import java.util.UUID;
 
 @Slf4j
 public class VolcengineTtsService implements TtsService {
+
     private static final String PROVIDER_NAME = "volcengine";
-    /** 单向流式合成接口（HTTP Chunked 分块返回），用于非流式的一次性合成 */
     private static final String API_URL = "https://openspeech.bytedance.com/api/v3/tts/unidirectional";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-
-    /** 豆包语音合成大模型 2.0：内置音色（uranus 系列） */
     private static final String RESOURCE_ID_TTS_2_0 = "seed-tts-2.0";
-
-    /** 火山 v3 的成功状态码（合成结束时随最后一个分块返回）。 */
     private static final int CODE_SUCCESS = 20000000;
 
-
-    // 音频输出路径
-    private String outputPath;
-
-    // API相关：v3 统一使用新版控制台的 API Key 鉴权，不再需要 appId
-    private String accessToken; // 对应 apiKey
-
-    // 语音参数（voiceName, pitch, speed）
+    private final String outputPath;
+    private final String accessToken;
     private final XiaozhiTtsOptions options;
-
     private final OkHttpClient client = HttpUtil.client;
 
     public VolcengineTtsService(ConfigBO config, String voiceName, Double pitch, Double speed, String outputPath) {
@@ -60,20 +53,11 @@ public class VolcengineTtsService implements TtsService {
         return options;
     }
 
-    /**
-     * 选择与当前音色匹配的资源ID。资源ID与音色类型不匹配时服务端会返回 55000000 错误。
-     * <p>
-     * 仅支持 2.0：内置音色统一走 seed-tts-2.0。
-     * 1.0 资源（volc.service_type.10029）只接受旧版控制台鉴权，与新版 API Key 不兼容，故不再支持。
-     */
     String resolveResourceId() {
         return RESOURCE_ID_TTS_2_0;
     }
 
-    /**
-     * 倍率（0.5~2.0，默认 1.0）换算为 v3 的 speech_rate / loudness_rate 整数值。
-     * <p>取值范围 [-50, 100]，其中 100 代表 2.0 倍，-50 代表 0.5 倍，故 0 代表原速。
-     */
+    /** 倍率（0.5~2.0，默认 1.0）换算为 v3 的 speech_rate（[-50, 100]） */
     static int toV3Rate(Double ratio) {
         if (ratio == null) {
             return 0;
@@ -82,10 +66,7 @@ public class VolcengineTtsService implements TtsService {
         return (int) Math.max(-50, Math.min(100, value));
     }
 
-    /**
-     * 音调倍率换算为 v3 的 post_process.pitch（半音数，取值范围 [-12, 12]）。
-     * <p>音高是对数关系：semitone = 12 * log2(ratio)，恰好让 0.5 倍→-12、2.0 倍→+12。
-     */
+    /** 音调倍率换算为 v3 的 post_process.pitch（半音数 [-12, 12]） */
     static int toV3Pitch(Double ratio) {
         if (ratio == null || ratio <= 0) {
             return 0;
@@ -94,9 +75,6 @@ public class VolcengineTtsService implements TtsService {
         return (int) Math.max(-12, Math.min(12, value));
     }
 
-    /**
-     * 构建 v3 的音频参数，pcm 场景不传 bit_rate（该参数仅对 mp3 生效）。
-     */
     private JsonObject buildAudioParams() {
         JsonObject audioParams = new JsonObject();
         audioParams.addProperty("format", "pcm");
@@ -105,9 +83,6 @@ public class VolcengineTtsService implements TtsService {
         return audioParams;
     }
 
-    /**
-     * 音调非默认值时追加 post_process 节点。
-     */
     private void appendPostProcess(JsonObject reqParams) {
         int pitch = toV3Pitch(getPitch());
         if (pitch != 0) {
@@ -124,20 +99,15 @@ public class VolcengineTtsService implements TtsService {
         }
         return TtsRetryPolicy.synthesizeFile(() -> {
             Path audioFile = Path.of(outputPath, getAudioFileName());
-            if (!sendRequest(text, audioFile.toString())) {
+            if (!sendRequest(text, audioFile)) {
                 throw new TtsFailedException("火山语音合成失败");
             }
             return audioFile;
         });
     }
 
-    /**
-     * 调用单向流式合成接口获取语音合成结果。
-     * <p>
-     * 该接口基于 HTTP Chunked 协议，响应是逐块返回的 JSON（每块携带一段 base64 音频），
-     * 必须按块累加拼接，否则只能拿到第一片音频导致语音被截断。
-     */
-    private boolean sendRequest(String text, String audioFilePath) throws Exception {
+    /** 调用单向流式 HTTP Chunked 合成接口，按块累加 PCM 后落盘 WAV */
+    private boolean sendRequest(String text, Path audioFile) throws Exception {
         try {
             JsonObject reqParams = new JsonObject();
             reqParams.addProperty("text", text);
@@ -148,14 +118,13 @@ public class VolcengineTtsService implements TtsService {
             JsonObject requestJson = new JsonObject();
             requestJson.add("req_params", reqParams);
 
-            RequestBody requestBody = RequestBody.create(JSON, requestJson.toString());
             Request request = new Request.Builder()
                     .url(API_URL)
                     .addHeader("Content-Type", "application/json")
                     .addHeader("X-Api-Key", accessToken)
                     .addHeader("X-Api-Resource-Id", resolveResourceId())
                     .addHeader("X-Api-Request-Id", UUID.randomUUID().toString())
-                    .post(requestBody)
+                    .post(RequestBody.create(JSON, requestJson.toString()))
                     .build();
 
             try (Response response = client.newCall(request).execute()) {
@@ -169,50 +138,52 @@ public class VolcengineTtsService implements TtsService {
                     log.warn("火山TTS响应体为空");
                     return false;
                 }
-
-                ByteArrayOutputStream pcmBuffer = new ByteArrayOutputStream();
-                BufferedSource source = response.body().source();
-                String line;
-                while ((line = source.readUtf8Line()) != null) {
-                    if (line.isBlank()) {
-                        continue;
-                    }
-                    JsonObject chunk;
-                    try {
-                        chunk = JsonParser.parseString(line).getAsJsonObject();
-                    } catch (Exception e) {
-                        log.debug("跳过无法解析的响应分块: {}", line);
-                        continue;
-                    }
-                    // 合成结束时服务端会回一个成功码分块（20000000 OK），不是错误
-                    if (chunk.has("code")) {
-                        int chunkCode = chunk.get("code").getAsInt();
-                        if (chunkCode != 0 && chunkCode != CODE_SUCCESS) {
-                            log.warn("火山TTS返回错误: code={}, message={}", chunkCode,
-                                    chunk.has("message") ? chunk.get("message").getAsString() : "");
-                            return false;
-                        }
-                    }
-                    if (chunk.has("data") && !chunk.get("data").isJsonNull()) {
-                        String base64Audio = chunk.get("data").getAsString();
-                        if (!base64Audio.isEmpty()) {
-                            pcmBuffer.write(Base64.getDecoder().decode(base64Audio));
-                        }
-                    }
+                byte[] pcm = readChunkedPcm(response.body().source());
+                if (pcm == null) {
+                    return false;
                 }
-
-                if (pcmBuffer.size() == 0) {
+                if (pcm.length == 0) {
                     log.warn("火山TTS响应里没有音频数据，文本长度 {}", text.length());
                     log.debug("没合成出音频的文本: {}", text);
                     return false;
                 }
-
-                // 接口返回裸 PCM，补上 WAV 头后落盘（采样率与声道数同 AudioUtils 约定）
-                AudioUtils.saveAsWav(Path.of(audioFilePath), pcmBuffer.toByteArray());
+                AudioUtils.saveAsWav(audioFile, pcm);
                 return true;
             }
         } catch (Exception e) {
             throw new Exception("发送TTS请求失败", e);
         }
+    }
+
+    private byte[] readChunkedPcm(BufferedSource source) throws IOException {
+        ByteArrayOutputStream pcmBuffer = new ByteArrayOutputStream();
+        String line;
+        while ((line = source.readUtf8Line()) != null) {
+            if (line.isBlank()) {
+                continue;
+            }
+            JsonObject chunk;
+            try {
+                chunk = JsonParser.parseString(line).getAsJsonObject();
+            } catch (Exception e) {
+                log.debug("跳过无法解析的响应分块: {}", line);
+                continue;
+            }
+            if (chunk.has("code")) {
+                int chunkCode = chunk.get("code").getAsInt();
+                if (chunkCode != 0 && chunkCode != CODE_SUCCESS) {
+                    log.warn("火山TTS返回错误: code={}, message={}", chunkCode,
+                            chunk.has("message") ? chunk.get("message").getAsString() : "");
+                    return null;
+                }
+            }
+            if (chunk.has("data") && !chunk.get("data").isJsonNull()) {
+                String base64Audio = chunk.get("data").getAsString();
+                if (!base64Audio.isEmpty()) {
+                    pcmBuffer.write(Base64.getDecoder().decode(base64Audio));
+                }
+            }
+        }
+        return pcmBuffer.toByteArray();
     }
 }

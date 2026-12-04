@@ -36,15 +36,10 @@ public abstract class ChatSession {
      * 当前会话的sessionId
      */
     protected String sessionId;
-    /**
-     * 设备信息
-     */
+    /** 不可变设备快照，变更时经 SessionManager.refreshDevice 整体替换 */
     protected DeviceBO device;
 
-    /**
-     * 对话上下文，承载与对话逻辑直接相关的状态（Persona、Player、工具回调、故障提示等）。
-     * 新的对话状态加在它上面，调用方经 {@link #getDialogueContext()} 访问，本类不再补直通方法。
-     */
+    /** 会话级对话状态容器，新增对话状态加在其上 */
     private DialogueContext dialogueContext;
 
     /**
@@ -95,12 +90,7 @@ public abstract class ChatSession {
      * 移入 Persona 会增加 null 判断复杂度而无收益。
      */
     protected volatile Sinks.Many<byte[]> audioSinks;
-    /**
-     * audioSinks 的写入锁。
-     * Reactor 的 tryEmit* 要求调用方自己保证串行，检测到并发就返回 FAIL_NON_SERIALIZED
-     * 把这次信号丢掉。收句的 complete 与 VAD 送帧分处两个线程，不串行化时收句会被丢，
-     * 订阅该流的 STT 永远等不到结束信号，这一轮说的话整句丢失、会话停在 THINKING。
-     */
+    /** 串行化 audioSinks 写入与终结，避免并发 tryEmit 触发 FAIL_NON_SERIALIZED 丢收句信号 */
     private final Object audioSinkLock = new Object();
     /** 唤醒词只有一小段，超过这个帧数说明是异常流量 */
     private static final int MAX_WAKE_WORD_FRAMES = 100;
@@ -115,25 +105,43 @@ public abstract class ChatSession {
      */
     protected volatile Instant lastActivityTime;
 
-    /** 当前角色的会话空闲超时；0 表示不自动结束。 */
+    /** 会话空闲超时秒数，0 表示不自动结束 */
     private volatile int inactiveTimeoutSeconds = RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS;
 
     /** 防止高频扫描重复触发告别语和关闭流程。 */
     private final AtomicBoolean inactivityClosing = new AtomicBoolean(false);
 
-    // ========== 对话层直通方法：存量白名单，不再增加 ==========
+    public Persona getPersona() {
+        return dialogueContext.getPersona();
+    }
 
-    public Persona getPersona()                 { return dialogueContext.getPersona(); }
+    public Player getPlayer() {
+        return dialogueContext.getPlayer();
+    }
 
-    public Player getPlayer()                   { return dialogueContext.getPlayer(); }
+    public UserSpeechAudio getUserSpeechAudio() {
+        return dialogueContext.getUserSpeechAudio();
+    }
 
-    public UserSpeechAudio getUserSpeechAudio()           { return dialogueContext.getUserSpeechAudio(); }
-    public void setUserSpeechAudio(UserSpeechAudio audio) { dialogueContext.setUserSpeechAudio(audio); }
+    public void setUserSpeechAudio(UserSpeechAudio audio) {
+        dialogueContext.setUserSpeechAudio(audio);
+    }
 
-    public ToolsSessionHolder getToolsSessionHolder()                          { return dialogueContext.getToolsSessionHolder(); }
-    public List<ToolCallback> getToolCallbacks()                               { return dialogueContext.getToolCallbacks(); }
-    public void addToolCallDetail(Long turnId, String name, String args, String result) { dialogueContext.addToolCallDetail(turnId, name, args, result); }
-    public boolean isFunctionCalled()                                          { return dialogueContext.isFunctionCalled(); }
+    public ToolsSessionHolder getToolsSessionHolder() {
+        return dialogueContext.getToolsSessionHolder();
+    }
+
+    public List<ToolCallback> getToolCallbacks() {
+        return dialogueContext.getToolCallbacks();
+    }
+
+    public void addToolCallDetail(Long turnId, String name, String args, String result) {
+        dialogueContext.addToolCallDetail(turnId, name, args, result);
+    }
+
+    public boolean isFunctionCalled() {
+        return dialogueContext.isFunctionCalled();
+    }
 
     /** 本次说话的识别过程，说得久时由多段 STT 流组成，起新一轮时整体换掉 */
     private volatile SpeechTurn speechTurn;
@@ -202,10 +210,7 @@ public abstract class ChatSession {
         }
     }
 
-    /**
-     * 关闭音频流（先终结再释放引用）。
-     * 只释放引用会让订阅该流的 STT 永远等不到结束信号，连接被服务端超时断开且发送线程泄漏。
-     */
+    /** 先终结流再清空引用，避免下游 STT 永远等不到结束信号 */
     public void closeAudioStream() {
         synchronized (audioSinkLock) {
             Sinks.Many<byte[]> sink = this.audioSinks;
@@ -221,10 +226,9 @@ public abstract class ChatSession {
      */
     public void addWakeWordAudio(byte[] opusData) {
         synchronized (wakeWordAudio) {
-            if (wakeWordAudio.size() >= MAX_WAKE_WORD_FRAMES) {
-                return;
+            if (wakeWordAudio.size() < MAX_WAKE_WORD_FRAMES) {
+                wakeWordAudio.add(opusData);
             }
-            wakeWordAudio.add(opusData);
         }
     }
 
@@ -272,5 +276,6 @@ public abstract class ChatSession {
      * 平台主动下发helloMessage
      * 一般用于会话激活
      */
-    public void sendHelloMessage() {}
+    public void sendHelloMessage() {
+    }
 }

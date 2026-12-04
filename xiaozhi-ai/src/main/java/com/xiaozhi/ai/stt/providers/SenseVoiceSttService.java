@@ -33,11 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * 基于 sherpa-onnx 的本地语音识别，模型为 SenseVoice-Small（中英日韩粤，自带情绪与事件标签）。
- * <p>
- * 整句离线识别：先收齐本轮音频再一次解码，因此没有中间文本，ASR 首字打断在这个 provider 上不会触发，
- * 打断退回 VAD 模式。解码是纯 CPU 计算，进一个有界的平台线程池，排队即准入，满了拒绝当次识别。
- * 识别器进程内长期持有，不调用 release()：与正在解码的线程并发释放会直接崩掉 JVM，换模型需重启进程。
+ * 基于 sherpa-onnx 的本地整句离线语音识别（SenseVoice-Small），支持情感与声学事件标签。
  */
 @Slf4j
 public class SenseVoiceSttService implements SttService {
@@ -82,10 +78,7 @@ public class SenseVoiceSttService implements SttService {
         resizeDecodePool(decodeConcurrency(budget.coresFor(Kind.STT), this.numThreads));
     }
 
-    /**
-     * 同时解码的路数。每路解码占 numThreads 个核，路数 × numThreads 不得超过预算；
-     * 识别是整句离线解码，耗时直接算进首响，所以保单路速度、让并发路数去迁就预算。
-     */
+    /** 同时解码的路数：路数 × numThreads 不超过核预算，最少保一路 */
     static int decodeConcurrency(int coreBudget, int numThreads) {
         return Math.max(1, coreBudget / Math.max(1, numThreads));
     }
@@ -159,49 +152,10 @@ public class SenseVoiceSttService implements SttService {
             return SttResult.failure(SttResult.FAILURE_LOCAL_ERROR);
         }
         long startedAt = System.nanoTime();
-
-        BlockingQueue<byte[]> audioQueue = new LinkedBlockingQueue<>();
-        AtomicBoolean completed = new AtomicBoolean(false);
-        Disposable subscription = audioSink.subscribe(
-                audioQueue::offer,
-                error -> {
-                    log.warn("音频流处理错误", error);
-                    completed.set(true);
-                },
-                () -> completed.set(true));
-
-        // 收音留在调用线程上，这里只是等流结束，不占解码线程
         List<byte[]> frames = new ArrayList<>();
-        boolean timedOut = false;
-        try {
-            long idleMs = 0;
-            while (!(completed.get() && audioQueue.isEmpty())) {
-                byte[] chunk = audioQueue.poll(QUEUE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-                if (chunk != null) {
-                    idleMs = 0;
-                    frames.add(chunk);
-                } else {
-                    idleMs += QUEUE_TIMEOUT_MS;
-                    if (idleMs >= IDLE_TIMEOUT_MS) {
-                        log.warn("音频流长时间无数据，主动结束识别");
-                        break;
-                    }
-                }
-                if (DateUtils.elapsedMillis(startedAt) >= RECOGNITION_TIMEOUT_MS) {
-                    timedOut = true;
-                    break;
-                }
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            subscription.dispose();
-            return SttResult.failure(SttResult.FAILURE_LOCAL_ERROR);
-        } finally {
-            subscription.dispose();
-        }
-        if (timedOut) {
-            log.warn("SenseVoice 识别超过 {} 秒仍未收句", RECOGNITION_TIMEOUT_MS / 1000);
-            return SttResult.failure(SttResult.FAILURE_TIMEOUT);
+        String collectFailure = collectAudio(audioSink, startedAt, frames);
+        if (collectFailure != null) {
+            return SttResult.failure(collectFailure);
         }
 
         byte[] pcm = AudioUtils.joinPcmFrames(frames);
@@ -218,9 +172,9 @@ public class SenseVoiceSttService implements SttService {
             return SttResult.failure(SttResult.FAILURE_LOCAL_ERROR);
         }
         try {
-            return future.get(Math.max(1, RECOGNITION_TIMEOUT_MS - DateUtils.elapsedMillis(startedAt)), TimeUnit.MILLISECONDS);
+            long waitMs = Math.max(1, RECOGNITION_TIMEOUT_MS - DateUtils.elapsedMillis(startedAt));
+            return future.get(waitMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            // 与远端 provider 口径一致：超时不是本地错误，上层据此决定不重放
             log.warn("SenseVoice 解码超过单轮时长上限");
             future.cancel(true);
             return SttResult.failure(SttResult.FAILURE_TIMEOUT);
@@ -231,6 +185,45 @@ public class SenseVoiceSttService implements SttService {
         } catch (Exception e) {
             log.error("SenseVoice 识别失败", e);
             return SttResult.failure(SttResult.FAILURE_LOCAL_ERROR);
+        }
+    }
+
+    /** 在调用线程收集整段音频，不占用解码线程池；正常收完返回 null，否则返回失败短码 */
+    private static String collectAudio(Flux<byte[]> audioSink, long startedAt, List<byte[]> frames) {
+        BlockingQueue<byte[]> audioQueue = new LinkedBlockingQueue<>();
+        AtomicBoolean completed = new AtomicBoolean();
+        Disposable subscription = audioSink.subscribe(
+                audioQueue::offer,
+                error -> {
+                    log.warn("音频流处理错误", error);
+                    completed.set(true);
+                },
+                () -> completed.set(true));
+        try {
+            long idleMs = 0;
+            while (!(completed.get() && audioQueue.isEmpty())) {
+                byte[] chunk = audioQueue.poll(QUEUE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                if (chunk != null) {
+                    idleMs = 0;
+                    frames.add(chunk);
+                } else {
+                    idleMs += QUEUE_TIMEOUT_MS;
+                    if (idleMs >= IDLE_TIMEOUT_MS) {
+                        log.warn("音频流长时间无数据，主动结束识别");
+                        return null;
+                    }
+                }
+                if (DateUtils.elapsedMillis(startedAt) >= RECOGNITION_TIMEOUT_MS) {
+                    log.warn("SenseVoice 识别超过 {} 秒仍未收句", RECOGNITION_TIMEOUT_MS / 1000);
+                    return SttResult.FAILURE_TIMEOUT;
+                }
+            }
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return SttResult.FAILURE_LOCAL_ERROR;
+        } finally {
+            subscription.dispose();
         }
     }
 
@@ -257,10 +250,7 @@ public class SenseVoiceSttService implements SttService {
         }
     }
 
-    /**
-     * SenseVoice 的标签形如 {@code <|HAPPY|>}、{@code <|Speech|>}，去掉包裹转小写，
-     * 与火山、阿里云返回的 happy / neutral 这类取值对齐；空标签返回 null。
-     */
+    /** 去掉 {@code <|...|>} 包裹并转小写，空标签返回 null */
     static String normalizeTag(String tag) {
         if (tag == null) {
             return null;

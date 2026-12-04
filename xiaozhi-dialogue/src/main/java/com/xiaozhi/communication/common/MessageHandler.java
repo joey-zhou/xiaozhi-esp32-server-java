@@ -107,15 +107,11 @@ public class MessageHandler {
      * @param chatSession
      * @param deviceIdAuth
      */
-    public void afterConnection(ChatSession chatSession, String deviceIdAuth) {
-        String deviceId = deviceIdAuth;
+    public void afterConnection(ChatSession chatSession, String deviceId) {
         String sessionId = chatSession.getSessionId();
-        // 注册会话
         sessionManager.registerSession(sessionId, chatSession);
 
-        // 跨实例幽灵会话清理：如果设备之前绑定在其他实例，通知旧实例关闭会话。
-        // 带上本次新会话的sessionId作为排除项，即使广播晚到、本实例已完成registerDevice，
-        // 接收方也能识别出这就是刚建立的新会话而跳过，不依赖处理时序
+        // 跨实例幽灵会话清理：带上当前 sessionId 作为排除项，避免广播晚到误关新连接
         String previousInstance = deviceRegistry.getInstance(deviceId);
         if (previousInstance != null && !previousInstance.equals(instanceIdHolder.getInstanceId())) {
             log.info("设备 {} 之前在实例 {} 上，通知旧实例清理幽灵会话", deviceId, previousInstance);
@@ -126,8 +122,7 @@ public class MessageHandler {
         device.setDeviceId(deviceId);
         device.setSessionId(sessionId);
         sessionManager.registerDevice(sessionId, device);
-        // 如果已绑定，则初始化其他内容
-        if (!ObjectUtils.isEmpty(device) && device.getRoleId() != null) {
+        if (device.getRoleId() != null) {
             initializeBoundDevice(chatSession, device);
         }
     }
@@ -171,19 +166,10 @@ public class MessageHandler {
      * @param sessionId
      */
     public void afterConnectionClosed(String sessionId) {
-        // VAD/AEC 由 closeSession 统一释放：会话可能已被 goodbye、超时告别等路径提前摘除，
-        // 这里再按 sessionId 取一次会取到 null
         sessionManager.closeSession(sessionId);
     }
 
-    /**
-     * 处理音频数据
-     *
-     * @param sessionId
-     * @param opusData
-     */
     public void handleBinaryMessage(String sessionId, byte[] opusData) {
-        // v1 裸 opus 帧无时间戳
         handleBinaryMessage(sessionId, opusData, 0);
     }
 
@@ -195,9 +181,7 @@ public class MessageHandler {
         if ((chatSession == null || !chatSession.isOpen()) && !vadService.isSessionInitialized(sessionId)) {
             return;
         }
-        // 委托给DialogueService处理音频数据
         dialogueService.processAudioData(chatSession, opusData, timestamp);
-
     }
 
     /**
@@ -364,47 +348,38 @@ public class MessageHandler {
         String sessionId = chatSession.getSessionId();
         log.debug("收到listen消息, State: {}, Mode: {} - SessionId: {}", message.getState(), message.getMode(), sessionId);
 
-        // stop 消息不带 mode，无条件赋值会把本轮模式抹成 null
+        // stop 消息不带 mode，避免覆盖本轮模式
         if (message.getMode() != null) {
             chatSession.setMode(message.getMode());
         }
 
-        // 根据state处理不同的监听状态
         switch (message.getState()) {
-            case ListenState.START:
-                // 设备开始录音，进入聆听状态
+            case ListenState.START -> {
                 chatSession.transitionTo(DeviceState.LISTENING);
-
                 // manual 由客户端松手断句，服务端不做自动收句
                 vadService.initSession(sessionId, chatSession.getMode() != ListenMode.MANUAL);
-                // 初始化AEC会话
-                if (aecService != null) aecService.initSession(sessionId);
-                break;
-
-            case ListenState.STOP:
-                // audioSinks 在上一轮结束后仍非空，只有 VAD 本轮状态是准确信号
+                if (aecService != null) {
+                    aecService.initSession(sessionId);
+                }
+            }
+            case ListenState.STOP -> {
                 if (chatSession.getMode() == ListenMode.MANUAL
                         && chatSession.getDeviceState() == DeviceState.LISTENING
                         && vadService.finishSegment(sessionId)) {
-                    // 松手收句。不能 closeAudioStream/resetSession，STT 虚拟线程之后还要读 pcmData
                     dialogueService.completeSpeechSegment(chatSession);
                 } else {
-                    // 取消本次聆听，回到 IDLE
                     chatSession.closeAudioStream();
                     chatSession.transitionTo(DeviceState.IDLE);
                     vadService.resetSession(sessionId);
-                    // 不重置 AEC 会话，保留已收敛的滤波器状态供后续对话复用
                 }
-                break;
-
-            case ListenState.TEXT:
-                // 检测聊天文本输入 — 确保 AEC 在 TTS 开始前已初始化
-                if (aecService != null) aecService.initSession(sessionId);
+            }
+            case ListenState.TEXT -> {
+                if (aecService != null) {
+                    aecService.initSession(sessionId);
+                }
                 if (chatSession.getPlayer() != null) {
                     dialogueService.abortDialogue(chatSession, AbortReason.TEXT_INPUT);
                 }
-                // 回执按序留在读线程上发出；建 Persona 与启动 LLM 要走工具路由的 embedding、
-                // RAG 的向量检索和一次 LLM 建连，占住读线程会让设备随后发来的 abort、listen stop 一直排队
                 sessionManager.updateLastActivity(sessionId);
                 messageService.sendSttMessage(chatSession, message.getText());
                 log.info("收到文字输入: \"{}\" - SessionId: {}", message.getText(), sessionId);
@@ -415,53 +390,38 @@ public class MessageHandler {
                         log.error("处理聊天文字输入失败 - SessionId: {}", sessionId, e);
                     }
                 });
-                break;
-
-            case ListenState.DETECT:
-                // 检测到唤醒词 — 确保 AEC 在 TTS 开始前已初始化
-                if (aecService != null) aecService.initSession(sessionId);
-                // 状态切换必须留在读线程：唤醒响应期间要立刻屏蔽 VAD，
-                // 晚一步紧随其后的上行音频帧就会被当成用户说话
+            }
+            case ListenState.DETECT -> {
+                if (aecService != null) {
+                    aecService.initSession(sessionId);
+                }
                 chatSession.transitionTo(DeviceState.SPEAKING);
                 Thread.startVirtualThread(() -> dialogueService.handleWakeWord(chatSession, message.getText()));
-                break;
-
-            default:
-                log.warn("未知的listen状态: {} - SessionId: {}", message.getState(), sessionId);
+            }
+            default -> log.warn("未知的listen状态: {} - SessionId: {}", message.getState(), sessionId);
         }
     }
 
     private void handleAbortMessage(ChatSession session, AbortMessage message) {
-        // 设备给的原因只记日志，收尾怎么做不看它
         log.info("设备要求中止对话，原因: {} - SessionId: {}", message.getReason(), session.getSessionId());
         dialogueService.abortDialogue(session, AbortReason.DEVICE_ABORT);
     }
 
     private void handleIotMessage(ChatSession chatSession, IotMessage message) {
-        String sessionId = chatSession.getSessionId();
-        // 处理设备描述信息
         if (message.getDescriptors() != null) {
-            log.debug("收到IoT设备描述信息: {} - SessionId: {}", message.getDescriptors(), sessionId);
-            // 处理设备描述信息的逻辑
-            iotService.handleDeviceDescriptors(sessionId, message.getDescriptors());
+            log.debug("收到IoT设备描述信息: {} - SessionId: {}", message.getDescriptors(), chatSession.getSessionId());
+            iotService.handleDeviceDescriptors(chatSession.getSessionId(), message.getDescriptors());
         }
-
-        // 处理设备状态更新
         if (message.getStates() != null) {
-            // 处理设备状态更新的逻辑
-            iotService.handleDeviceStates(sessionId, message.getStates());
+            iotService.handleDeviceStates(chatSession.getSessionId(), message.getStates());
         }
     }
 
     private void handleGoodbyeMessage(ChatSession session, GoodbyeMessage message) {
-        // 检查会话是否已经关闭，避免重复处理
         if (!session.isAudioChannelOpen()) {
             return;
         }
-
-        // 中止正在进行的对话，停止TTS和音频发送。VAD/AEC 由随后的 closeSession 统一清理
         dialogueService.abortDialogue(session, AbortReason.DEVICE_GOODBYE);
-
         sessionManager.closeSession(session);
     }
 
@@ -482,11 +442,11 @@ public class MessageHandler {
     }
 
     public void handleMessage(Message msg, String sessionId) {
-        var chatSession = sessionManager.getSession(sessionId);
+        ChatSession chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null) {
             return;
         }
-        // 告别语播放中只放行打断、goodbye 与设备 MCP 应答
+        // 告别语播放中只放行 abort、goodbye 与设备 MCP 应答
         if (chatSession.getDialogueContext().isInFarewell()
                 && !(msg instanceof AbortMessage || msg instanceof GoodbyeMessage || msg instanceof DeviceMcpMessage)) {
             return;

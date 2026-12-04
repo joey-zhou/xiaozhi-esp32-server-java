@@ -1,37 +1,44 @@
 package com.xiaozhi.ai.tts.providers;
 
-import com.k2fsa.sherpa.onnx.*;
-import com.xiaozhi.common.annotation.MonitoredOperation;
+import com.k2fsa.sherpa.onnx.GeneratedAudio;
+import com.k2fsa.sherpa.onnx.OfflineTts;
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
 import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsOverloadException;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.ai.utils.LocalInferenceBudget;
 import com.xiaozhi.ai.utils.LocalInferenceBudget.Kind;
+import com.xiaozhi.common.annotation.MonitoredOperation;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.monitoring.CountingRejectionHandler;
 import com.xiaozhi.utils.AudioUtils;
+import lombok.extern.slf4j.Slf4j;
 
-import java.io.*;
+import java.io.File;
+import java.io.FilenameFilter;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.concurrent.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
-import lombok.extern.slf4j.Slf4j;
 /**
- * 基于 sherpa-onnx 的本地语音合成服务
- * 支持 VITS、Kokoro、Matcha 等多种本地 TTS 模型
- *
- * voiceName 格式：modelDir:modelType:speakerId
- *   示例：vits-melo-tts-zh_en:vits:0
- *         kokoro-multi-lang:kokoro:3
- *         matcha-zh-baker:matcha:0
- * <p>
- * 合成是纯 CPU 计算，全部经共享的合成线程池，并发数即同时占用的核数：单次合成的 onnxruntime
- * 线程数默认 1，于是「并发数 × 线程数」不超发就等于并发数。超发会让 RTF 线性恶化，一旦越过 1
- * 就合成慢于播放，句间必然出现停顿。排队超时或队列满即放弃本句，抛 {@link TtsOverloadException}。
+ * 基于 sherpa-onnx 的本地语音合成服务（VITS / Kokoro / Matcha），voiceName 格式为 modelDir:modelType:speakerId。
+ * 推理统一经共享合成池限并发与超时准入，防止多线程超发拖垮 RTF。
  */
 @Slf4j
 public class SherpaOnnxTtsService implements TtsService {
@@ -293,59 +300,47 @@ public class SherpaOnnxTtsService implements TtsService {
         File dir = new File(modelPath);
 
         switch (modelType) {
-            case "kokoro" -> {
-                OfflineTtsKokoroModelConfig kokoroConfig = OfflineTtsKokoroModelConfig.builder()
-                        .setModel(findFile(dir, "model.onnx"))
-                        .setVoices(findFile(dir, "voices.bin"))
-                        .setTokens(findFile(dir, "tokens.txt"))
-                        .setDataDir(findDir(dir, "espeak-ng-data"))
-                        .setLexicon(findLexicons(dir))
-                        .build();
-                modelConfigBuilder.setKokoro(kokoroConfig);
-            }
+            case "kokoro" -> modelConfigBuilder.setKokoro(OfflineTtsKokoroModelConfig.builder()
+                    .setModel(findFile(dir, "model.onnx"))
+                    .setVoices(findFile(dir, "voices.bin"))
+                    .setTokens(findFile(dir, "tokens.txt"))
+                    .setDataDir(findDir(dir, "espeak-ng-data"))
+                    .setLexicon(joinMatchingFiles(dir, (d, n) -> n.startsWith("lexicon") && n.endsWith(".txt")))
+                    .build());
             case "vits" -> {
-                OfflineTtsVitsModelConfig vitsConfig = OfflineTtsVitsModelConfig.builder()
+                modelConfigBuilder.setVits(OfflineTtsVitsModelConfig.builder()
                         .setModel(findFile(dir, "model.onnx"))
                         .setTokens(findFile(dir, "tokens.txt"))
                         .setLexicon(findFileOptional(dir, "lexicon.txt"))
                         .setDataDir(findDirOptional(dir, "espeak-ng-data"))
                         .setDictDir(findDirOptional(dir, "dict"))
-                        .build();
-                modelConfigBuilder.setVits(vitsConfig);
-                // 设置 rule fsts
-                String ruleFsts = findRuleFsts(dir);
-                if (!ruleFsts.isEmpty()) {
-                    ttsConfigBuilder.setRuleFsts(ruleFsts);
-                }
+                        .build());
+                applyRuleFsts(dir, ttsConfigBuilder);
             }
             case "matcha" -> {
-                OfflineTtsMatchaModelConfig matchaConfig = OfflineTtsMatchaModelConfig.builder()
+                modelConfigBuilder.setMatcha(OfflineTtsMatchaModelConfig.builder()
                         .setAcousticModel(findFileByPattern(dir, "model-steps"))
                         .setVocoder(findFileByPattern(dir, "vocoder", "vocos"))
                         .setTokens(findFile(dir, "tokens.txt"))
                         .setLexicon(findFileOptional(dir, "lexicon.txt"))
                         .setDataDir(findDirOptional(dir, "espeak-ng-data"))
                         .setDictDir(findDirOptional(dir, "dict"))
-                        .build();
-                modelConfigBuilder.setMatcha(matchaConfig);
-                String ruleFsts = findRuleFsts(dir);
-                if (!ruleFsts.isEmpty()) {
-                    ttsConfigBuilder.setRuleFsts(ruleFsts);
-                }
+                        .build());
+                applyRuleFsts(dir, ttsConfigBuilder);
             }
             default -> throw new IllegalStateException("不支持的 sherpa-onnx TTS 模型类型: " + modelType);
         }
-
-        OfflineTtsConfig config = ttsConfigBuilder
-                .setModel(modelConfigBuilder.build())
-                .build();
-
-        return new OfflineTts(config);
+        return new OfflineTts(ttsConfigBuilder.setModel(modelConfigBuilder.build()).build());
     }
 
-    // ========== 文件查找辅助方法 ==========
+    private static void applyRuleFsts(File dir, OfflineTtsConfig.Builder builder) {
+        String ruleFsts = joinMatchingFiles(dir, (d, n) -> n.endsWith(".fst"));
+        if (!ruleFsts.isEmpty()) {
+            builder.setRuleFsts(ruleFsts);
+        }
+    }
 
-    private String findFile(File dir, String name) {
+    private static String findFile(File dir, String name) {
         File f = new File(dir, name);
         if (!f.exists()) {
             throw new IllegalStateException("模型文件不存在: " + f.getAbsolutePath());
@@ -353,32 +348,33 @@ public class SherpaOnnxTtsService implements TtsService {
         return f.getAbsolutePath();
     }
 
-    private String findFileOptional(File dir, String name) {
+    private static String findFileOptional(File dir, String name) {
         File f = new File(dir, name);
         return f.exists() ? f.getAbsolutePath() : "";
     }
 
-    private String findDir(File dir, String name) {
+    private static String findDir(File dir, String name) {
         File d = new File(dir, name);
-        if (!d.exists() || !d.isDirectory()) {
+        if (!d.isDirectory()) {
             throw new IllegalStateException("模型目录不存在: " + d.getAbsolutePath());
         }
         return d.getAbsolutePath();
     }
 
-    private String findDirOptional(File dir, String name) {
+    private static String findDirOptional(File dir, String name) {
         File d = new File(dir, name);
-        return (d.exists() && d.isDirectory()) ? d.getAbsolutePath() : "";
+        return d.isDirectory() ? d.getAbsolutePath() : "";
     }
 
-    /**
-     * 查找匹配任意一个模式的 .onnx 文件
-     */
-    private String findFileByPattern(File dir, String... patterns) {
+    private static String findFileByPattern(File dir, String... patterns) {
         File[] files = dir.listFiles((d, n) -> {
-            if (!n.endsWith(".onnx")) return false;
+            if (!n.endsWith(".onnx")) {
+                return false;
+            }
             for (String p : patterns) {
-                if (n.contains(p)) return true;
+                if (n.contains(p)) {
+                    return true;
+                }
             }
             return false;
         });
@@ -388,31 +384,11 @@ public class SherpaOnnxTtsService implements TtsService {
         return files[0].getAbsolutePath();
     }
 
-    /**
-     * 查找所有 lexicon 文件并用逗号连接
-     */
-    private String findLexicons(File dir) {
-        File[] files = dir.listFiles((d, n) -> n.startsWith("lexicon") && n.endsWith(".txt"));
-        if (files == null || files.length == 0) return "";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < files.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(files[i].getAbsolutePath());
+    private static String joinMatchingFiles(File dir, FilenameFilter filter) {
+        File[] files = dir.listFiles(filter);
+        if (files == null || files.length == 0) {
+            return "";
         }
-        return sb.toString();
-    }
-
-    /**
-     * 查找所有 .fst 规则文件并用逗号连接
-     */
-    private String findRuleFsts(File dir) {
-        File[] files = dir.listFiles((d, n) -> n.endsWith(".fst"));
-        if (files == null || files.length == 0) return "";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < files.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(files[i].getAbsolutePath());
-        }
-        return sb.toString();
+        return Arrays.stream(files).map(File::getAbsolutePath).collect(Collectors.joining(","));
     }
 }

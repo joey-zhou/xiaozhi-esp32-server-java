@@ -38,12 +38,7 @@ import java.util.Objects;
 import java.util.concurrent.ThreadPoolExecutor;
 
 import lombok.extern.slf4j.Slf4j;
-/**
- * Redis 消息订阅处理。
- * 监听跨实例广播，在本实例执行对应操作。
- * <p>本类只是业务逻辑的集合，不是纯配置类，用 @Component 而非 @Configuration，
- * 避免被 CGLIB 增强（本类也没有 @Bean 方法互相调用，无需要保留的场景）。
- */
+/** 跨实例 Redis 广播订阅入口，按通道路由到本实例的意图方法 */
 @Slf4j
 @Component
 public class RedisSubscriber {
@@ -193,11 +188,7 @@ public class RedisSubscriber {
         }
     }
 
-    /**
-     * 关闭设备会话：只有设备在本实例时才处理。
-     * excludeSessionId 命中时跳过——新连接建立过程中可能先于 registerDevice 收到自己发出的
-     * 幽灵会话清理广播，此时本地还查不到设备；若时序不巧晚到，得靠这个字段而不是查询时序来避免误关新连接
-     */
+    /** 关闭本实例会话；excludeSessionId 命中时跳过，避免误关刚建立的新连接 */
     public void onCloseSession(String message) {
         SessionCloseBO payload = JsonUtil.fromJson(message, SessionCloseBO.class);
         if (payload == null || payload.deviceId() == null) {
@@ -237,9 +228,7 @@ public class RedisSubscriber {
         }
     }
 
-    /**
-     * 配置变更：清除对应工厂缓存（STT/TTS/Token）
-     */
+    /** 配置变更：按类型清理工厂缓存与在用 Persona，Token 缓存统一清除 */
     public void onConfigChanged(String message) {
         try {
             ConfigChangeBO payload = JsonUtil.fromJson(message, ConfigChangeBO.class);

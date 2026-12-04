@@ -6,25 +6,22 @@ import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.tool.execution.DefaultToolExecutionExceptionProcessor;
 import org.springframework.ai.tool.execution.ToolExecutionExceptionProcessor;
 import org.springframework.ai.tool.resolution.ToolCallbackResolver;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class ToolCallConfig {
 
-    private final ToolExecutionExceptionProcessor defaultToolExecutionExceptionProcessor
-            = DefaultToolExecutionExceptionProcessor.builder().build();
-
     @Bean
     public ToolCallingManager toolCallingManager(ObservationRegistry observationRegistry,
-                                                 @Autowired(required = false) ToolCallbackResolver toolCallbackResolver,
-                                                 @Autowired(required = false) ToolExecutionExceptionProcessor toolExecutionExceptionProcessor,
+                                                 ObjectProvider<ToolCallbackResolver> toolCallbackResolver,
+                                                 ObjectProvider<ToolExecutionExceptionProcessor> exceptionProcessor,
                                                  ToolCallActivityRegistry toolCallActivity) {
-        return new XiaoZhiToolCallingManager(observationRegistry,
-                toolCallbackResolver != null ? toolCallbackResolver : name -> null,
-                toolExecutionExceptionProcessor == null ? defaultToolExecutionExceptionProcessor : toolExecutionExceptionProcessor,
-                toolCallActivity);
+        ToolCallbackResolver resolver = toolCallbackResolver.getIfAvailable(() -> name -> null);
+        ToolExecutionExceptionProcessor processor = exceptionProcessor.getIfAvailable(
+                () -> DefaultToolExecutionExceptionProcessor.builder().build());
+        return new XiaoZhiToolCallingManager(observationRegistry, resolver, processor, toolCallActivity);
     }
 
     /**

@@ -6,13 +6,13 @@ import com.alibaba.nls.client.protocol.SampleRateEnum;
 import com.alibaba.nls.client.protocol.tts.SpeechSynthesizer;
 import com.alibaba.nls.client.protocol.tts.SpeechSynthesizerListener;
 import com.alibaba.nls.client.protocol.tts.SpeechSynthesizerResponse;
-import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.common.model.bo.ConfigBO;
-
+import com.xiaozhi.common.port.ProviderTokenClient;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -20,41 +20,27 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
-import lombok.extern.slf4j.Slf4j;
-/**
- * 阿里云NLS标准语音合成服务
- * 使用阿里云智能语音交互SDK实现TTS功能
- */
 @Slf4j
 public class AliyunNlsTtsService implements TtsService {
     private static final String PROVIDER_NAME = "aliyun-nls";
-
-    // 阿里云NLS服务的默认URL
+    /** 阿里云NLS服务的默认URL */
     private static final String NLS_URL = "wss://nls-gateway.aliyuncs.com/ws/v1";
 
-
-    /**
-     * 全局NlsClient缓存（按configId共享）
-     * 同一个configId的不同音色/语速配置可以共享同一个NlsClient连接
-     */
+    /** 按 configId 共享的 NlsClient 缓存 */
     private static final ConcurrentHashMap<Integer, CachedNlsClient> globalClientCache = new ConcurrentHashMap<>();
 
-    /**
-     * 缓存的NlsClient包装类
-     * 用引用计数追踪正在使用它的合成会话数：token 轮换时旧client可能仍被并发请求占用，
-     * 不能立即shutdown，只标记退休，等最后一个使用者释放引用后再真正关闭
-     */
+    /** 带引用计数的 NlsClient，token 轮换或淘汰时标记退休，最后一个使用者释放后再 shutdown */
     private static class CachedNlsClient {
         final NlsClient client;
         final int tokenHash;
         final AtomicInteger refCount = new AtomicInteger(0);
-        volatile boolean retiring = false;
-        private boolean shutdownDone = false;
+        volatile boolean retiring;
+        private boolean shutdownDone;
 
         CachedNlsClient(NlsClient client, int tokenHash) {
             this.client = client;
@@ -99,22 +85,13 @@ public class AliyunNlsTtsService implements TtsService {
         this.tokenClient = tokenClient;
     }
 
-    /**
-     * 获取或创建NlsClient实例（支持连接复用），并占用一次引用计数。
-     * 使用全局缓存，按configId共享NlsClient；用完必须调用 releaseClient 归还
-     */
     private CachedNlsClient acquireClient() throws Exception {
         String currentToken = tokenClient.getToken(config);
         if (currentToken == null) {
             throw new TtsFailedException("无法获取阿里云Token");
         }
-
-        Integer configId = config.getConfigId();
         int currentHash = currentToken.hashCode();
-
-        // 整个判断+占用过程都放进 compute 的重映射函数里，靠 ConcurrentHashMap 按 key 加锁的特性
-        // 保证不会跟同一 configId 的“标记退休”动作交错，避免引用计数和退休标记的竞态
-        return globalClientCache.compute(configId, (k, existing) -> {
+        return globalClientCache.compute(config.getConfigId(), (k, existing) -> {
             if (existing != null && existing.tokenHash == currentHash) {
                 existing.refCount.incrementAndGet();
                 return existing;
@@ -122,10 +99,7 @@ public class AliyunNlsTtsService implements TtsService {
             if (existing != null) {
                 existing.retireWhenIdle();
             }
-
-            // 创建新client
-            NlsClient newClient = new NlsClient(NLS_URL, currentToken);
-            CachedNlsClient created = new CachedNlsClient(newClient, currentHash);
+            CachedNlsClient created = new CachedNlsClient(new NlsClient(NLS_URL, currentToken), currentHash);
             created.refCount.incrementAndGet();
             return created;
         });
@@ -135,6 +109,11 @@ public class AliyunNlsTtsService implements TtsService {
         if (cached != null) {
             cached.release();
         }
+    }
+
+    /** 语速/音调映射：0.5~2.0 → -500~500 */
+    private static int toNlsScale(double rate) {
+        return Math.max(-500, Math.min(500, (int) Math.round((rate - 1.0f) * 500)));
     }
 
     @Override
@@ -202,52 +181,31 @@ public class AliyunNlsTtsService implements TtsService {
                 }
             });
 
-            // 设置appKey
             synthesizer.setAppKey(config.getApiKey());
-            // 设置语音输出格式
             synthesizer.setFormat(OutputFormatEnum.WAV);
-            // 设置采样率
             synthesizer.setSampleRate(SampleRateEnum.SAMPLE_RATE_16K);
-            // 设置语音
             synthesizer.setVoice(getVoiceName());
-            // 设置音量
             synthesizer.setVolume(100);
-
-            // 设置语速和音调（映射：0.5-2.0 → -500~500）
-            int nlsSpeed = (int)Math.round((getSpeed() - 1.0f) * 500);
-            int nlsPitch = (int)Math.round((getPitch() - 1.0f) * 500);
-            nlsSpeed = Math.max(-500, Math.min(500, nlsSpeed));
-            nlsPitch = Math.max(-500, Math.min(500, nlsPitch));
-
-            synthesizer.setSpeechRate(nlsSpeed);
-            synthesizer.setPitchRate(nlsPitch);
-
+            synthesizer.setSpeechRate(toNlsScale(getSpeed()));
+            synthesizer.setPitchRate(toNlsScale(getPitch()));
             synthesizer.setText(text);
             synthesizer.start();
 
-            // 设置超时时间，避免无限等待
             if (!latch.await(30, TimeUnit.SECONDS)) {
                 throw new TtsFailedException("语音合成超时");
             }
-
-            // 检查是否有音频数据生成
             byte[] audioData = outputStream.toByteArray();
             if (audioData.length == 0) {
                 throw new TtsFailedException("未生成音频数据");
             }
-
-            String audioFileName = getAudioFileName();
-            Path filePath = Path.of(outputPath, audioFileName);
-
+            Path filePath = Path.of(outputPath, getAudioFileName());
             File outputDir = new File(outputPath);
             if (!outputDir.exists()) {
                 outputDir.mkdirs();
             }
-
             try (FileOutputStream fileOutputStream = new FileOutputStream(filePath.toFile())) {
                 fileOutputStream.write(audioData);
             }
-
             return filePath;
         } finally {
             // 不论成功、失败还是被中断都要关闭synthesizer，否则成功路径的连接永远不会释放；

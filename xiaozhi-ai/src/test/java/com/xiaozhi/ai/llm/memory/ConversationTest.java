@@ -1,121 +1,341 @@
 package com.xiaozhi.ai.llm.memory;
 
+import com.xiaozhi.ai.llm.TokenEstimator;
+import com.xiaozhi.ai.llm.factory.ChatModelFactory;
+import com.xiaozhi.common.model.bo.ConfigBO;
+import com.xiaozhi.common.model.bo.MessageMetadataBO;
+import com.xiaozhi.common.model.bo.RoleBO;
+import com.xiaozhi.common.model.bo.SummaryBO;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
+import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.ai.template.st.StTemplateRenderer;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/**
- * 钉住 Conversation 按对象身份改写历史的三个操作：replace 就地替换、insertAfterTurn 把迟到消息
- * 补回原轮次末尾（工具调用链之后、下一条 UserMessage 之前）、remove 只摘掉指定那一条。
- */
+/** Conversation 窗口改写、上下文估算、异步压缩/退避/边界与历史格式化、工厂和摘要器不变量 */
 class ConversationTest {
 
-    private static Conversation newConversation() {
-        return Conversation.of("device", 1, "session", "role", 1);
-    }
+    @Test
+    void windowOperationsRespectIdentityToolChainAndOrphanPrefix() {
+        UserMessage u1 = new UserMessage("今天天气怎么样");
+        AssistantMessage call = toolCall("call-1", "getWeather");
+        ToolResponseMessage resp = toolResponse("call-1", "getWeather");
+        UserMessage u2 = new UserMessage("换一个");
+        AssistantMessage a2 = new AssistantMessage("好的");
 
-    /** 一轮工具调用产生的两条消息：带 toolCalls 的 AssistantMessage 和对应的 ToolResponseMessage */
-    private static List<Message> newToolChain(String callId) {
-        AssistantMessage toolCall = AssistantMessage.builder()
-                .content("")
-                .toolCalls(List.of(new AssistantMessage.ToolCall(callId, "function", "getWeather", "{}")))
+        Conversation conv = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .history(List.of(toolResponse("c0", "orphan"), new AssistantMessage("残余"), u1, call, resp, u2, a2))
                 .build();
-        ToolResponseMessage toolResponse = ToolResponseMessage.builder()
-                .responses(List.of(new ToolResponseMessage.ToolResponse(callId, "getWeather", "晴")))
-                .build();
-        return List.of(toolCall, toolResponse);
-    }
-
-    @Test
-    void replaceSwapsMessageInPlace() {
-        Conversation conversation = newConversation();
-        UserMessage user = new UserMessage("讲个故事");
-        AssistantMessage full = new AssistantMessage("从前有座山。山里有座庙。");
-        conversation.add(user);
-        conversation.add(full);
-
-        AssistantMessage truncated = new AssistantMessage("从前有座山。");
-        conversation.replace(full, truncated);
-
-        assertThat(conversation.rawMessages()).containsExactly(user, truncated);
-    }
-
-    @Test
-    void replaceIgnoresMessageNotInHistory() {
-        Conversation conversation = newConversation();
-        UserMessage user = new UserMessage("你好");
-        conversation.add(user);
-
-        conversation.replace(new AssistantMessage("不在历史里"), new AssistantMessage("替换"));
-
-        assertThat(conversation.rawMessages()).containsExactly(user);
-    }
-
-    @Test
-    void insertAfterTurnPutsMessageRightAfterAnchor() {
-        Conversation conversation = newConversation();
-        UserMessage first = new UserMessage("讲个故事");
-        UserMessage second = new UserMessage("换一个");
-        AssistantMessage secondReply = new AssistantMessage("好的");
-        conversation.add(first);
-        conversation.add(second);
-        conversation.add(secondReply);
-
-        AssistantMessage late = new AssistantMessage("从前有座山。");
-        conversation.insertAfterTurn(first, List.of(late));
-
-        assertThat(conversation.rawMessages()).containsExactly(first, late, second, secondReply);
-    }
-
-    // 迟到收尾时该轮的工具调用链已经在历史里，补回的回答必须排在工具链之后、下一轮用户消息之前，
-    // 否则 assistant 的 toolCalls 与 ToolResponseMessage 之间被插入其它消息，下一轮请求会被模型拒绝。
-    @Test
-    void insertAfterTurnSkipsToolChainOfSameTurn() {
-        Conversation conversation = newConversation();
-        UserMessage first = new UserMessage("今天天气怎么样");
-        List<Message> toolChain = newToolChain("call-1");
-        UserMessage second = new UserMessage("换一个");
-        AssistantMessage secondReply = new AssistantMessage("好的");
-        conversation.add(first);
-        toolChain.forEach(conversation::add);
-        conversation.add(second);
-        conversation.add(secondReply);
+        assertThat(conv.rawMessages()).containsExactly(u1, call, resp, u2, a2);
 
         AssistantMessage late = new AssistantMessage("今天晴。");
-        conversation.insertAfterTurn(first, List.of(late));
+        conv.insertAfterTurn(u1, List.of(late));
+        assertThat(conv.rawMessages()).containsExactly(u1, call, resp, late, u2, a2);
 
-        assertThat(conversation.rawMessages())
-                .containsExactly(first, toolChain.get(0), toolChain.get(1), late, second, secondReply);
+        AssistantMessage truncated = new AssistantMessage("好");
+        conv.replace(a2, truncated);
+        conv.replace(new AssistantMessage("不存在"), new AssistantMessage("忽略"));
+        conv.add(new SystemMessage("不进历史"));
+        assertThat(conv.rawMessages()).containsExactly(u1, call, resp, late, u2, truncated);
+
+        conv.remove(truncated);
+        AssistantMessage appended = new AssistantMessage("追加");
+        conv.insertAfterTurn(new UserMessage("不在历史里"), List.of(appended));
+        assertThat(conv.rawMessages()).containsExactly(u1, call, resp, late, u2, appended);
     }
 
     @Test
-    void insertAfterTurnAppendsWhenAnchorMissing() {
-        Conversation conversation = newConversation();
-        UserMessage user = new UserMessage("你好");
-        conversation.add(user);
+    void contextTokensTracksBaselineToolTurnReplacementAndOverhead() {
+        Conversation conv = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").userId(1)
+                .summary("用户喜欢篮球")
+                .maxMessages(20).tokenBudget(100_000).promptOverhead(4000).keepMessages(8)
+                .build();
+        UserMessage u1 = new UserMessage("你好");
+        AssistantMessage a1 = new AssistantMessage("你好呀");
+        conv.add(u1);
+        conv.add(a1);
+        assertThat(conv.contextTokens())
+                .isEqualTo(4000 + TokenEstimator.estimate("用户喜欢篮球") + TokenEstimator.estimate(List.of(u1, a1)));
 
-        AssistantMessage reply = new AssistantMessage("你好呀");
-        conversation.insertAfterTurn(new UserMessage("不在历史里"), List.of(reply));
+        AssistantMessage full = replyWithUsage("讲个故事从前有座山", 2000);
+        conv.add(new UserMessage("讲故事"));
+        conv.add(full);
+        assertThat(conv.contextTokens()).isEqualTo(2000 + TokenEstimator.estimate(full));
 
-        assertThat(conversation.rawMessages()).containsExactly(user, reply);
+        AssistantMessage truncated = new AssistantMessage("从前有座山");
+        conv.replace(full, truncated);
+        assertThat(conv.contextTokens()).isEqualTo(2000 + TokenEstimator.estimate(truncated));
+
+        int beforeTool = conv.contextTokens();
+        UserMessage uTool = new UserMessage("查天气");
+        AssistantMessage call = toolCall("c1", "getWeather");
+        ToolResponseMessage resp = toolResponse("c1", "getWeather");
+        AssistantMessage toolReply = replyWithUsage("今天晴", 4300);
+        conv.add(uTool);
+        conv.add(call);
+        conv.add(resp);
+        conv.add(toolReply);
+        assertThat(conv.contextTokens())
+                .isEqualTo(beforeTool + TokenEstimator.estimate(List.of(uTool, call, resp, toolReply)))
+                .isLessThan(4300);
+
+        AssistantMessage lower = replyWithUsage("再见", 1900);
+        conv.add(new UserMessage("再见"));
+        conv.add(lower);
+        assertThat(conv.contextTokens()).isEqualTo(1900 + TokenEstimator.estimate(lower));
     }
 
     @Test
-    void removeDropsOnlyThatMessage() {
-        Conversation conversation = newConversation();
-        UserMessage user = new UserMessage("你好");
-        AssistantMessage assistant = new AssistantMessage("你好呀");
-        conversation.add(user);
-        conversation.add(assistant);
+    void compactionRespectsIdentityToolChainsFlushConcurrencyAndDiscard() throws Exception {
+        CountDownLatch batchDone = new CountDownLatch(1);
+        List<List<Message>> batches = new CopyOnWriteArrayList<>();
+        Summarizer summarizer = (prev, batch) -> {
+            batches.add(List.copyOf(batch));
+            batchDone.countDown();
+            return "用户在闲聊";
+        };
+        Conversation conv = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .summarizer(summarizer).maxMessages(4).tokenBudget(100_000).promptOverhead(0).keepMessages(2)
+                .build();
 
-        conversation.remove(assistant);
+        UserMessage u1 = new UserMessage("嗯");
+        AssistantMessage a1 = new AssistantMessage("我在");
+        conv.add(u1);
+        conv.add(a1);
+        conv.add(new UserMessage("嗯"));
+        AssistantMessage a2 = replyWithUsage("好的", 3000);
+        conv.add(a2);
 
-        assertThat(conversation.rawMessages()).containsExactly(user);
+        assertThat(batchDone.await(5, TimeUnit.SECONDS)).isTrue();
+        awaitZeroCompacting(conv);
+        assertThat(batches.getFirst()).containsExactly(u1, a1);
+        assertThat(conv.rawMessages()).extracting(Message::getText).containsExactly("嗯", "好的");
+        assertThat(conv.contextTokens())
+                .isEqualTo(3000 - TokenEstimator.estimate(List.of(u1, a1)) + TokenEstimator.estimate(a2));
+        assertThat(conv.messages()).filteredOn(m -> m.getMessageType() == MessageType.SYSTEM)
+                .extracting(Message::getText).anySatisfy(t -> assertThat(t).contains("用户在闲聊"));
+
+        // 工具链不被拆断 & stale 构造触发 & flush 与运行中压缩排队
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch secondDone = new CountDownLatch(2);
+        Summarizer gated = (prev, batch) -> {
+            if (entered.getCount() > 0) {
+                entered.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            secondDone.countDown();
+            return "摘要";
+        };
+        Conversation flushing = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .summarizer(gated).maxMessages(16).tokenBudget(100_000).promptOverhead(0).keepMessages(2)
+                .build();
+        flushing.add(new UserMessage("第一问"));
+        flushing.add(new AssistantMessage("第一答"));
+        flushing.flush();
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+        flushing.add(new UserMessage("第二问"));
+        flushing.add(new AssistantMessage("第二答"));
+        flushing.flush();
+        release.countDown();
+        assertThat(secondDone.await(5, TimeUnit.SECONDS)).isTrue();
+        awaitZeroCompacting(flushing);
+        assertThat(flushing.rawMessages()).isEmpty();
+
+        // 陈旧历史构造即压，discard 阻止后续压缩
+        Instant twoHoursAgo = Instant.now().minus(Duration.ofHours(2));
+        Summarizer staleSum = mock(Summarizer.class);
+        when(staleSum.summarize(nullable(String.class), anyList())).thenReturn("旧摘要");
+        List<Message> stale = List.of(
+                at(new UserMessage("昨天聊到哪了"), twoHoursAgo),
+                at(new AssistantMessage("聊到篮球"), twoHoursAgo));
+        Conversation staleConv = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .history(stale).summarizer(staleSum).maxMessages(4).tokenBudget(100_000).promptOverhead(0).keepMessages(2)
+                .build();
+        verify(staleSum, timeout(5000)).summarize(null, stale);
+        awaitZeroCompacting(staleConv);
+        staleConv.discard();
+        staleConv.add(new UserMessage("新问"));
+        staleConv.add(new AssistantMessage("新答"));
+        staleConv.flush();
+        verify(staleSum, times(1)).summarize(nullable(String.class), anyList());
+    }
+
+    @Test
+    void compactionFailureResetsFlagAndBackoffTrimsToHardCap() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        CountDownLatch twoFailed = new CountDownLatch(2);
+        Summarizer failing = (prev, batch) -> {
+            int n = calls.incrementAndGet();
+            twoFailed.countDown();
+            if (n == 1) {
+                throw new NoClassDefFoundError("missing");
+            }
+            throw new IllegalStateException("摘要不可用");
+        };
+        Conversation conv = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .summarizer(failing).maxMessages(2).tokenBudget(100_000).promptOverhead(0).keepMessages(0)
+                .build();
+
+        conv.add(new UserMessage("问0"));
+        conv.add(new AssistantMessage("答0"));
+        awaitUntil(() -> calls.get() == 1 && Boolean.FALSE.equals(ReflectionTestUtils.getField(conv, "compacting")));
+        assertThat(conv.rawMessages()).hasSize(2);
+
+        conv.add(new UserMessage("问1"));
+        conv.add(new AssistantMessage("答1"));
+        assertThat(twoFailed.await(5, TimeUnit.SECONDS)).isTrue();
+        awaitZeroCompacting(conv);
+
+        for (int i = 2; i < 12; i++) {
+            conv.add(new UserMessage("问" + i));
+            conv.add(new AssistantMessage("答" + i));
+        }
+        assertThat(conv.rawMessages()).hasSizeLessThanOrEqualTo(8)
+                .extracting(Message::getText).endsWith("问11", "答11");
+        assertThat(calls).hasValue(2);
+    }
+
+    @Test
+    void formatterFactoryAndLlmSummarizerPreserveMetadataAndScope() {
+        Map<String, Object> meta = new HashMap<>();
+        meta.put(ChatMemory.TIME_MILLIS_KEY, Instant.parse("2026-09-19T02:00:00Z"));
+        MessageMetadataBO bo = new MessageMetadataBO();
+        bo.setEmotion("fearful");
+        meta.put(MessageMetadataBO.METADATA_KEY, bo);
+        String rendered = MessageHistoryFormatter.format(List.of(
+                UserMessage.builder().text("我怕打雷").metadata(meta).build(),
+                toolCall("1", "get_weather"),
+                new AssistantMessage("陪着你")));
+        assertThat(rendered).contains("[fearful] 我怕打雷", "ASSISTANT:[tool_call:get_weather]", "ASSISTANT:陪着你");
+
+        ChatMemory memory = mock(ChatMemory.class);
+        ChatModelFactory modelFactory = mock(ChatModelFactory.class);
+        ChatModel model = mock(ChatModel.class);
+        RoleBO role = new RoleBO();
+        role.setRoleId(1);
+        role.setRoleDesc("测试角色");
+        when(modelFactory.getChatModel(role)).thenReturn(model);
+
+        DefaultConversationFactory factory = new DefaultConversationFactory(memory, modelFactory);
+        ReflectionTestUtils.setField(factory, "maxMessages", 16);
+        ReflectionTestUtils.setField(factory, "keepMessages", 8);
+        ReflectionTestUtils.setField(factory, "contextBudgetRatio", 0.7);
+        ReflectionTestUtils.setField(factory, "defaultContextLength", 32768);
+        ReflectionTestUtils.setField(factory, "promptOverhead", 4000);
+
+        Instant until = Instant.now().minusSeconds(60);
+        when(memory.findLastSummaryBySession("s1")).thenReturn(new SummaryBO().setSummary("聊篮球").setLastMessageTimestamp(until));
+        when(memory.findBySession("s1", until)).thenReturn(List.of(new UserMessage("继续"), new AssistantMessage("好")));
+        Conversation webConv = factory.initSessionConversation("web:9", 9, role, "s1");
+        assertThat(webConv.rawMessages()).extracting(Message::getText).containsExactly("继续", "好");
+        verify(memory, never()).find(anyString(), anyInt(), anyInt());
+
+        role.setModelId(5);
+        when(modelFactory.resolveConfig(role)).thenReturn(new ConfigBO().setContextLength(131072), new ConfigBO());
+        assertThat(factory.tokenBudget(role)).isEqualTo(91750);
+        assertThat(factory.tokenBudget(role)).isEqualTo(22938);
+
+        when(model.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("用户喜欢篮球")))))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("")))));
+        PromptTemplate initTpl = PromptTemplate.builder()
+                .renderer(StTemplateRenderer.builder().startDelimiterToken('$').endDelimiterToken('$').build())
+                .template("首次摘要 $datetime$\n$conversation$").build();
+        PromptTemplate contTpl = PromptTemplate.builder()
+                .renderer(StTemplateRenderer.builder().startDelimiterToken('$').endDelimiterToken('$').build())
+                .template("续写摘要 $last_summary$\n$conversation$").build();
+        LlmSummarizer llmSummarizer = new LlmSummarizer(model, initTpl, contTpl, memory, "web:9", 1, "s1");
+
+        Instant lastAt = Instant.parse("2026-09-14T08:00:00Z");
+        AssistantMessage last = at(new AssistantMessage("好玩"), lastAt);
+        assertThat(llmSummarizer.summarize(null, List.of(new UserMessage("喜欢篮球"), last))).isEqualTo("用户喜欢篮球");
+        ArgumentCaptor<SummaryBO> saved = ArgumentCaptor.forClass(SummaryBO.class);
+        verify(memory).save(saved.capture());
+        assertThat(saved.getValue().getSessionId()).isEqualTo("s1");
+        assertThat(saved.getValue().getLastMessageTimestamp()).isEqualTo(lastAt);
+
+        assertThatThrownBy(() -> llmSummarizer.summarize(null, List.of(new UserMessage("空"), new AssistantMessage("回"))))
+                .isInstanceOf(IllegalStateException.class);
+        verify(memory, times(1)).save(any(SummaryBO.class));
+    }
+
+    private static AssistantMessage replyWithUsage(String text, int promptTokens) {
+        return AssistantMessage.builder().content(text)
+                .properties(Map.of(ChatMemory.USAGE_KEY, new DefaultUsage(promptTokens, 20))).build();
+    }
+
+    private static AssistantMessage toolCall(String callId, String name) {
+        return AssistantMessage.builder().content("")
+                .toolCalls(List.of(new AssistantMessage.ToolCall(callId, "function", name, "{}"))).build();
+    }
+
+    private static ToolResponseMessage toolResponse(String callId, String name) {
+        return ToolResponseMessage.builder()
+                .responses(List.of(new ToolResponseMessage.ToolResponse(callId, name, "晴"))).build();
+    }
+
+    private static <T extends Message> T at(T message, Instant instant) {
+        MessageTimeMetadata.setTimeMillis(message, instant);
+        return message;
+    }
+
+    private static void awaitZeroCompacting(Conversation conv) {
+        awaitUntil(() -> Boolean.FALSE.equals(ReflectionTestUtils.getField(conv, "compacting")));
+    }
+
+    private static void awaitUntil(BooleanSupplier cond) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!cond.getAsBoolean() && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        assertThat(cond.getAsBoolean()).isTrue();
     }
 }

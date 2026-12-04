@@ -3,21 +3,7 @@ package com.xiaozhi.ai.stt;
 import com.xiaozhi.common.monitoring.OperationOutcome;
 
 /**
- * STT 识别结果。
- * 情感字段仅在支持情感识别的模型下有值，其余为 null。
- *
- * <p>各字段说明：
- * <ul>
- *   <li>text - 识别文本</li>
- *   <li>emotion - 情感标签，如 happy / neutral / angry / sad 等</li>
- *   <li>emotionScore - 情感置信度（0~1）</li>
- *   <li>emotionDegree - 情感强度标签，如 weak / moderate / strong（火山引擎）</li>
- *   <li>emotionDegreeScore - 情感强度置信度（0~1）（火山引擎）</li>
- *   <li>failureReason - 识别失败原因短码，成功为 null</li>
- * </ul>
- *
- * <p>失败与「用户没说话」是两回事：失败结果的 text 仍可能为空，也可能是失败前已识别到的部分文本，
- * 调用方要区分二者必须看 failureReason，不能只看 text 是否为空。
+ * STT 识别结果。失败与「用户没说话」通过 {@code failureReason} 区分，失败时可能仍保留已识别的部分文本。
  */
 public record SttResult(
         String text,
@@ -30,10 +16,8 @@ public record SttResult(
 
     /** 失败原因：上游识别服务返回错误、连接失败或会话建立失败 */
     public static final String FAILURE_UPSTREAM_ERROR = "upstream_error";
-
     /** 失败原因：等待识别结果超时且不保留部分文本 */
     public static final String FAILURE_TIMEOUT = "timeout";
-
     /** 失败原因：本地处理异常，如本地识别引擎报错、请求构造失败 */
     public static final String FAILURE_LOCAL_ERROR = "local_error";
 
@@ -66,19 +50,14 @@ public record SttResult(
         return new SttResult("", null, null, null, null, reason);
     }
 
-    /**
-     * 标记为失败，保留已识别到的文本与情感。reason 为 null 时原样返回。
-     */
+    /** 标记失败并保留已有文本与情感；reason 为 null 时原样返回 */
     public SttResult withFailure(String reason) {
         return reason == null
                 ? this
                 : new SttResult(text, emotion, emotionScore, emotionDegree, emotionDegreeScore, reason);
     }
 
-    /**
-     * 等待超时收尾用：既没识别到文本、也还没有失败原因时才记失败。
-     * 已有部分文本按部分结果返回，已有更具体的失败原因时保留原因。
-     */
+    /** 既无文本也无失败原因时才记失败，保留已有部分文本或更具体的失败原因 */
     public SttResult withFailureIfEmpty(String reason) {
         if (failureReason != null || (text != null && !text.isBlank())) {
             return this;

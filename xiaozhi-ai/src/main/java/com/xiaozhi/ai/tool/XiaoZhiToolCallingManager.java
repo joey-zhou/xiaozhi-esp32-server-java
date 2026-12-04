@@ -43,31 +43,20 @@ import java.util.*;
 import java.util.concurrent.*;
 
 import lombok.extern.slf4j.Slf4j;
+
 /**
- * 自定义的工具调用管理器，用于处理工具调用和执行。
- * 基于Spring AI的DefaultToolCallingManager，增加了自定义的监控和元数据处理功能。
- * <p>
- * 包含对流式工具调用分片合并的修复（Spring AI issue #4629, #4790）。
- * 该问题在 Spring AI 1.1.4 中仍未修复，mergeToolCalls 方法作为必要的修复保留。
- * <p>
- * 同时承担工具调用的递归深度护栏：ChatModel 的 tool loop 是无上限自递归，
- * 本类是 OpenAI / Ollama / 智谱三条 provider 的公共挂载点。
- * 边界：{@code XingHuoChatModel} 与 {@code XingChenChatModel} 用的是 Spring AI 默认
- * ToolCallingManager，不经过本护栏，但它们执行完工具直接返回、不递归，不会无界循环。
- * <p>
- * TODO: [Spring AI 升级追踪] 持续关注后续版本是否修复分片问题，届时可移除 mergeToolCalls 方法。
+ * 工具调用管理器：负责分片合并、递归深度护栏、超时隔离和观测。
+ * TODO: Spring AI issue #4629、#4790 修复后移除 mergeToolCalls。
  */
 @Slf4j
 public class XiaoZhiToolCallingManager implements ToolCallingManager, ApplicationContextAware {
 
     private ApplicationContext applicationContext;
 
-    // @formatter:off
-
     private static final ObservationRegistry DEFAULT_OBSERVATION_REGISTRY
             = ObservationRegistry.NOOP;
 
-    private static final ToolCallingObservationConvention DEFAULT_OBSERVATION_CONVENTION
+    private static final ToolCallingObservationConvention OBSERVATION_CONVENTION
             = new DefaultToolCallingObservationConvention();
 
     private static final ToolCallbackResolver DEFAULT_TOOL_CALLBACK_RESOLVER
@@ -76,26 +65,16 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
     private static final ToolExecutionExceptionProcessor DEFAULT_TOOL_EXECUTION_EXCEPTION_PROCESSOR
             = DefaultToolExecutionExceptionProcessor.builder().build();
 
-    // @formatter:on
-
-    /** 单轮对话内工具调用的递归层数上限，达到后不再向模型提供工具 */
+    /** 单轮工具调用递归上限，达到后不再向模型提供工具 */
     private static final int MAX_TOOL_CALL_DEPTH = 5;
 
-    /**
-     * 单次工具执行的等待上限。工具自身的超时（设备 MCP 30s、远端 MCP 60s）应当先于它触发，
-     * 这里只兜住「工具压根不返回」的情况，保证调用线程一定能被释放。
-     */
+    /** 单次工具执行兜底超时（各传输层自有超时先于它触发） */
     public static final Duration TOOL_CALL_TIMEOUT = Duration.ofSeconds(120);
 
-    /** 全进程同时在执行的工具数上限，防止工具阻塞时压垮设备通道与数据库连接池 */
+    /** 全进程并发工具调用上限，防止阻塞压垮通道与连接池 */
     private static final int MAX_CONCURRENT_TOOL_CALLS = 128;
 
-    /**
-     * 工具执行专用执行器。
-     * <p>
-     * 工具调用是同步阻塞的，直接在调用线程（Reactor 的 boundedElastic，与 TTS 播放共用）
-     * 上执行会把整个池占满，必须挪到这里的虚拟线程上跑，并由调用侧按 {@link #TOOL_CALL_TIMEOUT} 设上限。
-     */
+    /** 独立虚拟线程执行器，避免同步阻塞的工具占满 Reactor 线程池 */
     private static final ExecutorService TOOL_CALL_EXECUTOR = AppVirtualThreads.newPerTaskExecutor("tool-call-");
 
     private static final Semaphore TOOL_CALL_PERMITS = new Semaphore(MAX_CONCURRENT_TOOL_CALLS);
@@ -109,22 +88,22 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
 
     private final ToolCallbackResolver toolCallbackResolver;
 
-    private final ToolExecutionExceptionProcessor toolExecutionExceptionProcessor;
+    private final ToolExecutionExceptionProcessor exceptionProcessor;
 
     private final ToolCallActivityRegistry toolCallActivity;
 
-    private ToolCallingObservationConvention observationConvention = DEFAULT_OBSERVATION_CONVENTION;
+    private ToolCallingObservationConvention observationConvention = OBSERVATION_CONVENTION;
 
     public XiaoZhiToolCallingManager(ObservationRegistry observationRegistry, ToolCallbackResolver toolCallbackResolver,
-                                     ToolExecutionExceptionProcessor toolExecutionExceptionProcessor,
+                                     ToolExecutionExceptionProcessor exceptionProcessor,
                                      ToolCallActivityRegistry toolCallActivity) {
         Assert.notNull(observationRegistry, "observationRegistry cannot be null");
         Assert.notNull(toolCallbackResolver, "toolCallbackResolver cannot be null");
-        Assert.notNull(toolExecutionExceptionProcessor, "toolCallExceptionConverter cannot be null");
+        Assert.notNull(exceptionProcessor, "toolCallExceptionConverter cannot be null");
 
         this.observationRegistry = observationRegistry;
         this.toolCallbackResolver = toolCallbackResolver;
-        this.toolExecutionExceptionProcessor = toolExecutionExceptionProcessor;
+        this.exceptionProcessor = exceptionProcessor;
         this.toolCallActivity = toolCallActivity;
     }
 
@@ -154,14 +133,15 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
      * 获取 ToolSessionProvider
      */
     private ToolSessionProvider sessionProvider() {
-        if (applicationContext != null) {
-            try {
-                return applicationContext.getBean(ToolSessionProvider.class);
-            } catch (Exception e) {
-                log.debug("无法获取ToolSessionProvider: {}", e.getMessage());
-            }
+        if (applicationContext == null) {
+            return null;
         }
-        return null;
+        try {
+            return applicationContext.getBean(ToolSessionProvider.class);
+        } catch (Exception e) {
+            log.debug("无法获取ToolSessionProvider: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -354,21 +334,8 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
     }
 
     /**
-     * 合并流式响应中被拆分的工具调用（Spring AI issue #4629, #4790，1.1.4 仍未修复）。
-     * <p>
-     * 部分 OpenAI 兼容 API（千问、阿里云等）在流式返回 tool call 时，续传 chunk 的 id 为空字符串 "" 而非 null，
-     * 导致 OpenAiStreamFunctionCallingHelper.merge() 将同一个 tool call 的 name 和 arguments 拆成多条记录。
-     * <p>
-     * 已观测到的分片模式（同一 id 被拆成两条）：
-     * <pre>
-     *   分片[0]: id='call_xxx', name='get_device_status', arguments=''
-     *   分片[1]: id='call_xxx', name='',                  arguments='{}'
-     * </pre>
-     * <p>
-     * 合并策略：
-     * - 相同 id 的条目属于同一个 tool call，合并 name 和 arguments
-     * - id 为空且 name 为空的条目视为续传片段，合并到紧邻的上一个 tool call
-     * - 合并后仍缺少 name 的条目会被 warn 并跳过（arguments 允许为空，部分工具不需要参数）
+     * 合并流式响应中被拆分的工具调用（TODO: Spring AI issue #4629、#4790 修复后移除）。
+     * 同 id 或无 id 且无 name 的续传片段并入前一条，仍缺 name 的跳过。
      */
     private static List<AssistantMessage.ToolCall> mergeToolCalls(List<AssistantMessage.ToolCall> toolCalls) {
         if (toolCalls == null || toolCalls.size() <= 1) {
@@ -488,7 +455,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
             final boolean[] successRef = new boolean[]{true};
 
             String toolCallResult = ToolCallingObservationDocumentation.TOOL_CALL
-                    .observation(this.observationConvention, DEFAULT_OBSERVATION_CONVENTION, () -> observationContext,
+                    .observation(this.observationConvention, OBSERVATION_CONVENTION, () -> observationContext,
                             this.observationRegistry)
                     .observe(() -> {
                         String toolResult;
@@ -497,7 +464,7 @@ public class XiaoZhiToolCallingManager implements ToolCallingManager, Applicatio
                         }
                         catch (ToolExecutionException ex) {
                             log.warn("工具执行出错: {} - SessionId: {}", toolName, sessionId, ex);
-                            toolResult = this.toolExecutionExceptionProcessor.process(ex);
+                            toolResult = this.exceptionProcessor.process(ex);
                             successRef[0] = false;
                         }
                         catch (ToolCallTimeoutException ex) {

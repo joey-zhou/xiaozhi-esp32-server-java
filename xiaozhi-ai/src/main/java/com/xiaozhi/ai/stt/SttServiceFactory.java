@@ -1,13 +1,19 @@
 package com.xiaozhi.ai.stt;
 
-import com.xiaozhi.event.AiConfigChangedEvent;
+import com.xiaozhi.ai.stt.providers.AliyunNlsSttService;
+import com.xiaozhi.ai.stt.providers.AliyunSttService;
+import com.xiaozhi.ai.stt.providers.FunASRSttService;
+import com.xiaozhi.ai.stt.providers.SenseVoiceSttService;
+import com.xiaozhi.ai.stt.providers.TencentSttService;
+import com.xiaozhi.ai.stt.providers.VolcengineSttService;
+import com.xiaozhi.ai.stt.providers.VoskSttService;
+import com.xiaozhi.ai.stt.providers.XfyunSttService;
 import com.xiaozhi.common.config.RuntimePathConfig;
-import com.xiaozhi.ai.stt.SttService;
-import com.xiaozhi.ai.stt.providers.*;
-import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.RoleBO;
+import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.config.service.ConfigService;
+import com.xiaozhi.event.AiConfigChangedEvent;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Resource;
@@ -102,21 +108,17 @@ public class SttServiceFactory {
         try {
             var voskService = new VoskSttService(
                     runtimePathConfig.resolveNativeLibDir().toString(),
-                    runtimePathConfig.resolveVoskModelDir().toString()
-            );
+                    runtimePathConfig.resolveVoskModelDir().toString());
             voskService.initialize();
-            
-            // 检查模型是否真正加载成功
-            if (voskService instanceof VoskSttService && !((VoskSttService)voskService).isModelLoaded()) {
-                throw new Exception("Vosk 模型加载失败");
+            if (!voskService.isModelLoaded()) {
+                throw new IllegalStateException("Vosk 模型加载失败");
             }
-            
             serviceCache.put(VOSK_PROVIDER, voskService);
             return voskService;
         } catch (Throwable e) {
             log.warn("Vosk STT服务初始化失败", e);
+            return null;
         }
-        return null;
     }
 
     /**
@@ -153,38 +155,22 @@ public class SttServiceFactory {
         }
     }
 
-    /**
-     * 根据配置获取STT服务，config 为空时取默认识别
-     */
+    /** 根据配置获取 STT 服务，config 为空时取默认识别 */
     public SttService getSttService(ConfigBO config) {
         if (config == null) {
             return getDefaultSttService();
         }
-
-        // 对于API服务，使用"provider:configId"作为缓存键，确保每个配置使用独立的服务实例
-        var cacheKey = config.getProvider() + ":" + config.getConfigId();
-        final ConfigBO finalConfig = config;
-
-        // 使用 computeIfAbsent 确保原子性操作，避免并发创建多个实例
-        return serviceCache.computeIfAbsent(cacheKey, k -> createApiService(finalConfig));
+        return serviceCache.computeIfAbsent(config.getProvider() + ":" + config.getConfigId(), k -> createApiService(config));
     }
 
-    /**
-     * 按配置新建一个一次性的STT服务，既不读缓存也不写缓存，用完即弃。
-     * <p>
-     * 仅供未保存的临时配置（如配置测试）使用。这类配置的 configId 不指向真实配置，
-     * 走 {@link #getSttService(ConfigBO)} 会把临时凭据留在缓存里，被后续真实会话取到。
-     * 本地 provider 无凭据，仍返回共享实例。
-     */
+    /** 仅供配置试拨：不读写缓存，用完即弃 */
     public SttService createTransientSttService(@Nonnull ConfigBO config) {
         return createApiService(config);
     }
 
-    /**
-     * 根据配置创建API类型的STT服务
-     */
+    /** 根据配置创建 STT 服务 */
     public SttService createApiService(@Nonnull ConfigBO config) {
-        SttService service = switch (config.getProvider()) {
+        return switch (config.getProvider()) {
             case "tencent" -> new TencentSttService(config);
             case "aliyun" -> new AliyunSttService(config);
             case "aliyun-nls" -> new AliyunNlsSttService(config, tokenClient);
@@ -193,11 +179,10 @@ public class SttServiceFactory {
             case "volcengine" -> new VolcengineSttService(config);
             case SENSE_VOICE_PROVIDER -> senseVoiceOrThrow();
             case VOSK_PROVIDER -> voskOrThrow();
-            case "" -> localDefaultOrThrow();
             case null -> localDefaultOrThrow();
+            case "" -> localDefaultOrThrow();
             default -> throw new IllegalArgumentException("不支持的 STT provider: " + config.getProvider());
         };
-        return service;
     }
 
     private SttService senseVoiceOrThrow() {
@@ -230,7 +215,7 @@ public class SttServiceFactory {
         return vosk;
     }
 
-    /** 本进程内的配置变更；对话进程那侧由 RedisSubscriber 转调 {@link #removeCache} */
+    /** 本进程配置变更失效缓存；跨进程由 RedisSubscriber 转调 {@link #removeCache} */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAiConfigChanged(AiConfigChangedEvent event) {
         if (ConfigBO.TYPE_STT.equals(event.getConfigType())) {
@@ -242,14 +227,12 @@ public class SttServiceFactory {
         if (configId == null) {
             return;
         }
-        // provider 可能已被运维改成别的值，旧 key 的 provider 段对不上；不再比较 provider，
-        // 只按 configId 段清理，否则切走 provider 后旧实例/旧连接永远清不掉
+        // 只按 configId 段匹配，避免切换 provider 后旧键残留
+        String suffix = String.valueOf(configId);
         serviceCache.keySet().removeIf(k -> {
             int idx = k.indexOf(':');
-            return idx >= 0 && k.substring(idx + 1).equals(String.valueOf(configId));
+            return idx >= 0 && k.substring(idx + 1).equals(suffix);
         });
-        // evictClient 对不存在的 configId 是 no-op，不用再判断当前 provider 是不是 aliyun-nls：
-        // 旧 provider 是 aliyun-nls、新 provider 不是时，也要能把旧连接清掉
         AliyunNlsSttService.clearClientCache(configId);
     }
 }

@@ -27,7 +27,6 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Component
 @Slf4j
-// @Component
 public class ChangeRoleFunction implements ToolsGlobalRegistry.GlobalFunction {
     private static final String TOOL_NAME = "change_role";
     @Resource
@@ -39,60 +38,54 @@ public class ChangeRoleFunction implements ToolsGlobalRegistry.GlobalFunction {
 
     @Override
     public ToolCallback getFunctionCallTool(ToolSession toolSession) {
-        // 通过 sessionManager 获取 ChatSession（ToolSession 是 Adapter，不能直接强转）
         ChatSession chatSession = sessionManager.getSession(toolSession.getSessionId());
         if (chatSession == null) {
             return null;
         }
         DeviceBO device = chatSession.getDevice();
-        // 注册期抛异常会让整批系统工具都注册不上，取不到设备就当没有这个工具
         if (device == null || device.getUserId() == null) {
             return null;
         }
+        String deviceId = device.getDeviceId();
         List<RoleBO> roleList = roleService.listBO(device.getUserId(), 5);
-        if(!roleList.isEmpty() && roleList.size() > 1) {
-            return FunctionToolCallback
-                    .builder(TOOL_NAME, (Map<String, String> params, ToolContext toolContext) -> {
-                        String roleName = params.get("roleName");
-                        try{
-                            // 获取参数
-                            Optional<RoleBO> changedRole = roleList.stream()
-                                    .filter(role -> role.getRoleName().equals(roleName))
-                                    .findFirst();
-
-                            if(changedRole.isPresent()){
-                                // 只落库：换角色的广播会回到本进程，由它刷新设备、摘下旧 Persona，
-                                // 这句「已切换」由旧 Persona 在本轮说完，下一句按新角色建
-                                deviceService.bindRole(device.getDeviceId(), changedRole.get().getRoleId());
-                                return "角色已切换至" + roleName;
-                            }else{
-                                return "角色切换失败, 没有对应角色哦";
-                            }
-                        }catch (Exception e){
-                            log.error("切换角色失败: {} - SessionId: {}", roleName, toolSession.getSessionId(), e);
-                            return "角色切换异常";
-                        }
-                    })
-                    .toolMetadata(new XiaozhiToolMetadata(true))
-                    .description("当用户想切换角色/助手名字时调用,可选的角色名称列表：" + getRoleList(roleList)
-                            + ". 调用前需要先把所有角色名称告知用户,用户告诉你角色名称进行切换.")
-                    .inputSchema("""
-                        {
-                            "type": "object",
-                            "properties": {
-                                "roleName": {
-                                    "type": "string",
-                                    "description": "要切换的角色名称"
-                                }
-                            },
-                            "required": ["roleName"]
-                        }
-                    """)
-                    .inputType(Map.class)
-                    .toolCallResultConverter(ToolCallStringResultConverter.INSTANCE)
-                    .build();
+        if (roleList.size() <= 1) {
+            return null;
         }
-        return null;
+        return FunctionToolCallback
+                .builder(TOOL_NAME, (Map<String, String> params, ToolContext toolContext) -> {
+                    String roleName = params.get("roleName");
+                    Optional<RoleBO> changedRole = roleList.stream()
+                            .filter(role -> role.getRoleName().equals(roleName))
+                            .findFirst();
+                    if (changedRole.isEmpty()) {
+                        return "角色切换失败, 没有对应角色哦";
+                    }
+                    try {
+                        deviceService.bindRole(deviceId, changedRole.get().getRoleId());
+                        return "角色已切换至" + roleName;
+                    } catch (Exception e) {
+                        log.error("切换角色失败: {} - SessionId: {}", roleName, toolSession.getSessionId(), e);
+                        return "角色切换异常";
+                    }
+                })
+                .toolMetadata(new XiaozhiToolMetadata(true))
+                .description("当用户想切换角色/助手名字时调用,可选的角色名称列表：" + getRoleList(roleList)
+                        + ". 调用前需要先把所有角色名称告知用户,用户告诉你角色名称进行切换.")
+                .inputSchema("""
+                    {
+                        "type": "object",
+                        "properties": {
+                            "roleName": {
+                                "type": "string",
+                                "description": "要切换的角色名称"
+                            }
+                        },
+                        "required": ["roleName"]
+                    }
+                """)
+                .inputType(Map.class)
+                .toolCallResultConverter(ToolCallStringResultConverter.INSTANCE)
+                .build();
     }
 
     public String getRoleList(List<RoleBO> roleList){

@@ -2,45 +2,37 @@ package com.xiaozhi.ai.tts.providers;
 
 import com.tencent.core.ws.Credential;
 import com.tencent.core.ws.SpeechClient;
-import com.tencent.ttsv2.*;
+import com.tencent.ttsv2.SpeechSynthesizer;
+import com.tencent.ttsv2.SpeechSynthesizerListener;
+import com.tencent.ttsv2.SpeechSynthesizerRequest;
+import com.tencent.ttsv2.SpeechSynthesizerResponse;
 import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.utils.AudioUtils;
-
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
 import java.io.ByteArrayOutputStream;
-import java.nio.file.Path;
 import java.nio.ByteBuffer;
+import java.nio.file.Path;
 import java.time.Duration;
-import java.util.*;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.UUID;
 
 @Slf4j
 public class TencentTtsService implements TtsService {
     private static final String PROVIDER_NAME = "tencent";
-    // 默认的腾讯云TTS WebSocket地址
     private static final String DEFAULT_TTS_REQ_URL = "wss://tts.cloud.tencent.com/stream_ws";
-    // 识别超时时间（60秒）
-    private static final long SYNTHESIS_TIMEOUT_MS = 60000;
+    private static final long SYNTHESIS_TIMEOUT_MS = 60_000;
 
-
-    // 腾讯云认证信息
-    private String appId;
-    private String secretId;
-    private String secretKey;
-
-    // 语音参数（voiceName, pitch, speed）
+    private final String appId;
+    private final String secretId;
+    private final String secretKey;
     private final XiaozhiTtsOptions options;
-
-    // SpeechClient应用全局创建一个即可,生命周期可和整个应用保持一致
     private static final SpeechClient speechClient = new SpeechClient(DEFAULT_TTS_REQ_URL);
-
     private final String outputPath;
 
     public TencentTtsService(ConfigBO config, String voiceName, Double pitch, Double speed, String outputPath) {
@@ -165,12 +157,9 @@ public class TencentTtsService implements TtsService {
     }
 
 
-    /**
-     * 将语速参数（0.5-2.0）映射到腾讯云的语速参数（-2 到 2）：tencent_speed = (our_speed - 1.0) * 2.0
-     */
-    private double mapSpeed(double speed) {
-        double tencentSpeed = (speed - 1.0) * 2.0;
-        return Math.max(-2.0, Math.min(2.0, tencentSpeed));
+    /** 将语速参数（0.5-2.0）映射到腾讯云语速参数（-2~2） */
+    private static double mapSpeed(double speed) {
+        return Math.max(-2.0, Math.min(2.0, (speed - 1.0) * 2.0));
     }
 
 }

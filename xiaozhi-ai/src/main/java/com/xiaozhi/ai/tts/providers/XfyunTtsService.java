@@ -26,19 +26,13 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class XfyunTtsService implements TtsService {
     private static final String PROVIDER_NAME = "xfyun";
-    // 识别超时时间（60秒）
-    private static final long RECOGNITION_TIMEOUT_MS = 60000;
-
+    private static final long RECOGNITION_TIMEOUT_MS = 60_000;
 
     private final XiaozhiTtsOptions options;
-
-    // 音频输出路径
-    private String outputPath;
-
-    // appid, apiKey, apiSecret是在开放平台控制台(https://console.xfyun.cn/)获得
-    private String appId;
-    private String apiKey;
-    private String apiSecret;
+    private final String outputPath;
+    private final String appId;
+    private final String apiKey;
+    private final String apiSecret;
 
     public XfyunTtsService(ConfigBO config, String voiceName, Double pitch, Double speed, String outputPath) {
         this.options = XiaozhiTtsOptions.builder().voiceName(voiceName).pitch(pitch).speed(speed).build();
@@ -77,25 +71,21 @@ public class XfyunTtsService implements TtsService {
         });
     }
 
-    /**
-     * 发送POST请求到 xfyun，获取语音合成结果
-     */
+    private TtsClient buildClient(String aue) throws Exception {
+        return new TtsClient.Builder()
+                .signature(appId, apiKey, apiSecret)
+                .aue(aue)
+                .vcn(getVoiceName())
+                .speed(toXfyunScale(getSpeed()))
+                .pitch(toXfyunScale(getPitch()))
+                .build();
+    }
+
     private boolean sendRequest(String text, File file) throws Exception {
         CountDownLatch recognitionLatch = new CountDownLatch(1);
-        AtomicBoolean succeeded = new AtomicBoolean(false);
+        AtomicBoolean succeeded = new AtomicBoolean();
         try {
-            int xfyunSpeed = toXfyunScale(getSpeed());
-            int xfyunPitch = toXfyunScale(getPitch());
-
-            // 设置合成参数
-            TtsClient ttsClient = new TtsClient.Builder()
-                    .signature(appId, apiKey, apiSecret)
-                    .aue("lame")
-                    .vcn(getVoiceName())
-                    .speed(xfyunSpeed)
-                    .pitch(xfyunPitch)
-                    .build();
-            ttsClient.send(text, new AbstractTtsWebSocketListener() {
+            buildClient("lame").send(text, new AbstractTtsWebSocketListener() {
                 //返回格式为音频文件的二进制数组bytes
                 @Override
                 public void onSuccess(byte[] bytes) {
@@ -148,14 +138,7 @@ public class XfyunTtsService implements TtsService {
     }
 
 
-    /**
-     * 把本系统的语速/音调（0.5-2.0，1.0 为常速）非线性映射到讯飞的 0-100 刻度：
-     * 0.5→0、1.0→50（讯飞默认）、2.0→100。
-     * <p>
-     * 结果必须钳到 0-100 再交给 SDK：角色的语速/音调是用户自由填写的数值，
-     * 越界值算出来会是负数或大于 100，讯飞对超范围参数的行为未定义。
-     * 取值缺省时按常速处理，避免拆箱 NPE。
-     */
+    /** 将语速/音调（0.5-2.0，1.0 常速）映射到讯飞 0-100 刻度（0.5→0、1.0→50、2.0→100） */
     static int toXfyunScale(Double rate) {
         double value = rate == null ? 1.0d : rate;
         int scaled = value <= 1.0d

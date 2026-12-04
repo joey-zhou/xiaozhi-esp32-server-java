@@ -10,16 +10,10 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
 /**
- * 配置写前的拦截规则：换对象存储前的存量校验、删对话模型前的角色引用都要先查库才能判定，
- * 因此从 ConfigAppService 收口到这里，AppService 只管调用与事务边界。
- * <p>
- * {@code check} 开头的方法不满足就抛异常；{@code confirmed} 表示用户已确认切换对象存储，
- * 为 true 时跳过历史文件统计。
+ * 配置写前拦截规则：对象存储切换确认与角色绑定防删检查。
  */
 @Component
 public class ConfigChangePolicy {
-
-
 
     @Resource
     private StorageReferenceService storageReferenceService;

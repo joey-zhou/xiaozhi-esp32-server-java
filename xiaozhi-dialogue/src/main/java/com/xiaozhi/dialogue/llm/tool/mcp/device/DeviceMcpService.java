@@ -41,18 +41,15 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class DeviceMcpService {
 
-    /** 设备指令等待应答的上限（秒）。拍照识图等合法长指令会用满这个时间 */
-    @Value("${xiaozhi.mcp.device.request-timeout-seconds:30}")
-    private int mcpRequestTimeoutSeconds = 30;
+    /** 设备指令等待应答上限（秒），拍照识图等长指令会用满该时间 */
+    private static final int REQUEST_TIMEOUT_SECONDS = 30;
+    /** 会话上已注册的工具数达到这个上限后，设备再上报的 MCP 工具不再注册 */
+    private static final int MAX_TOOLS_COUNT = 32;
 
-    /**
-     * 同时在等设备应答的指令数上限，0 表示按 CPU 数推算。
-     * <p>
-     * ToolCallback.call() 是同步接口，Spring AI 把工具执行放在公共的 boundedElastic 上，
-     * 因此每等一条指令就占住那个池的一根线程，最长占满 {@code request-timeout-seconds}；
-     * 而 TTS 的流式下行订阅在同一个池上。这里用信号量把占用量卡死，
-     * 超出上限的指令直接告诉模型设备忙，不排队——排队只会把等待时间叠加到对话上。
-     */
+    @Value("${xiaozhi.mcp.device.request-timeout-seconds:" + REQUEST_TIMEOUT_SECONDS + "}")
+    private int mcpRequestTimeoutSeconds = REQUEST_TIMEOUT_SECONDS;
+
+    /** 同时等待设备应答的指令数上限（0 表示按 CPU 数推算），避免同步工具占满 boundedElastic 挤掉 TTS */
     @Value("${xiaozhi.mcp.device.max-concurrent-requests:0}")
     private int configuredMaxConcurrentRequests;
 
@@ -73,8 +70,8 @@ public class DeviceMcpService {
     @Resource
     private SessionManager sessionManager;
 
-    @Value("${xiaozhi.mcp.device.max-tools-count:32}")
-    private int maxToolsCount = 32;
+    @Value("${xiaozhi.mcp.device.max-tools-count:" + MAX_TOOLS_COUNT + "}")
+    private int maxToolsCount = MAX_TOOLS_COUNT;
 
     @PostConstruct
     void applyConfiguredConcurrencyLimit() {
@@ -206,19 +203,16 @@ public class DeviceMcpService {
         }
 
         List<Map<String, Object>> tools = (List<Map<String, Object>>) payloadResult.get("tools");
-        Object nextCursor = payloadResult.get("nextCursor");
         if (tools == null || tools.isEmpty()) {
             return collectedNames;
         }
 
-        int toolsCount = chatSession.getToolCallbacks().size();
-        int remaining = maxToolsCount - toolsCount;
+        int remaining = maxToolsCount - chatSession.getToolCallbacks().size();
         if (remaining <= 0) {
             log.warn("工具数已达上限({})，本页 {} 个工具全部丢弃 - SessionId: {}",
                     maxToolsCount, tools.size(), chatSession.getSessionId());
             return collectedNames;
         }
-        // 超出上限时只截断到剩余额度，尽量装下能装的部分，而不是整页丢弃
         boolean truncated = tools.size() > remaining;
         if (truncated) {
             log.warn("工具数超过上限({})，本页仅保留前 {} 个，丢弃 {} 个 - SessionId: {}",
@@ -226,57 +220,9 @@ public class DeviceMcpService {
             tools = tools.subList(0, remaining);
         }
 
-        // 按原名长度倒序构建 original -> sanitized 映射：
-        // 长名先替换能避免短名字是长名字子串时替换错位
-        // （例如 description 里同时存在 self.audio_speaker 和 self.audio_speaker.set_volume）
-        Map<String, String> nameMapping = new LinkedHashMap<>();
-        tools.stream()
-                .map(t -> (String) t.get("name"))
-                .filter(Objects::nonNull)
-                .sorted(Comparator.comparingInt(String::length).reversed())
-                .forEach(original -> nameMapping.put(original, sanitizeToolName(original)));
+        collectedNames.addAll(registerTools(chatSession, tools));
 
-        for (Map<String, Object> tool : tools) {
-            final String name = (String) tool.get("name");
-            String funcName = nameMapping.get(name);
-            // 同步替换 description 中出现的原始工具名，避免模型照描述文本输出未注册的原名
-            String funcDescription = sanitizeDescription((String) tool.get("description"), nameMapping);
-            Object inputSchema = tool.get("inputSchema");
-
-            ToolCallback toolCallback = FunctionToolCallback
-                    .builder(funcName, (Map<String, Object> params, ToolContext toolContext) -> {
-                        DeviceMcpMessage req = new DeviceMcpMessage();
-                        req.setSessionId(chatSession.getSessionId());
-                        DeviceMcpPayload reqPayload = new DeviceMcpPayload();
-                        reqPayload.setMethod("tools/call");
-                        reqPayload.setId(chatSession.getDeviceMcpHolder().getMcpRequestId());
-                        reqPayload.setParams(Map.of("name", name, "arguments", params));
-                        req.setPayload(reqPayload);
-
-                        McpCallResult callOutcome = call(chatSession, req);
-                        if (callOutcome.failed()) {
-                            return callOutcome.failureReason();
-                        }
-                        DeviceMcpMessage resp = callOutcome.response();
-                        log.debug("设备 MCP 工具调用返回: {} - SessionId: {}", resp, chatSession.getSessionId());
-                        Map<String, Object> callResult = resp.getPayload().getResult();
-                        if (callResult == null || isError(callResult)) {
-                            return deviceErrorMessage(resp);
-                        }
-                        return callResult.get("content");
-                    })
-                    .toolMetadata(ToolMetadata.builder().returnDirect(false).build())
-                    .description(funcDescription)
-                    .inputSchema(JsonUtil.toJson(inputSchema))
-                    .inputType(Map.class)
-                    .toolCallResultConverter(ToolCallStringResultConverter.INSTANCE)
-                    .build();
-
-            chatSession.getToolsSessionHolder().registerFunction(funcName, toolCallback);
-            collectedNames.add(name);
-        }
-
-        // 本页已经截断到上限，再取下一页也装不下，不必继续翻页
+        Object nextCursor = payloadResult.get("nextCursor");
         if (!truncated && nextCursor != null && !nextCursor.toString().isEmpty()) {
             chatSession.getDeviceMcpHolder().setMcpCursor(nextCursor.toString());
             collectedNames.addAll(sendToolsList(chatSession, null));
@@ -284,6 +230,60 @@ public class DeviceMcpService {
             chatSession.getDeviceMcpHolder().setMcpCursor(null);
         }
         return collectedNames;
+    }
+
+    /** 把一页设备工具注册成会话工具，返回原始工具名 */
+    private List<String> registerTools(ChatSession chatSession, List<Map<String, Object>> tools) {
+        // 按原名长度倒序映射，防止短名是长名子串时描述替换错位
+        Map<String, String> nameMapping = new LinkedHashMap<>();
+        tools.stream()
+                .map(t -> (String) t.get("name"))
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .forEach(original -> nameMapping.put(original, sanitizeToolName(original)));
+
+        List<String> names = new ArrayList<>();
+        for (Map<String, Object> tool : tools) {
+            String name = (String) tool.get("name");
+            String funcName = nameMapping.get(name);
+            String funcDescription = sanitizeDescription((String) tool.get("description"), nameMapping);
+
+            ToolCallback toolCallback = FunctionToolCallback
+                    .builder(funcName, (Map<String, Object> params, ToolContext toolContext) ->
+                            invokeDeviceTool(chatSession, name, params))
+                    .toolMetadata(ToolMetadata.builder().returnDirect(false).build())
+                    .description(funcDescription)
+                    .inputSchema(JsonUtil.toJson(tool.get("inputSchema")))
+                    .inputType(Map.class)
+                    .toolCallResultConverter(ToolCallStringResultConverter.INSTANCE)
+                    .build();
+
+            chatSession.getToolsSessionHolder().registerFunction(funcName, toolCallback);
+            names.add(name);
+        }
+        return names;
+    }
+
+    private Object invokeDeviceTool(ChatSession chatSession, String name, Map<String, Object> params) {
+        DeviceMcpMessage req = new DeviceMcpMessage();
+        req.setSessionId(chatSession.getSessionId());
+        DeviceMcpPayload reqPayload = new DeviceMcpPayload();
+        reqPayload.setMethod("tools/call");
+        reqPayload.setId(chatSession.getDeviceMcpHolder().getMcpRequestId());
+        reqPayload.setParams(Map.of("name", name, "arguments", params));
+        req.setPayload(reqPayload);
+
+        McpCallResult callOutcome = call(chatSession, req);
+        if (callOutcome.failed()) {
+            return callOutcome.failureReason();
+        }
+        DeviceMcpMessage resp = callOutcome.response();
+        log.debug("设备 MCP 工具调用返回: {} - SessionId: {}", resp, chatSession.getSessionId());
+        Map<String, Object> callResult = resp.getPayload().getResult();
+        if (callResult == null || isError(callResult)) {
+            return deviceErrorMessage(resp);
+        }
+        return callResult.get("content");
     }
 
     private void persistMcpList(ChatSession chatSession, List<String> toolNames) {
@@ -393,12 +393,10 @@ public class DeviceMcpService {
 
     public McpCallResult call(ChatSession chatSession, DeviceMcpMessage mcpMessage) {
         Long id = mcpMessage.getPayload().getId();
-        // 连接已断就不必等满超时，发送本身不抛异常，等下去只是白等
         if (!chatSession.isOpen()) {
             log.warn("连接已关闭，设备指令未下发，id: {} - SessionId: {}", id, chatSession.getSessionId());
             return new McpCallResult(null, "设备连接不可用，指令没有下发成功。请告诉用户设备当前无法控制");
         }
-        // 池子里已经有足够多的线程在等设备了，再压进来只会挤掉同一个池上的 TTS 下行
         if (!inFlightPermits.tryAcquire()) {
             log.warn("并发设备指令已达上限 {}，本次未下发，id: {} - SessionId: {}",
                     maxConcurrentRequests, id, chatSession.getSessionId());
@@ -407,7 +405,7 @@ public class DeviceMcpService {
         CompletableFuture<DeviceMcpMessage> future = new CompletableFuture<>();
         Map<Long, CompletableFuture<DeviceMcpMessage>> pendingRequests =
                 chatSession.getDeviceMcpHolder().getMcpPendingRequests();
-        // 先登记再发送，设备秒回时应答才有落点，否则会被丢弃并干等到超时
+        // 先登记再发送，防止设备秒回导致应答丢失
         pendingRequests.put(id, future);
 
         try {

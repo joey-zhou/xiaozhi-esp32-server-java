@@ -28,12 +28,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Opus 音频录制组件：将播放器发送给设备的 Opus 帧同时写入 OGG/Opus 文件。
- *
- * 通过组合模式注入 Player，替代原 PlayerWithOpusFile 的继承方式。
- * Player 在 sendOpusFrame/sendStart/sendStop 中回调本组件的对应方法。
- * <p>
- * 发帧在播放线程，打断时的收尾在识别回调线程，两边同时进来：文件相关的字段都由实例锁保护。
+ * Opus 回复录音组件：将播放器发送给设备的回复帧写入 OGG/Opus 文件并同步喂 AEC 参考。
+ * 停播或打断时在锁外关文件，再按会话串行键异步上传并回填消息。
  */
 @Slf4j
 public class OpusRecorder {
@@ -47,11 +43,9 @@ public class OpusRecorder {
     private String audioKey;
     private OpusFile opusFile;
     private Instant opusFileCreatedAt;
-    // Opus granule position 累加器（48kHz 采样单位）。末页 granule 决定解码器输出样本数（end-trim），
-    // 若不累加、恒为 0，符合规范的解码器（ffmpeg / 浏览器）会裁掉整段音频，表现为时长 0 / 只放末尾。
+    /** 48kHz 采样累加值；若恒为 0，符合规范的解码器会按 end-trim 裁成 0 时长 */
     private long granulePosition;
-    // 最近一个已收尾文件对应的助手消息。打断收尾后播放线程可能还会落下一帧，
-    // 不能为同一条消息重开文件，否则同一路径被截成一帧的残片、再以残片更新消息音频
+    /** 已收尾的助手消息时间戳，防止打断后在途残帧重开文件覆盖原录音 */
     private Instant closedCreatedAt;
 
     private Instant assistantMessageCreatedAt;
@@ -95,7 +89,7 @@ public class OpusRecorder {
         synchronized (this) {
             if (opusFile == null && assistantMessageCreatedAt != null
                     && !assistantMessageCreatedAt.equals(closedCreatedAt)) {
-                openOpusFile();
+                openOpusFileLocked();
             }
             if (opusFile != null) {
                 OpusAudioData audioData = new OpusAudioData(opusFrame);
@@ -129,8 +123,7 @@ public class OpusRecorder {
         closeOpusFile();
     }
 
-    /** 调用方持有实例锁 */
-    private void openOpusFile() {
+    private void openOpusFileLocked() {
         opusFileCreatedAt = assistantMessageCreatedAt;
         granulePosition = 0;
         DeviceBO device = session.getDevice();
@@ -139,19 +132,16 @@ public class OpusRecorder {
         try {
             Path file = runtimePathConfig.resolveStorageKey(audioKey);
             Files.createDirectories(file.getParent());
-            FileOutputStream fos = new FileOutputStream(file.toFile());
-            OpusInfo oi = new OpusInfo();
-            oi.setSampleRate(AudioUtils.SAMPLE_RATE);
-            oi.setNumChannels(AudioUtils.CHANNELS);
-            oi.setPreSkip(0);
-
-            OpusTags ot = new OpusTags();
-            ot.addComment("TITLE", "Xiaozhi TTS Audio");
-            ot.addComment("ARTIST", "Xiaozhi ESP32 Server");
-
-            opusFile = new OpusFile(fos, oi, ot);
-        } catch (IOException ex) {
-            log.error("无法创建Opus音频文件 - SessionId: {}", session.getSessionId(), ex);
+            OpusInfo info = new OpusInfo();
+            info.setSampleRate(AudioUtils.SAMPLE_RATE);
+            info.setNumChannels(AudioUtils.CHANNELS);
+            info.setPreSkip(0);
+            OpusTags tags = new OpusTags();
+            tags.addComment("TITLE", "Xiaozhi TTS Audio");
+            tags.addComment("ARTIST", "Xiaozhi ESP32 Server");
+            opusFile = new OpusFile(new FileOutputStream(file.toFile()), info, tags);
+        } catch (IOException e) {
+            log.error("无法创建Opus音频文件 - SessionId: {}", session.getSessionId(), e);
         }
     }
 

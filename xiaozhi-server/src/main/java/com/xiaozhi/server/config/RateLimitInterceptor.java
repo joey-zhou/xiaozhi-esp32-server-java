@@ -37,18 +37,7 @@ import java.util.Set;
 
 import lombok.extern.slf4j.Slf4j;
 /**
- * 登录限流拦截器
- * <p>
- * 对登录、注册、验证码、账号存在性查询、配置试拨、设备绑定、OTA 等端点按请求主体做频率限制，
- * 超出后返回 429 (Too Many Requests)。
- * <p>
- * 限流主体：已登录请求按用户 ID 计数，OTA 按 Device-Id 计数，其余按客户端 IP 计数；
- * 匿名的账号类端点再叠加一维「账号」（用户名/手机号/邮箱），两维任一超限即拒——
- * 只按 IP 挡不住换 IP 的分布式爆破，只按账号挡不住撞库。
- * 账号取自请求体，由 {@link AccountSubjectFilter} 提前解析并挂到请求属性上。
- * <p>
- * IP 取自 TCP 对端地址，只有配置了 {@code xiaozhi.security.trusted-proxies} 且对端命中可信网段时
- * 才解析 X-Forwarded-For——否则任意客户端改一个请求头就能换一个限流 key。
+ * 端点限流拦截器：已登录按用户 ID、OTA 按设备+IP、匿名认证端点按可信 IP+账号摘要限频，超限返回 429。
  */
 @Slf4j
 @Component

@@ -13,23 +13,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 装配带元数据前缀的 UserMessage。
- *
- * <p>输出格式：
- * <pre>
- * [2026-04-18T12:35:42][neutral] 西游记主角是谁?
- * </pre>
- *
- * <p>设计原则：
- * <ul>
- *   <li>元数据以 UserMessage 前缀形式送 LLM（非 System Prompt、非 Tool Call），
- *       System Prompt 保持稳定利于前缀 KV cache；每条历史消息自带时空属性。</li>
- *   <li>字段顺序固定：时间戳 → 情绪；任一缺省跳过对应方括号。</li>
- *   <li>时间戳无 key；情绪无 key（沿用 <code>[neutral]</code> 约定）。</li>
- * </ul>
- *
- * <p>System Prompt 里需有解读规则，见
- * {@link Conversation#roleSystemMessage(ConversationContext)}。
+ * 装配带元数据前缀的 UserMessage，顺序固定为 {@code [时间][情绪] 正文}，缺省项跳过。
+ * 元数据放在 UserMessage 前缀以保持 System Prompt 稳定，便于前缀缓存命中。
  */
 public final class UserMessageAssembler {
 
