@@ -6,6 +6,7 @@ import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
 import com.xiaozhi.ai.tool.session.ToolSession;
 import com.xiaozhi.ai.llm.tool.ToolCallStringResultConverter;
 import com.xiaozhi.ai.llm.tool.XiaozhiToolMetadata;
+import com.xiaozhi.dialogue.runtime.Persona;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -25,10 +26,11 @@ public class SessionExitFunction implements ToolsGlobalRegistry.GlobalFunction {
             .builder(TOOL_NAME, (Map<String, String> params, ToolContext toolContext) -> {
                 String sessionId = (String) toolContext.getContext().get(ToolSession.CONTEXT_SESSION_ID);
                 ChatSession chatSession = sessionManager.getSession(sessionId);
-                if (chatSession == null || chatSession.getPlayer() == null) {
+                Persona persona = chatSession == null ? null : chatSession.getPersona();
+                if (persona == null) {
                     return "好的，再见！";
                 }
-                chatSession.getPlayer().setFunctionAfterChat(()->sessionManager.closeSession(chatSession));
+                persona.endAfterReply();
                 String sayGoodbye = params.get("sayGoodbye");
                 if(sayGoodbye == null || sayGoodbye.trim().isEmpty()){
                     sayGoodbye = "好的，再见！期待下次聊天哦！";

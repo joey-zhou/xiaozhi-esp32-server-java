@@ -81,10 +81,9 @@ class DialogueServiceAudioGateTest {
     }
 
     @Test
-    void audioIsIgnoredWhilePlayerHasPendingFunction() {
+    void audioIsIgnoredDuringFarewell() {
         // 告别语播放中，再收音会让会话关不掉
-        when(player.getFunctionAfterChat()).thenReturn(() -> {
-        });
+        session.getDialogueContext().beginFarewell();
 
         dialogueService.processAudioData(session, opusFrame());
 

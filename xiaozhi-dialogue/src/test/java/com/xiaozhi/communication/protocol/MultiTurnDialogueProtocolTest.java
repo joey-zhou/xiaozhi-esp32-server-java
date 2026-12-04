@@ -180,9 +180,9 @@ class MultiTurnDialogueProtocolTest {
                 .isEqualTo(ProtocolTestHarness.GOODBYE_TEXT);
         // 退出意图走关键词快路径，一个字都不进 LLM
         verify(chatModel, never()).stream(any(Prompt.class));
-        assertThat(session.getPlayer().getFunctionAfterChat()).isNotNull();
+        assertThat(session.getDialogueContext().isInFarewell()).isTrue();
 
-        // 告别语播放期间的 listen 被 functionAfterChat 守卫挡掉：模式与 VAD 断句方式都不该被改
+        // 告别语播放期间的 listen 被告别闸门挡掉：模式与 VAD 断句方式都不该被改
         device.listenStart(ListenMode.MANUAL);
         assertThat(session.getMode()).isEqualTo(ListenMode.AUTO);
         assertThat(harness.vad().autoSegmentOf(session.getSessionId())).isTrue();

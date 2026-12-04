@@ -586,9 +586,27 @@ public class Persona {
         if (session == null || !session.isAudioChannelOpen()){
             return ;
         }
-        // 播完关会话；收尾（打断在途轮次、flush）由 closeSession 里的 PersonaCleanup 做
-        player.setFunctionAfterChat(() -> sessionManager.closeSession(session));
+        endAfterReply(session);
         // 直接合成，不过 LLM
         synthesizer.synthesize(farewell);
+    }
+
+    /** 这一轮说完就关会话，退出工具用它；告别期间只放行打断、goodbye 与设备 MCP 应答 */
+    public void endAfterReply() {
+        ChatSession session = getSession();
+        if (session != null) {
+            endAfterReply(session);
+        }
+    }
+
+    private void endAfterReply(ChatSession session) {
+        DialogueContext context = session.getDialogueContext();
+        context.beginFarewell();
+        // 播完或被打断时关会话；收尾（打断在途轮次、flush）由 closeSession 里的 PersonaCleanup 做
+        player.setFunctionAfterChat(() -> {
+            if (context.claimFarewellClose()) {
+                sessionManager.closeSession(session);
+            }
+        });
     }
 }

@@ -33,14 +33,8 @@ import lombok.extern.slf4j.Slf4j;
  * 后期可以考虑 通过Composite的模式支持更多 需要播放的音频格式类型。播放器应该是有与终端设备约定的格式的。
  * TODO 所以 后续重构方向应该是将这个播放器做成 针对不同的格式的 播放器。
  *
- * setCloseAfterChat，只来源于两处，
- * @see com.xiaozhi.dialogue.llm.tool.function.SessionExitFunction
- * @see Persona#sendFarewell(String)
- * 在SessionExitFunction工作时，这个工具是找不到Player的，即使在ChatSession里也可能是没有被初始化的Player实例的。
- * SessionExitFunction 正常返回一个GoodbyeMessage给到 DialogueService, 然后由DialogueService处理语音合成及播放。
- * sendFarewell 有两个调用方：用户说再见走 DialogueService 的告别语，空闲超时走 checkInactiveSessions 的超时提示语。
+ * 停播后的一次性回调（functionAfterChat）只由 Persona 的告别入口设置，播放包之外不读写它。
  *
- * @see com.xiaozhi.dialogue.event.ChatAbortedEvent
  * 用户真正关心的是从说完话到开始播音的时间间隔。不是TTS的生成时间。所以Player需要有一个Instant。
  *
  * 问：是否需要实现Runnable接口？
@@ -59,7 +53,7 @@ public abstract class Player {
      */
     private volatile boolean toolCalling = false;
     /**
-     * 当前语音发送完毕后，执行的回调（如关闭session）
+     * 下一次停播（播完或被打断）后执行一次的回调，告别用它关会话
      */
     private volatile Runnable functionAfterChat = null;
     /**

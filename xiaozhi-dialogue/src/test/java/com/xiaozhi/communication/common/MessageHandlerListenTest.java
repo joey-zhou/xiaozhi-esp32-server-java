@@ -1,7 +1,10 @@
 package com.xiaozhi.communication.common;
 
 import com.xiaozhi.communication.domain.AbortMessage;
+import com.xiaozhi.communication.domain.DeviceMcpMessage;
+import com.xiaozhi.communication.domain.GoodbyeMessage;
 import com.xiaozhi.communication.domain.ListenMessage;
+import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpPayload;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.event.AbortReason;
@@ -20,6 +23,8 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -127,10 +132,8 @@ class MessageHandlerListenTest {
     }
 
     @Test
-    void listenIsIgnoredWhilePlayerHasPendingFunction() {
-        // 告别语等收尾回调播放中，listen 一律丢弃
-        when(player.getFunctionAfterChat()).thenReturn(() -> {
-        });
+    void listenIsIgnoredDuringFarewell() {
+        session.getDialogueContext().beginFarewell();
 
         messageHandler.handleMessage(listen(ListenState.START, ListenMode.AUTO), SESSION_ID);
 
@@ -215,6 +218,27 @@ class MessageHandlerListenTest {
         messageHandler.handleMessage(abort, SESSION_ID);
 
         verify(dialogueService).abortDialogue(session, AbortReason.DEVICE_ABORT);
+    }
+
+    /** 告别中只放行打断、goodbye 与设备 MCP 应答 */
+    @Test
+    void farewellLetsAbortGoodbyeAndMcpResponsesThrough() {
+        session.getDialogueContext().beginFarewell();
+        lenient().when(springSession.isOpen()).thenReturn(true);
+        CompletableFuture<DeviceMcpMessage> pending = new CompletableFuture<>();
+        session.getDeviceMcpHolder().getMcpPendingRequests().put(7L, pending);
+        DeviceMcpMessage response = new DeviceMcpMessage();
+        DeviceMcpPayload payload = new DeviceMcpPayload();
+        payload.setId(7L);
+        response.setPayload(payload);
+
+        messageHandler.handleMessage(new AbortMessage(), SESSION_ID);
+        messageHandler.handleMessage(response, SESSION_ID);
+        messageHandler.handleMessage(new GoodbyeMessage(), SESSION_ID);
+
+        verify(dialogueService).abortDialogue(session, AbortReason.DEVICE_ABORT);
+        assertThat(pending).isCompletedWithValue(response);
+        verify(sessionManager).closeSession(session);
     }
 
     private static ListenMessage listen(ListenState state, ListenMode mode) {

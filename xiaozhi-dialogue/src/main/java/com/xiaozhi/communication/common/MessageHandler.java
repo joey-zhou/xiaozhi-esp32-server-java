@@ -364,12 +364,6 @@ public class MessageHandler {
         String sessionId = chatSession.getSessionId();
         log.debug("收到listen消息, State: {}, Mode: {} - SessionId: {}", message.getState(), message.getMode(), sessionId);
 
-        // 会话标记为即将关闭时忽略listen消息；还没有播放器时按没有待执行回调处理
-        Player player = chatSession.getPlayer();
-        if (player != null && player.getFunctionAfterChat() != null) {
-            return;
-        }
-
         // stop 消息不带 mode，无条件赋值会把本轮模式抹成 null
         if (message.getMode() != null) {
             chatSession.setMode(message.getMode());
@@ -406,7 +400,7 @@ public class MessageHandler {
             case ListenState.TEXT:
                 // 检测聊天文本输入 — 确保 AEC 在 TTS 开始前已初始化
                 if (aecService != null) aecService.initSession(sessionId);
-                if (player != null ) {
+                if (chatSession.getPlayer() != null) {
                     dialogueService.abortDialogue(chatSession, AbortReason.TEXT_INPUT);
                 }
                 // 回执按序留在读线程上发出；建 Persona 与启动 LLM 要走工具路由的 embedding、
@@ -490,6 +484,11 @@ public class MessageHandler {
     public void handleMessage(Message msg, String sessionId) {
         var chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null) {
+            return;
+        }
+        // 告别语播放中只放行打断、goodbye 与设备 MCP 应答
+        if (chatSession.getDialogueContext().isInFarewell()
+                && !(msg instanceof AbortMessage || msg instanceof GoodbyeMessage || msg instanceof DeviceMcpMessage)) {
             return;
         }
         switch (msg) {

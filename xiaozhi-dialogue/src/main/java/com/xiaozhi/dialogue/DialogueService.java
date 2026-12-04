@@ -124,9 +124,8 @@ public class DialogueService{
         String sessionId = session.getSessionId();
 
         try {
-            // 如果播放器正在执行后续回调（如告别语播放中），忽略音频数据
-            Player player = session.getPlayer();
-            if (player != null && player.getFunctionAfterChat() != null) {
+            // 告别语播放中不再收音
+            if (session.getDialogueContext().isInFarewell()) {
                 return;
             }
 

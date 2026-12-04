@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
@@ -74,6 +75,10 @@ public class DialogueContext {
 
     /** 连续识别失败的次数，识别成功一次就清零 */
     private final AtomicInteger consecutiveSttFailures = new AtomicInteger();
+
+    /** 告别中：这一轮说完就关会话，期间报文与上行音频由闸门挡住 */
+    @Getter(AccessLevel.NONE)
+    private final AtomicBoolean farewell = new AtomicBoolean();
 
     /**
      * 当前对话轮次标识，复用 toolContext 中已有的 conversationTimestamp。
@@ -202,6 +207,25 @@ public class DialogueContext {
 
     public void recordSttSuccess() {
         consecutiveSttFailures.set(0);
+    }
+
+    /** 只由 Persona 的告别入口调用 */
+    public void beginFarewell() {
+        farewell.set(true);
+    }
+
+    public boolean isInFarewell() {
+        return farewell.get();
+    }
+
+    /** 设备重新 hello，告别作罢；已经挂在播放器上的收尾回调随之落空 */
+    public void cancelFarewell() {
+        farewell.set(false);
+    }
+
+    /** 告别播完或被打断时领取关会话的权利，已作罢或已领过的返回 false */
+    public boolean claimFarewellClose() {
+        return farewell.compareAndSet(true, false);
     }
 
     public synchronized boolean isFunctionCalled() {

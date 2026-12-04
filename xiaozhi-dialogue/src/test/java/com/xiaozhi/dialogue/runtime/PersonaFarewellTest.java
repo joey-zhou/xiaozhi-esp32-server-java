@@ -1,6 +1,7 @@
 package com.xiaozhi.dialogue.runtime;
 
 import com.xiaozhi.ai.llm.memory.Conversation;
+import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.playback.Player;
@@ -85,6 +86,44 @@ class PersonaFarewellTest {
 
         verify(synthesizer, never()).synthesize(anyString());
         verify(player, never()).setFunctionAfterChat(any());
+    }
+
+    @Test
+    void farewellClosesTheSessionOnceItHasBeenSpoken() {
+        persona.sendFarewell(GOODBYE_TEXT);
+        assertThat(session.getDialogueContext().isInFarewell()).isTrue();
+
+        afterPlayback().run();
+
+        verify(sessionManager).closeSession(session);
+        assertThat(session.getDialogueContext().isInFarewell()).isFalse();
+    }
+
+    /** 重新 hello 时告别作罢，挂在播放器上的收尾回调落空，不能把新一段对话关掉 */
+    @Test
+    void cancelledFarewellLeavesTheSessionOpen() {
+        persona.sendFarewell(TIMEOUT_TEXT);
+        session.getDialogueContext().cancelFarewell();
+
+        afterPlayback().run();
+
+        verify(sessionManager, never()).closeSession(any(ChatSession.class));
+    }
+
+    /** 退出工具：本轮的回复就是告别语，只挂上播完即关 */
+    @Test
+    void endingAfterTheReplySpeaksNothingItself() {
+        persona.endAfterReply();
+
+        assertThat(session.getDialogueContext().isInFarewell()).isTrue();
+        verify(synthesizer, never()).synthesize(anyString());
+        verify(player).setFunctionAfterChat(any());
+    }
+
+    private Runnable afterPlayback() {
+        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
+        verify(player).setFunctionAfterChat(callback.capture());
+        return callback.getValue();
     }
 
     private String synthesized() {
