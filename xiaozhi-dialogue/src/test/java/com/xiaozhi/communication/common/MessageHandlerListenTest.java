@@ -10,6 +10,7 @@ import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,7 +77,7 @@ class MessageHandlerListenTest {
 
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
         session = new WebSocketSession(springSession);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePlayer(() -> player);
         lenient().when(sessionManager.getSession(SESSION_ID)).thenReturn(session);
     }
 
@@ -138,11 +139,11 @@ class MessageHandlerListenTest {
         verify(vadService, never()).initSession(any(), anyBoolean());
     }
 
-    // Player 尚未创建（设备未绑定、MQTT 早到的 listen）或已被告别流程清空时，
+    // Player 尚未创建（设备未绑定或连接初期早到的 listen）时，
     // 视同没有待执行回调继续按 state 处理，不能抛异常打爆消息处理线程
     @Test
     void listenBeforePlayerCreatedStillStartsListening() {
-        session.setPlayer(null);
+        session.setDialogueContext(new DialogueContext());
 
         messageHandler.handleMessage(listen(ListenState.START, ListenMode.AUTO), SESSION_ID);
 
@@ -151,10 +152,10 @@ class MessageHandlerListenTest {
         verify(vadService).initSession(SESSION_ID, true);
     }
 
-    // 告别语播完清空 player 之后设备再唤醒，唤醒词要照常送进对话链路
+    // 还没有播放器时设备唤醒，唤醒词要照常送进对话链路
     @Test
-    void wakeWordAfterGoodbyeClearedPlayerIsStillHandled() {
-        session.setPlayer(null);
+    void wakeWordBeforePlayerCreatedIsStillHandled() {
+        session.setDialogueContext(new DialogueContext());
         ListenMessage message = listen(ListenState.DETECT, null);
         message.setText("小智小智");
 

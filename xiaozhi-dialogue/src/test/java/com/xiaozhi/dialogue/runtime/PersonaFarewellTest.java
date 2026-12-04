@@ -56,8 +56,8 @@ class PersonaFarewellTest {
                 .player(player)
                 .conversation(Conversation.of("device", 1, SESSION_ID, "role", 1))
                 .build();
-        session.setPersona(persona);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePersona(() -> persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
     }
 
     @Test

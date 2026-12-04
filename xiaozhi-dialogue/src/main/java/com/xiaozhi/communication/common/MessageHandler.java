@@ -16,8 +16,6 @@ import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.ai.stt.SttResult;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.ai.llm.factory.ChatModelFactory;
-import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
-import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.dialogue.llm.tool.device.IotService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.playback.Player;
@@ -71,9 +69,6 @@ public class MessageHandler {
 
     @Resource
     private ChatModelFactory chatModelFactory;
-
-    @Resource
-    private ToolsGlobalRegistry toolsGlobalRegistry;
 
     @Resource
     private RoleService roleService;
@@ -146,12 +141,8 @@ public class MessageHandler {
     private void initializeBoundDevice(ChatSession chatSession, DeviceBO device) {
         String deviceId = device.getDeviceId();
         String sessionId = chatSession.getSessionId();
-        
-        //这里需要放在虚拟线程外
-        ToolsSessionHolder toolsSessionHolder = new ToolsSessionHolder(chatSession.getSessionId(),
-                device, toolsGlobalRegistry);
-        chatSession.setToolsSessionHolder(toolsSessionHolder);
-        // 从缓存/数据库获取角色描述。device
+
+        // 连接建立时就同步建好：hello 之后设备 MCP 初始化要往 Persona 装配时建的工具持有者里注册
         RoleBO role = roleService.getBO(device.getRoleId());
         if (role == null) {
             throw new IllegalStateException("角色不存在");
@@ -373,7 +364,7 @@ public class MessageHandler {
         String sessionId = chatSession.getSessionId();
         log.debug("收到listen消息, State: {}, Mode: {} - SessionId: {}", message.getState(), message.getMode(), sessionId);
 
-        // 会话标记为即将关闭时忽略listen消息；player 已被告别流程清空时按没有待执行回调处理
+        // 会话标记为即将关闭时忽略listen消息；还没有播放器时按没有待执行回调处理
         Player player = chatSession.getPlayer();
         if (player != null && player.getFunctionAfterChat() != null) {
             return;
@@ -425,7 +416,6 @@ public class MessageHandler {
                 log.info("收到文字输入: \"{}\" - SessionId: {}", message.getText(), sessionId);
                 Thread.startVirtualThread(() -> {
                     try {
-                        personaFactory.buildPersona(chatSession);
                         dialogueService.handleText(chatSession, SttResult.textOnly(message.getText()));
                     } catch (Exception e) {
                         log.error("处理聊天文字输入失败 - SessionId: {}", sessionId, e);

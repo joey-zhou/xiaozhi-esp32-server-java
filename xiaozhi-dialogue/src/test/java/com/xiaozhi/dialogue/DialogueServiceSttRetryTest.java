@@ -10,6 +10,7 @@ import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.audio.VadService;
+import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.communication.common.DeviceState;
@@ -82,6 +83,9 @@ class DialogueServiceSttRetryTest {
     @Spy
     private RuntimePathConfig runtimePathConfig = new RuntimePathConfig();
 
+    @Mock
+    private PersonaFactory personaFactory;
+
     @InjectMocks
     private DialogueService dialogueService;
 
@@ -98,10 +102,12 @@ class DialogueServiceSttRetryTest {
         runtimePathConfig.setDataDir(tempDir.toString());
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
         session = spy(new WebSocketSession(springSession));
+        // 照工厂的快路径：会话上已有 Persona 就用它
+        lenient().when(personaFactory.buildPersona(session)).thenAnswer(invocation -> session.getPersona());
         session.setDevice(boundDevice());
         session.setMode(ListenMode.AUTO);
-        session.setPersona(persona);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePersona(() -> persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
         lenient().when(persona.getSttService()).thenReturn(sttService);
         lenient().when(persona.getPlayer()).thenReturn(player);
     }

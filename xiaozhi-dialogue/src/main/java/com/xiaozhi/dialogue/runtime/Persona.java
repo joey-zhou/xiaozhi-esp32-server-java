@@ -586,16 +586,8 @@ public class Persona {
         if (session == null || !session.isAudioChannelOpen()){
             return ;
         }
-        player.setFunctionAfterChat(() -> {
-            session.setPersona(null);
-            session.setPlayer(null);
-            conversation.flush();
-            if (sessionManager != null) {
-                sessionManager.closeSession(session);
-            } else {
-                session.close();
-            }
-        });
+        // 播完关会话；收尾（打断在途轮次、flush）由 closeSession 里的 PersonaCleanup 做
+        player.setFunctionAfterChat(() -> sessionManager.closeSession(session));
         // 直接合成，不过 LLM
         synthesizer.synthesize(farewell);
     }

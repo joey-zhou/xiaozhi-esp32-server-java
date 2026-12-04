@@ -6,7 +6,7 @@ import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.ai.llm.memory.Conversation;
 import com.xiaozhi.ai.llm.service.AddresseeClassifier;
 import com.xiaozhi.dialogue.runtime.IntentService;
-import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
+import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.ai.tts.TtsServiceFactory;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.common.model.bo.DeviceBO;
@@ -60,6 +60,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -139,7 +140,6 @@ class ProtocolTestHarness {
     private final IotService iotService = mock(IotService.class);
     private final TtsServiceFactory ttsServiceFactory = mock(TtsServiceFactory.class);
     private final ChatModelFactory chatModelFactory = mock(ChatModelFactory.class);
-    private final ToolsGlobalRegistry toolsGlobalRegistry = mock(ToolsGlobalRegistry.class);
     private final PersonaFactory personaFactory = mock(PersonaFactory.class);
     private final DeviceMcpService deviceMcpService = mock(DeviceMcpService.class);
     private final StorageServiceFactory storageServiceFactory = mock(StorageServiceFactory.class);
@@ -171,7 +171,7 @@ class ProtocolTestHarness {
         runtimePathConfig.setDataDir(dataDir.toString());
         inject(sessionManager,
                 "applicationContext", eventBus.applicationContext(),
-                "deviceWriter", deviceWriter,
+                "deviceService", deviceService,
                 "deviceRegistry", deviceRegistry,
                 "instanceIdHolder", instanceIdHolder,
                 "vadService", vadService,
@@ -205,7 +205,6 @@ class ProtocolTestHarness {
                 "ttsFactory", ttsServiceFactory,
                 "personaFactory", personaFactory,
                 "chatModelFactory", chatModelFactory,
-                "toolsGlobalRegistry", toolsGlobalRegistry,
                 "roleService", roleService,
                 "messageService", messageSender,
                 "aecService", aecService,
@@ -234,6 +233,13 @@ class ProtocolTestHarness {
     }
 
     private void stubDefaults() {
+        // 会话注册表经 DeviceService 写设备状态，记到同一个写端口上，用例按它断言
+        lenient().doAnswer(invocation -> {
+            deviceWriter.updateState(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(deviceService).updateState(anyString(), anyString());
+        lenient().when(deviceService.batchUpdateState(any(), anyString())).thenAnswer(invocation ->
+                deviceWriter.batchUpdateState(invocation.getArgument(0), invocation.getArgument(1)));
         lenient().when(deviceService.getBO(anyString()))
                 .thenAnswer(invocation -> deviceProfiles.get(invocation.<String>getArgument(0)));
         lenient().when(roleService.getBO(any()))
@@ -245,10 +251,7 @@ class ProtocolTestHarness {
         // 照工厂的语义：会话还没有播放器就建一个（开播前就到的打断要用）
         lenient().when(personaFactory.playerOf(any(ChatSession.class))).thenAnswer(invocation -> {
             ChatSession session = invocation.getArgument(0);
-            if (session.getPlayer() == null) {
-                session.setPlayer(new ScheduledPlayer(session, messageSender));
-            }
-            return session.getPlayer();
+            return session.getDialogueContext().ensurePlayer(() -> new ScheduledPlayer(session, messageSender));
         });
         // 按本地存储的语义读取：存储键落在 data-dir 下，读不到返回 null
         lenient().when(storageServiceFactory.downloadFrom(anyString())).thenAnswer(invocation -> {
@@ -266,20 +269,27 @@ class ProtocolTestHarness {
      * flush 与 clear 落到 {@code compact} 的 summarizer 判空处直接返回，不出网也不落库。
      */
     private Persona buildPersona(ChatSession session) {
-        if (session.getPersona() != null) {
-            return session.getPersona();
-        }
-        Player player = session.getPlayer();
-        if (player == null) {
-            player = new ScheduledPlayer(session, messageSender);
-            player.setOpusRecorder(new OpusRecorder(session, messageService, aecService, storageServiceFactory,
+        return session.getDialogueContext().ensurePersona(() -> assemblePersona(session));
+    }
+
+    /** 照工厂的装配顺序：工具持有者先于 Persona 建好，Persona 每轮从它取工具 */
+    static void installToolsSessionHolder(ChatSession session) {
+        session.getDialogueContext().ensureToolsSessionHolder(
+                () -> new ToolsSessionHolder(session.getSessionId(), session.getDevice(), null));
+    }
+
+    private Persona assemblePersona(ChatSession session) {
+        installToolsSessionHolder(session);
+        Player player = session.getDialogueContext().ensurePlayer(() -> {
+            Player created = new ScheduledPlayer(session, messageSender);
+            created.setOpusRecorder(new OpusRecorder(session, messageService, aecService, storageServiceFactory,
                     runtimePathConfig));
-            session.setPlayer(player);
-        }
+            return created;
+        });
         DeviceBO device = session.getDevice();
         RoleBO role = device != null && device.getRoleId() != null
                 ? roleProfiles.get(device.getRoleId()) : defaultRole();
-        Persona persona = Persona.builder()
+        return Persona.builder()
                 .sessionManager(sessionManager)
                 .sessionId(session.getSessionId())
                 .conversation(Conversation.of(
@@ -291,8 +301,6 @@ class ProtocolTestHarness {
                 .sttService(sttService)
                 .player(player)
                 .build();
-        session.setPersona(persona);
-        return persona;
     }
 
     // ========== 设备编排 ==========

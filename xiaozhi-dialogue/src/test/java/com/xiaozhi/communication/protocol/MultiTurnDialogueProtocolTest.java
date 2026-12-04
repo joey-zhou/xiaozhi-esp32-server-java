@@ -198,9 +198,7 @@ class MultiTurnDialogueProtocolTest {
         assertThat(flow.get(flow.size() - 1)).isEqualTo("tts:stop");
         assertThat(device.transport().closeStatus()).isNotNull();
         assertThat(harness.sessionManager().getSession(session.getSessionId())).isNull();
-        // functionAfterChat 的收尾：Persona、Player、历史一并释放
-        assertThat(session.getPersona()).isNull();
-        assertThat(session.getPlayer()).isNull();
+        // 退出意图不过模型，也不进历史
         assertThat(conversation.rawMessages()).isEmpty();
     }
 
@@ -368,26 +366,24 @@ class MultiTurnDialogueProtocolTest {
      * AEC 参考，挂上只会往磁盘写 ogg。
      */
     private Persona buildPersona(ChatSession chatSession) {
-        if (chatSession.getPersona() != null) {
-            return chatSession.getPersona();
-        }
-        Player player = new ScheduledPlayer(chatSession, harness.messageSender());
-        chatSession.setPlayer(player);
-        synthesizer = new GatedSynthesizer(chatSession, player);
-        conversation = Conversation.of(chatSession.getDevice().getDeviceId(), 1,
-                chatSession.getSessionId(), "协议测试角色", 1);
-        Persona persona = Persona.builder()
-                .sessionManager(harness.sessionManager())
-                .sessionId(chatSession.getSessionId())
-                .listener(personaListener)
-                .sttService(harness.stt())
-                .chatModel(chatModel)
-                .synthesizer(synthesizer)
-                .player(player)
-                .conversation(conversation)
-                .build();
-        chatSession.setPersona(persona);
-        return persona;
+        return chatSession.getDialogueContext().ensurePersona(() -> {
+            ProtocolTestHarness.installToolsSessionHolder(chatSession);
+            Player player = chatSession.getDialogueContext().ensurePlayer(
+                    () -> new ScheduledPlayer(chatSession, harness.messageSender()));
+            synthesizer = new GatedSynthesizer(chatSession, player);
+            conversation = Conversation.of(chatSession.getDevice().getDeviceId(), 1,
+                    chatSession.getSessionId(), "协议测试角色", 1);
+            return Persona.builder()
+                    .sessionManager(harness.sessionManager())
+                    .sessionId(chatSession.getSessionId())
+                    .listener(personaListener)
+                    .sttService(harness.stt())
+                    .chatModel(chatModel)
+                    .synthesizer(synthesizer)
+                    .player(player)
+                    .conversation(conversation)
+                    .build();
+        });
     }
 
     /**

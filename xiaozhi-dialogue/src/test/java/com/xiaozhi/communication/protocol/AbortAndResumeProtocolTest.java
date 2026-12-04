@@ -9,6 +9,7 @@ import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import com.xiaozhi.dialogue.runtime.DialogueTurn;
+import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.dialogue.runtime.PersonaListener;
 import com.xiaozhi.communication.common.DeviceState;
@@ -279,9 +280,8 @@ class AbortAndResumeProtocolTest {
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
         assertThat(device.transport().binaryFrames()).isEmpty();
 
-        // 播放器与 Persona 都还没建起来（超时告别收尾后也是这个状态）时的 abort
-        session.setPlayer(null);
-        session.setPersona(null);
+        // 播放器与 Persona 都还没建起来时的 abort
+        session.setDialogueContext(new DialogueContext());
         session.transitionTo(DeviceState.IDLE);
         device.abort("wake_word_detected");
 
@@ -311,7 +311,8 @@ class AbortAndResumeProtocolTest {
                 .conversation(conversation)
                 .listener(personaListener)
                 .build();
-        session.setPersona(persona);
+        session.getDialogueContext().takePersona();
+        session.getDialogueContext().ensurePersona(() -> persona);
         return persona;
     }
 

@@ -59,8 +59,8 @@ class FaultNotifierTest {
         lenient().when(springSession.getId()).thenReturn("s-1");
         lenient().when(springSession.isOpen()).thenReturn(true);
         session = new WebSocketSession(springSession);
-        session.setPlayer(player);
-        session.setPersona(persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
+        session.getDialogueContext().ensurePersona(() -> persona);
     }
 
     @AfterEach
@@ -106,7 +106,7 @@ class FaultNotifierTest {
     /** 会话没建起来就没有角色，只能用默认音色说 */
     @Test
     void sessionWithoutAPersonaUsesTheDefaultVoice() {
-        session.setPersona(null);
+        session.getDialogueContext().takePersona();
         when(ttsFactory.getDefaultTtsService()).thenReturn(defaultTts);
 
         assertThat(notifier.onSessionUnavailable(session)).isTrue();
@@ -144,7 +144,8 @@ class FaultNotifierTest {
 
     @Test
     void sessionWithoutAPlayerIsLeftAlone() {
-        session.setPlayer(null);
+        session.setDialogueContext(new DialogueContext());
+        session.getDialogueContext().ensurePersona(() -> persona);
 
         assertThat(notifier.onSttFailed(session)).isFalse();
 

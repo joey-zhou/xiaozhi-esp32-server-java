@@ -7,7 +7,6 @@ import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
-import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.ai.stt.SttServiceFactory;
 import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.ai.tts.TtsServiceFactory;
@@ -18,7 +17,6 @@ import com.xiaozhi.common.model.bo.SessionCloseBO;
 import com.xiaozhi.storage.service.StorageServiceFactory;
 import com.xiaozhi.config.service.ConfigService;
 import com.xiaozhi.role.service.RoleService;
-import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.utils.JsonUtil;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -70,9 +68,6 @@ public class RedisSubscriber {
 
     @Resource
     private ConfigService configService;
-
-    @Resource
-    private DeviceService deviceService;
 
     @Resource
     private PersonaFactory personaFactory;
@@ -163,34 +158,18 @@ public class RedisSubscriber {
     }
 
     /**
-     * 设备角色变更：清理 Persona，下次唤醒时重新构建
+     * 设备换了角色：刷新设备快照、摘下旧 Persona，下一句按新角色建
      */
     public void onRoleChanged(String deviceId) {
         ChatSession session = sessionManager.getSessionByDeviceId(deviceId);
         if (session != null) {
-            // 先从 DB 刷新 device（含新 roleId），否则重建 Persona 时仍用旧角色
-            DeviceBO freshDevice = deviceService.getBO(deviceId);
-            if (freshDevice != null) {
-                freshDevice.setSessionId(session.getSessionId());
-                session.setDevice(freshDevice);
-                RoleBO role = roleService.getBO(freshDevice.getRoleId());
-                if (role != null) {
-                    session.setInactiveTimeoutSeconds(role.getInactiveTimeoutSeconds() != null
-                            ? role.getInactiveTimeoutSeconds() : RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS);
-                }
-            }
-            Persona persona = session.getPersona();
-            if (persona != null) {
-                // 旧角色的对话到此结束，剩下的压成摘要
-                persona.getConversation().flush();
-                session.setPersona(null);
-            }
-            log.info("已清理设备 Persona（来自跨实例广播） - deviceId: {}", deviceId);
+            personaFactory.switchRole(session);
+            log.info("设备已换角色（来自跨实例广播） - deviceId: {}", deviceId);
         }
     }
 
     /**
-     * 角色属性变更（如音色、VAD 阈值）：遍历本实例 session，清理使用该角色的 Persona 并刷新 VAD 阈值快照。
+     * 角色属性变更（如音色、VAD 阈值）：本实例用着这个角色的会话摘下 Persona、刷新 VAD 阈值快照。
      * VAD 阈值是 initSession 时取的快照，不在这里刷新就要等下一次 listen/start 才生效。
      */
     public void onRoleUpdated(String message) {
@@ -201,21 +180,13 @@ public class RedisSubscriber {
             for (ChatSession session : sessionManager.getAllSessions()) {
                 DeviceBO device = session.getDevice();
                 if (device != null && roleId.equals(device.getRoleId())) {
-                    if (updatedRole != null) {
-                        session.setInactiveTimeoutSeconds(updatedRole.getInactiveTimeoutSeconds() != null
-                                ? updatedRole.getInactiveTimeoutSeconds() : RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS);
-                    }
-                    Persona persona = session.getPersona();
-                    if (persona != null) {
-                        persona.getConversation().clear();
-                        session.setPersona(null);
-                        count++;
-                    }
+                    personaFactory.reloadRole(session, updatedRole);
                     vadService.refreshRoleThresholds(session.getSessionId());
+                    count++;
                 }
             }
             if (count > 0) {
-                log.info("角色属性变更，已清理 {} 个 Persona（roleId: {}）", count, roleId);
+                log.info("角色属性变更，{} 个在线会话下一句按新配置重建（roleId: {}）", count, roleId);
             }
         } catch (Exception e) {
             log.error("处理 roleUpdated 广播失败", e);
@@ -240,8 +211,7 @@ public class RedisSubscriber {
     }
 
     /**
-     * 摘要删了：该设备正在用这个角色的话，丢掉会话手里的记忆快照，下一轮从库里重建。
-     * 用 discard 不用 flush：flush 会把带着已删内容的上下文再压成摘要写回去
+     * 摘要删了：该设备正在用这个角色的话，丢掉会话手里的记忆快照，下一轮从库里重建
      */
     public void onMemoryDeleted(String message) {
         MemoryScopeBO scope = JsonUtil.fromJson(message, MemoryScopeBO.class);
@@ -253,12 +223,8 @@ public class RedisSubscriber {
         if (device == null || !Objects.equals(device.getRoleId(), scope.roleId())) {
             return;
         }
-        Persona persona = session.getPersona();
-        if (persona != null) {
-            persona.getConversation().discard();
-            session.setPersona(null);
-            log.info("记忆已删，丢弃在线会话的记忆快照 - deviceId: {}, roleId: {}", scope.ownerId(), scope.roleId());
-        }
+        personaFactory.forgetMemory(session);
+        log.info("记忆已删，丢弃在线会话的记忆快照 - deviceId: {}, roleId: {}", scope.ownerId(), scope.roleId());
     }
 
     /**
@@ -266,13 +232,8 @@ public class RedisSubscriber {
      */
     public void onDeviceUpdated(String deviceId) {
         ChatSession session = sessionManager.getSessionByDeviceId(deviceId);
-        if (session != null) {
-            DeviceBO freshDevice = deviceService.getBO(deviceId);
-            if (freshDevice != null) {
-                freshDevice.setSessionId(session.getSessionId());
-                session.setDevice(freshDevice);
-                log.info("已刷新设备信息（来自跨实例广播） - deviceId: {}", deviceId);
-            }
+        if (session != null && sessionManager.refreshDevice(session) != null) {
+            log.info("已刷新设备信息（来自跨实例广播） - deviceId: {}", deviceId);
         }
     }
 

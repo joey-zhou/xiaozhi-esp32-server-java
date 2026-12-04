@@ -2,6 +2,7 @@ package com.xiaozhi.communication.common;
 
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.config.service.ConfigService;
+import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.storage.service.StorageServiceFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,8 @@ class CrossInstanceContractTest {
     private StorageServiceFactory storageServiceFactory;
     @Mock
     private ConfigService configService;
+    @Mock
+    private PersonaFactory personaFactory;
 
     private RedisBroadcast broadcast;
     private RedisSubscriber subscriber;
@@ -54,6 +57,7 @@ class CrossInstanceContractTest {
         ReflectionTestUtils.setField(subscriber, "sessionManager", sessionManager);
         ReflectionTestUtils.setField(subscriber, "storageServiceFactory", storageServiceFactory);
         ReflectionTestUtils.setField(subscriber, "configService", configService);
+        ReflectionTestUtils.setField(subscriber, "personaFactory", personaFactory);
     }
 
     /** 取发送端这一次真正 publish 出去的报文，不是测试自己拼的字符串 */
@@ -119,8 +123,7 @@ class CrossInstanceContractTest {
         when(sessionManager.getSessionByDeviceId("dev-1")).thenReturn(session);
         subscriber.onMemoryDeleted(message);
 
-        // 会话还没装 Persona，没有快照可丢；走到这里说明归属和角色都对上了
-        verify(sessionManager).getSessionByDeviceId("dev-1");
+        verify(personaFactory).forgetMemory(session);
     }
 
     private static ChatSession session(String sessionId) {

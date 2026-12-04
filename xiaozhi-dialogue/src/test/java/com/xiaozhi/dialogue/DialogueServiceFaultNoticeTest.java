@@ -94,10 +94,12 @@ class DialogueServiceFaultNoticeTest {
         runtimePathConfig.setDataDir(tempDir.toString());
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
         session = new WebSocketSession(springSession);
+        // 照工厂的快路径：会话上已有 Persona 就用它
+        lenient().when(personaFactory.buildPersona(session)).thenAnswer(invocation -> session.getPersona());
         session.setDevice(boundDevice());
         session.setMode(ListenMode.AUTO);
-        session.setPersona(persona);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePersona(() -> persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
         lenient().when(persona.getSttService()).thenReturn(sttService);
         lenient().when(persona.getPlayer()).thenReturn(player);
         lenient().when(sttService.getProviderName()).thenReturn("fake-stt");
@@ -152,7 +154,7 @@ class DialogueServiceFaultNoticeTest {
     /** 会话没建起来（比如没有可用的对话模型），说什么都不会有回应 */
     @Test
     void sessionWithoutAPersonaTellsTheUserItIsUnavailable() {
-        session.setPersona(null);
+        session.getDialogueContext().takePersona();
 
         runTurn(null);
 

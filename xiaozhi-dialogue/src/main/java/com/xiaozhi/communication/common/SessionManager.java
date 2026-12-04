@@ -3,15 +3,13 @@ package com.xiaozhi.communication.common;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.ai.llm.memory.Conversation;
-import com.xiaozhi.common.port.DeviceWriter;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.handler.PersonaCleanup;
 import com.xiaozhi.dialogue.event.ChatAudioOpenedEvent;
 import com.xiaozhi.dialogue.event.ChatSessionClosedEvent;
 import com.xiaozhi.dialogue.event.DeviceOnlineEvent;
-import com.xiaozhi.event.DeviceUpdatedEvent;
-import com.xiaozhi.event.ChatSessionOpenedEvent;
+import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.utils.DateUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
@@ -23,7 +21,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -61,7 +58,7 @@ public class SessionManager {
 
     @Resource
     @Lazy
-    private DeviceWriter deviceWriter;
+    private DeviceService deviceService;
 
     @Resource
     private DeviceRegistry deviceRegistry;
@@ -95,7 +92,7 @@ public class SessionManager {
 
     /**
      * 把上一次运行遗留的设备补写成离线并清掉旧路由。
-     * 放在容器就绪后执行：DeviceWriter 是懒加载代理，在 @PostConstruct 里调用会把它的依赖链拉进
+     * 放在容器就绪后执行：DeviceService 是懒加载代理，在 @PostConstruct 里调用会把它的依赖链拉进
      * 构造期而成环。Web 容器那段更早的窗口则靠
      * deviceIdToSessionId 兜底——真连上来的设备已经登记在册，这里必须跳过，
      * 否则会把在线设备写成离线，还会解掉它刚建好的 device→instance 路由。
@@ -110,7 +107,7 @@ public class SessionManager {
             if (pending.isEmpty()) {
                 return;
             }
-            deviceWriter.batchUpdateState(pending, DeviceBO.DEVICE_STATE_OFFLINE);
+            deviceService.batchUpdateState(pending, DeviceBO.DEVICE_STATE_OFFLINE);
             for (String deviceId : pending) {
                 if (!deviceIdToSessionId.containsKey(deviceId)) {
                     deviceRegistry.unbind(deviceId);
@@ -145,27 +142,20 @@ public class SessionManager {
     }
 
     /**
-     * 设备信息变更时同步到对应的会话
+     * 从库里取最新的设备信息整体换到会话上。设备变更、换角色的广播都经这里刷新，
+     * 本进程发起的变更也会经广播回到这里。设备已删时会话保持原样，返回 null
      */
-    @EventListener
-    public void onDeviceUpdated(DeviceUpdatedEvent event) {
-        DeviceBO device = event.getDevice();
-        if (device == null || device.getDeviceId() == null) {
-            return;
+    public DeviceBO refreshDevice(ChatSession session) {
+        DeviceBO current = session.getDevice();
+        if (current == null) {
+            return null;
         }
-        ChatSession session = getSessionByDeviceId(device.getDeviceId());
-        if (session != null) {
-            DeviceBO currentDevice = session.getDevice();
-            if (currentDevice != null) {
-                if (!StringUtils.hasText(device.getSessionId())) {
-                    device.setSessionId(currentDevice.getSessionId());
-                }
-                if (!StringUtils.hasText(device.getRoleName())) {
-                    device.setRoleName(currentDevice.getRoleName());
-                }
-            }
-            session.setDevice(device);
+        DeviceBO fresh = deviceService.getBO(current.getDeviceId());
+        if (fresh != null) {
+            fresh.setSessionId(session.getSessionId());
+            session.setDevice(fresh);
         }
+        return fresh;
     }
 
     // ========== 会话注册与获取 ==========
@@ -226,7 +216,7 @@ public class SessionManager {
                 if (currentSession != null && !sessionId.equals(currentSession.getSessionId())) {
                     return;
                 }
-                deviceWriter.updateState(deviceId, newState);
+                deviceService.updateState(deviceId, newState);
             } catch (Exception e) {
                 log.warn("更新设备状态失败 - DeviceId: {}", deviceId, e);
             }

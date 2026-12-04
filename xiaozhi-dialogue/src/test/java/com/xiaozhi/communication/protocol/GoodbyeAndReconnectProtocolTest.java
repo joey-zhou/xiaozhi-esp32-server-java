@@ -3,6 +3,7 @@ package com.xiaozhi.communication.protocol;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.common.ChatSession;
+import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.dialogue.event.AbortReason;
@@ -251,30 +252,22 @@ class GoodbyeAndReconnectProtocolTest {
     }
 
     /**
-     * 告别流程清空 player 之后会话仍留在注册表里，设备随时可能再发唤醒词。
-     * player 为空要视同没有待执行回调，唤醒词照常走 Persona 重建，否则设备再也唤不醒。
+     * Persona 被摘下（配置变更、换角色）之后会话还在，设备随时可能再发唤醒词：唤醒入口按需重建，
+     * 否则设备再也唤不醒
      */
     @Test
-    void listenAfterInactivityGoodbyeRebuildsPersonaWhenPlayerCleared() {
+    void wakeAfterPersonaDetachedRebuildsIt() {
         FakeDevice device = harness.connect(DEVICE_ID);
         device.hello();
         ChatSession session = device.session();
-        assertThat(session.getPlayer()).isNotNull();
-
-        clearPlaybackRuntime(session);
+        Persona detached = session.getDialogueContext().takePersona();
+        assertThat(detached).isNotNull();
 
         device.listenDetect("你好小智");
 
+        AwaitHelper.until("唤醒时重建了 Persona", () -> session.getPersona() != null);
+        assertThat(session.getPersona()).isNotSameAs(detached);
         assertThat(harness.sessionManager().getSession(device.sessionId())).isSameAs(session);
-        assertThat(device.transport().isOpen()).isTrue();
-        verify(harness.personaFactory(), timeout(2000)).buildPersona(session);
-    }
-
-    /** 等价于告别语播放完成后 functionAfterChat 执行完的会话状态 */
-    private static void clearPlaybackRuntime(ChatSession session) {
-        session.getPlayer().stop();
-        session.setPersona(null);
-        session.setPlayer(null);
     }
 
     /** 指定设备被写入指定状态的次数 */

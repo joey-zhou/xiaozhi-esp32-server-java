@@ -324,29 +324,26 @@ class ListenStateMachineTest {
     }
 
     private Persona personaOf(ChatSession session) {
-        if (session.getPersona() != null) {
-            return session.getPersona();
-        }
-        Player player = session.getPlayer();
-        if (player == null) {
-            player = new ScheduledPlayer(session, harness.messageSender());
-            player.setOpusRecorder(new OpusRecorder(session, mock(MessageService.class),
-                    harness.aec(), harness.storageServiceFactory(), harness.runtimePathConfig()));
-            session.setPlayer(player);
-        }
-        DeviceBO device = session.getDevice();
-        Persona persona = Persona.builder()
-                .sessionManager(harness.sessionManager())
-                .sessionId(session.getSessionId())
-                .sttService(harness.stt())
-                .player(player)
-                .synthesizer(scriptedSynthesizer(session, player))
-                .conversation(Conversation.of(device.getDeviceId(), device.getRoleId(),
-                        session.getSessionId(), "协议测试角色", device.getUserId()))
-                .listener(recordingListener())
-                .build();
-        session.setPersona(persona);
-        return persona;
+        return session.getDialogueContext().ensurePersona(() -> {
+            ProtocolTestHarness.installToolsSessionHolder(session);
+            Player player = session.getDialogueContext().ensurePlayer(() -> {
+                Player created = new ScheduledPlayer(session, harness.messageSender());
+                created.setOpusRecorder(new OpusRecorder(session, mock(MessageService.class),
+                        harness.aec(), harness.storageServiceFactory(), harness.runtimePathConfig()));
+                return created;
+            });
+            DeviceBO device = session.getDevice();
+            return Persona.builder()
+                    .sessionManager(harness.sessionManager())
+                    .sessionId(session.getSessionId())
+                    .sttService(harness.stt())
+                    .player(player)
+                    .synthesizer(scriptedSynthesizer(session, player))
+                    .conversation(Conversation.of(device.getDeviceId(), device.getRoleId(),
+                            session.getSessionId(), "协议测试角色", device.getUserId()))
+                    .listener(recordingListener())
+                    .build();
+        });
     }
 
     /**

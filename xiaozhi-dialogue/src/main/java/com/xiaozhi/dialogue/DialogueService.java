@@ -354,7 +354,7 @@ public class DialogueService{
                     return;
                 }
 
-                Persona persona = session.getPersona();
+                Persona persona = personaOf(session);
                 if (persona == null) {
                     // 会话没建起来（比如没有可用的对话模型），说什么都不会有回应
                     discardWithNotice(session, turnSink, faultNotifier::onSessionUnavailable);
@@ -438,7 +438,7 @@ public class DialogueService{
                     eventPublisher.publishEvent(new SpeechRecognizedEvent(this, sessionId, sttResult.text(),
                             sttResult.hasEmotion() ? sttResult.emotion() : null));
 
-                    handleText(session, sttResult, epoch);
+                    handleText(session, persona, sttResult, epoch);
                 } finally {
                     persona.releaseTurn();
                 }
@@ -560,16 +560,37 @@ public class DialogueService{
     public void handleText(ChatSession session, SttResult sttResult) {
         // 文本入口没有本轮音频，清掉上一轮的落盘结果，否则这条文本消息会挂上一轮的录音
         session.setUserSpeechAudio(null);
-        handleText(session, sttResult, null);
+        Persona persona = personaOf(session);
+        if (persona == null) {
+            faultNotifier.onSessionUnavailable(session);
+            return;
+        }
+        handleText(session, persona, sttResult, null);
     }
 
     /**
+     * 发起一轮回复的入口按需装 Persona：配置变更或换角色摘下之后，下一句在这里按新配置重建。
+     * 设备没绑角色、或装配失败时返回 null
+     */
+    private Persona personaOf(ChatSession session) {
+        DeviceBO device = session.getDevice();
+        if (device == null || device.getRoleId() == null) {
+            return session.getPersona();
+        }
+        try {
+            return personaFactory.buildPersona(session);
+        } catch (Exception e) {
+            log.error("装配 Persona 失败 - SessionId: {}", session.getSessionId(), e);
+            return null;
+        }
+    }
+
+    /**
+     * @param persona 发起本轮的 Persona：语音轮在识别前就取定，识别期间被摘下也在它上面说完
      * @param epoch {@link Persona#prepareTurn()} 返回的打断代次，为 null 表示不校验
      */
-    private void handleText(ChatSession session, SttResult sttResult, Long epoch) {
+    private void handleText(ChatSession session, Persona persona, SttResult sttResult, Long epoch) {
         try {
-            Persona persona = session.getPersona();
-
             String text = sttResult.text();
 
             UserMessage userMessage = buildUserMessage(text, sttResult);

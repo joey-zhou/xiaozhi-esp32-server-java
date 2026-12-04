@@ -2,6 +2,7 @@ package com.xiaozhi.dialogue.runtime;
 
 import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.dialogue.playback.Player;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * 对话上下文，承载一次对话会话中与对话逻辑直接相关的状态。
@@ -26,11 +30,22 @@ import java.util.concurrent.atomic.AtomicReference;
 @Setter
 public class DialogueContext {
 
-    private Persona persona;
+    /**
+     * 会话级组件的装配锁：Persona、播放器、工具持有者的判空、创建与写回都在锁里做，
+     * 同一会话只建一次；摘 Persona 也拿这把锁，装到一半的不会漏摘。建的过程要查库，所以不用 synchronized
+     */
+    @Getter(AccessLevel.NONE)
+    private final ReentrantLock assemblyLock = new ReentrantLock();
 
-    private final AtomicReference<Player> playerRef = new AtomicReference<>();
+    @Setter(AccessLevel.NONE)
+    private volatile Persona persona;
 
-    private ToolsSessionHolder toolsSessionHolder;
+    @Setter(AccessLevel.NONE)
+    private volatile Player player;
+
+    /** 本会话可用的工具，设备 MCP、IoT 在会话期内往里注册，换 Persona 时保留 */
+    @Setter(AccessLevel.NONE)
+    private volatile ToolsSessionHolder toolsSessionHolder;
 
     /**
      * 当前对话轮次的用户音频落盘结果（路径与时长）。落盘与上传异步执行，结果由该对象回填，
@@ -77,12 +92,47 @@ public class DialogueContext {
 
     public record ToolCallSnapshot(List<ToolCallInfo> details, List<ToolChainPair> chains) {}
 
-    public Player getPlayer() {
-        return playerRef.get();
+    /** 没有 Persona 就用 builder 建一个装上，并发调用拿到同一个；只由 PersonaFactory 调用 */
+    public Persona ensurePersona(Supplier<Persona> builder) {
+        return ensure(() -> persona, builder, built -> persona = built);
     }
 
-    public void setPlayer(Player player) {
-        playerRef.set(player);
+    /** 摘下当前 Persona 并返回，没有返回 null；只由 PersonaFactory 调用 */
+    public Persona takePersona() {
+        assemblyLock.lock();
+        try {
+            Persona taken = persona;
+            persona = null;
+            return taken;
+        } finally {
+            assemblyLock.unlock();
+        }
+    }
+
+    public Player ensurePlayer(Supplier<Player> builder) {
+        return ensure(() -> player, builder, built -> player = built);
+    }
+
+    public ToolsSessionHolder ensureToolsSessionHolder(Supplier<ToolsSessionHolder> builder) {
+        return ensure(() -> toolsSessionHolder, builder, built -> toolsSessionHolder = built);
+    }
+
+    private <T> T ensure(Supplier<T> current, Supplier<T> builder, Consumer<T> install) {
+        T existing = current.get();
+        if (existing != null) {
+            return existing;
+        }
+        assemblyLock.lock();
+        try {
+            existing = current.get();
+            if (existing == null) {
+                existing = builder.get();
+                install.accept(existing);
+            }
+            return existing;
+        } finally {
+            assemblyLock.unlock();
+        }
     }
 
     public synchronized void addToolCallDetail(Long turnId, String name, String arguments, String result) {

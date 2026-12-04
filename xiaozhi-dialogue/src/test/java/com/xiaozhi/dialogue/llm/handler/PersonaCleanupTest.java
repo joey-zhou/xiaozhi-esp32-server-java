@@ -23,7 +23,7 @@ class PersonaCleanupTest {
         Persona persona = mock(Persona.class);
         Conversation conversation = mock(Conversation.class);
         when(persona.getConversation()).thenReturn(conversation);
-        session.setPersona(persona);
+        session.getDialogueContext().ensurePersona(() -> persona);
 
         cleanup.cleanup(session);
 
@@ -36,7 +36,7 @@ class PersonaCleanupTest {
     void withoutPersonaOnlyThePlayerStops() {
         WebSocketSession session = new WebSocketSession("s1");
         Player player = mock(Player.class);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePlayer(() -> player);
 
         cleanup.cleanup(session);
 

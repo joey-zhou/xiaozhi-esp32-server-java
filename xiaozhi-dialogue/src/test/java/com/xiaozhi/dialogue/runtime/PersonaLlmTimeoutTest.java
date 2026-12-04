@@ -74,7 +74,7 @@ class PersonaLlmTimeoutTest {
     @BeforeEach
     void setUp() {
         WebSocketSession session = new WebSocketSession("s1");
-        session.setToolsSessionHolder(toolsSessionHolder);
+        session.getDialogueContext().ensureToolsSessionHolder(() -> toolsSessionHolder);
         lenient().when(toolsSessionHolder.getAllFunction()).thenReturn(List.of());
         lenient().when(sessionManager.getSession("s1")).thenReturn(session);
         SilentPlayer player = new SilentPlayer(session, messageSender);
@@ -91,8 +91,8 @@ class PersonaLlmTimeoutTest {
                 .modelTimeouts(new ModelTimeoutPolicy(FIRST_TOKEN, IDLE, activity))
                 .faultNotifier(faultNotifier)
                 .build();
-        session.setPersona(persona);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePersona(() -> persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
     }
 
     @Test

@@ -124,16 +124,13 @@ public abstract class ChatSession {
     // ========== 对话层直通方法：存量白名单，不再增加 ==========
 
     public Persona getPersona()                 { return dialogueContext.getPersona(); }
-    public void setPersona(Persona persona)     { dialogueContext.setPersona(persona); }
 
     public Player getPlayer()                   { return dialogueContext.getPlayer(); }
-    public void setPlayer(Player player)        { dialogueContext.setPlayer(player); }
 
     public UserSpeechAudio getUserSpeechAudio()           { return dialogueContext.getUserSpeechAudio(); }
     public void setUserSpeechAudio(UserSpeechAudio audio) { dialogueContext.setUserSpeechAudio(audio); }
 
     public ToolsSessionHolder getToolsSessionHolder()                          { return dialogueContext.getToolsSessionHolder(); }
-    public void setToolsSessionHolder(ToolsSessionHolder h)                    { dialogueContext.setToolsSessionHolder(h); }
     public List<ToolCallback> getToolCallbacks()                               { return dialogueContext.getToolCallbacks(); }
     public void addToolCallDetail(Long turnId, String name, String args, String result) { dialogueContext.addToolCallDetail(turnId, name, args, result); }
     public boolean isFunctionCalled()                                          { return dialogueContext.isFunctionCalled(); }
@@ -151,6 +148,11 @@ public abstract class ChatSession {
         this.sessionId = sessionId;
         this.lastActivityTime = DateUtils.instant();
         this.dialogueContext = new DialogueContext();
+    }
+
+    /** 按角色的会话策略只从这里写入；默认值由读路径补好 */
+    public void applyRolePolicy(RoleBO role) {
+        this.inactiveTimeoutSeconds = role.getInactiveTimeoutSeconds();
     }
 
     public boolean tryBeginInactiveClose() {

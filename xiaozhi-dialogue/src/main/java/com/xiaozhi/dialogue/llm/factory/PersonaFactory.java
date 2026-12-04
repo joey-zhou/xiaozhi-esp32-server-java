@@ -14,6 +14,7 @@ import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.ScheduledPlayer;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import com.xiaozhi.dialogue.playback.SynthesizerFactory;
+import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.ai.llm.factory.ChatModelFactory;
@@ -24,6 +25,8 @@ import com.xiaozhi.ai.tts.TtsServiceFactory;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.ai.tool.ToolRegistrationService;
+import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
+import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.ai.llm.service.ModelTimeoutPolicy;
 import com.xiaozhi.dialogue.adapter.ChatSessionToolAdapter;
 import com.xiaozhi.dialogue.llm.handler.DialogueListener;
@@ -35,10 +38,10 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.util.Assert;
 import org.springframework.stereotype.Component;
 
-
 import lombok.extern.slf4j.Slf4j;
 /**
- * Persona 工厂类，负责构建完整的 Persona 实例（含 STT/TTS/LLM/Player 等组件）。
+ * 会话装配工厂：Persona、播放器、工具持有者只在这里建，同一会话只建一次；
+ * Persona 也只从这里摘下，会话关闭时的收尾在 PersonaCleanup。
  */
 @Slf4j
 @Component
@@ -74,29 +77,44 @@ public class PersonaFactory {
     private ModelTimeoutPolicy modelTimeoutPolicy;
     @Resource
     private FaultNotifier faultNotifier;
+    @Resource
+    private ToolsGlobalRegistry toolsGlobalRegistry;
 
     /**
-     * 构建完整的 Persona 实例。
+     * 会话的 Persona，没有就按给定的设备与角色建一个。
      * ToolCallbacks 由 Persona.chatStream() 每轮通过 session.getToolsSessionHolder().getAllFunction() 动态获取，
      * 支持MCP/IoT工具运行时注册；本工厂不再持有快照。
-     * Player 不完全属于 Persona，在角色不存在时 Player 就应先于 Persona 构建，以应对错误信息播报。
-     *
-     * @param session 当前会话
-     * @param device 设备信息
-     * @param role 角色配置，当与当前Persona不同时才需要构建新的Persona
-     * @return 构建好的 Persona 实例
      */
     public Persona buildPersona(ChatSession session, DeviceBO device, RoleBO role) {
         Assert.notNull(device, "device cannot be null");
         Assert.notNull(role, "role cannot be null");
+        return session.getDialogueContext().ensurePersona(() -> assemble(session, device, role));
+    }
 
-        session.setInactiveTimeoutSeconds(role.getInactiveTimeoutSeconds() != null
-                ? role.getInactiveTimeoutSeconds() : RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS);
-
-        // 幂等保护：Persona 已存在则跳过重建
-        if (session.getPersona() != null) {
-            return session.getPersona();
+    /**
+     * 会话的 Persona，没有就按会话上的设备与它绑定的角色建一个。发起一轮回复的入口都经这里取，
+     * 摘下之后的下一句也由这里按新配置重建
+     */
+    public Persona buildPersona(ChatSession session) {
+        DialogueContext context = session.getDialogueContext();
+        Persona current = context.getPersona();
+        if (current != null) {
+            return current;
         }
+        return context.ensurePersona(() -> {
+            // 在锁里读设备：刚换过角色时拿到的是刷新后的快照
+            DeviceBO device = session.getDevice();
+            Assert.notNull(device, "device cannot be null");
+            RoleBO role = roleService.getBO(device.getRoleId());
+            Assert.notNull(role, "role cannot be null");
+            return assemble(session, device, role);
+        });
+    }
+
+    private Persona assemble(ChatSession session, DeviceBO device, RoleBO role) {
+        session.applyRolePolicy(role);
+        session.getDialogueContext().ensureToolsSessionHolder(
+                () -> new ToolsSessionHolder(session.getSessionId(), device, toolsGlobalRegistry));
 
         // 下面装配 Persona 的任何一步失败，故障提示都要靠播放器说出来
         Player player = playerOf(session);
@@ -109,7 +127,7 @@ public class PersonaFactory {
         SttService sttService = sttFactory.getSttService(role);
 
         // 初始化语音合成器
-        Synthesizer synthesizer = initSynthesizer(session,player,role);
+        Synthesizer synthesizer = initSynthesizer(session, player, role);
 
         //处理工具注册（系统工具 + 设备MCP）
         toolRegistrationService.register(new ChatSessionToolAdapter(session));
@@ -117,7 +135,7 @@ public class PersonaFactory {
         // 获取ChatModel
         ChatModel chatModel = chatModelFactory.getChatModel(role);
 
-        Persona persona = Persona.builder()
+        return Persona.builder()
                 .sessionManager(sessionManager)
                 .sessionId(session.getSessionId())
                 .conversation(conversation)
@@ -127,11 +145,9 @@ public class PersonaFactory {
                 .modelTimeouts(modelTimeoutPolicy)
                 .faultNotifier(faultNotifier)
                 .synthesizer(synthesizer)
-                .player(session.getPlayer())
+                .player(player)
                 .listener(dialogueListener)
                 .build();
-        session.setPersona(persona);
-        return persona;
     }
 
     /**
@@ -139,30 +155,54 @@ public class PersonaFactory {
      * 开播前就到的打断、Persona 装配失败时的故障提示都要用它
      */
     public Player playerOf(ChatSession session) {
-        Player player = session.getPlayer();
-        if (player == null) {
-            player = new ScheduledPlayer(session, sessionMessageService);
-            player.setOpusRecorder(new OpusRecorder(session, chatMessageService, aecService, storageServiceFactory,
+        DialogueContext context = session.getDialogueContext();
+        return context.ensurePlayer(() -> {
+            Player created = new ScheduledPlayer(session, sessionMessageService);
+            created.setOpusRecorder(new OpusRecorder(session, chatMessageService, aecService, storageServiceFactory,
                     runtimePathConfig));
-            session.setPlayer(player);
-        }
-        return player;
+            return created;
+        });
     }
 
     /**
-     * 重载：仅传 session，自动从 session 获取 device，从 DB/缓存获取 role。
+     * 设备换了角色：先刷新会话上的设备快照，再摘下旧 Persona，下一句按新角色建。
+     * 旧角色的对话到此结束，剩下的压成摘要；在途的一轮照常在旧 Persona 上说完
      */
-    public Persona buildPersona(ChatSession session) {
-        if (session.getPersona() != null) {
-            return session.getPersona();
+    public void switchRole(ChatSession session) {
+        DeviceBO device = sessionManager.refreshDevice(session);
+        RoleBO role = device == null ? null : roleService.getBO(device.getRoleId());
+        if (role != null) {
+            session.applyRolePolicy(role);
         }
-        DeviceBO device = session.getDevice();
-        RoleBO role = roleService.getBO(device.getRoleId());
-        return buildPersona(session, device, role);
+        Persona retired = session.getDialogueContext().takePersona();
+        if (retired != null) {
+            retired.getConversation().flush();
+        }
     }
 
     /**
-     * LLM 配置变更：清理引用该配置（role.modelId）的活跃 Persona，下次对话时重新构建
+     * 角色属性变了（音色、模型、提示词等）：只摘引用，下一句按新配置重建，历史从库里接着加载。
+     * 角色已删时 role 为 null，照样摘
+     */
+    public void reloadRole(ChatSession session, RoleBO role) {
+        if (role != null) {
+            session.applyRolePolicy(role);
+        }
+        session.getDialogueContext().takePersona();
+    }
+
+    /**
+     * 记忆被删：摘下 Persona 并丢掉它手里的记忆快照。不 flush，否则会把带着已删内容的上下文再压成摘要写回去
+     */
+    public void forgetMemory(ChatSession session) {
+        Persona retired = session.getDialogueContext().takePersona();
+        if (retired != null) {
+            retired.getConversation().discard();
+        }
+    }
+
+    /**
+     * LLM 配置变更：摘下引用该配置（role.modelId）的 Persona，下一句按新配置重建
      */
     public void clearPersonasByModelId(Integer configId) {
         int count = 0;
@@ -172,17 +212,13 @@ public class PersonaFactory {
                 continue;
             }
             RoleBO role = roleService.getBO(device.getRoleId());
-            if (role != null && configId.equals(role.getModelId())) {
-                Persona persona = session.getPersona();
-                if (persona != null) {
-                    persona.getConversation().clear();
-                    session.setPersona(null);
-                    count++;
-                }
+            if (role != null && configId.equals(role.getModelId())
+                    && session.getDialogueContext().takePersona() != null) {
+                count++;
             }
         }
         if (count > 0) {
-            log.info("LLM 配置变更，已清理 {} 个 Persona（configId: {}）", count, configId);
+            log.info("LLM 配置变更，已摘下 {} 个 Persona（configId: {}）", count, configId);
         }
     }
 

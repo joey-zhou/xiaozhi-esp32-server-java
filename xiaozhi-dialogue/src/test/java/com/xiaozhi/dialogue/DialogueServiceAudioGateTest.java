@@ -74,8 +74,10 @@ class DialogueServiceAudioGateTest {
     void setUp() {
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
         session = new WebSocketSession(springSession);
+        // 照工厂的快路径：会话上已有 Persona 就用它
+        lenient().when(personaFactory.buildPersona(session)).thenAnswer(invocation -> session.getPersona());
         session.setDevice(boundDevice());
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePlayer(() -> player);
     }
 
     @Test
@@ -170,7 +172,7 @@ class DialogueServiceAudioGateTest {
     void supersededTurnDoesNotStartNewDialogue() {
         when(vadService.processAudio(eq(SESSION_ID), any(), anyLong()))
                 .thenReturn(new VadResult(VadStatus.SPEECH_START, new byte[] {1, 1}));
-        session.setPersona(persona);
+        session.getDialogueContext().ensurePersona(() -> persona);
         when(persona.getSttService()).thenReturn(sttService);
         when(sttService.stream(any(), any(), any())).thenAnswer(invocation -> {
             // 终稿回来之前新一轮已经换掉音频流，本轮结果作废
@@ -189,7 +191,7 @@ class DialogueServiceAudioGateTest {
     void sttFailureResumesPausedPlayer() {
         when(vadService.processAudio(eq(SESSION_ID), any(), anyLong()))
                 .thenReturn(new VadResult(VadStatus.SPEECH_START, new byte[] {1, 1}));
-        session.setPersona(persona);
+        session.getDialogueContext().ensurePersona(() -> persona);
         when(persona.getSttService()).thenReturn(sttService);
         when(sttService.stream(any(), any(), any())).thenThrow(new IllegalStateException("识别连接断开"));
         when(player.isPaused()).thenReturn(true);

@@ -72,7 +72,7 @@ class PersonaInterruptTest {
     @BeforeEach
     void setUp() {
         session = new WebSocketSession("s1");
-        session.setToolsSessionHolder(toolsSessionHolder);
+        session.getDialogueContext().ensureToolsSessionHolder(() -> toolsSessionHolder);
         lenient().when(toolsSessionHolder.getAllFunction()).thenReturn(List.of());
         lenient().when(sessionManager.getSession("s1")).thenReturn(session);
         conversation = Conversation.of("device", 1, "s1", "role", 1);
@@ -87,8 +87,8 @@ class PersonaInterruptTest {
                 .player(player)
                 .conversation(conversation)
                 .build();
-        session.setPersona(persona);
-        session.setPlayer(player);
+        session.getDialogueContext().ensurePersona(() -> persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
     }
 
     private static ChatResponse response(String text) {
@@ -360,7 +360,7 @@ class PersonaInterruptTest {
                 .player(playerSpy)
                 .conversation(conversation)
                 .build();
-        session.setPersona(persona);
+        replacePersona();
         llmStreaming("从前有座山。山里有座庙。");
         persona.chat(new UserMessage("讲个故事"), false);
         playerSpy.speak("从前有座山。");
@@ -495,5 +495,11 @@ class PersonaInterruptTest {
         @Override
         public void synthesize(String text) {
         }
+    }
+
+    /** 用例里换了一个 Persona，替掉 setUp 装在会话上的那个 */
+    private void replacePersona() {
+        session.getDialogueContext().takePersona();
+        session.getDialogueContext().ensurePersona(() -> persona);
     }
 }

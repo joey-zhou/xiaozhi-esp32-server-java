@@ -73,8 +73,8 @@ class DialogueServiceBargeInTest {
     void setUp() {
         lenient().when(springSession.getId()).thenReturn("s1");
         session = new WebSocketSession(springSession);
-        session.setPlayer(player);
-        session.setPersona(persona);
+        session.getDialogueContext().ensurePlayer(() -> player);
+        session.getDialogueContext().ensurePersona(() -> persona);
         DeviceBO device = new DeviceBO();
         device.setDeviceId("dev-1");
         session.setDevice(device);
@@ -162,7 +162,7 @@ class DialogueServiceBargeInTest {
     /** 还没有 Persona 时：照样让播放器停播并告诉设备，清掉 AEC 参考 */
     @Test
     void abortWithoutAPersonaStillStopsThePlayer() {
-        session.setPersona(null);
+        session.getDialogueContext().takePersona();
 
         dialogueService.abortDialogue(session, AbortReason.DEVICE_ABORT);
 
