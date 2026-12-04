@@ -140,8 +140,16 @@ public class DialogueService {
         }
     }
 
-    /** 收句：无条件终结音频流并在聆听态时进入 THINKING */
+    /** 收句：交出本段 PCM、无条件终结音频流并在聆听态时进入 THINKING */
     public void completeSpeechSegment(ChatSession session) {
+        SpeechTurn turn = session.getDialogueContext().getSpeechTurn();
+        if (turn != null) {
+            // 本段 PCM 在收句这一刻取走：识别出终稿前用户可能又开口，那时 VAD 缓冲已经是下一句的
+            SpeechTurn.Segment segment = turn.currentSegment();
+            if (segment != null && segment.sink() == session.getAudioSinks()) {
+                segment.markEnded(vadService.getPcmData(session.getSessionId()));
+            }
+        }
         session.completeAudioStream();
         if (session.getDeviceState() == DeviceState.LISTENING) {
             session.transitionTo(DeviceState.THINKING);
@@ -344,8 +352,9 @@ public class DialogueService {
         long epoch = persona.prepareTurn();
         try {
             UserSpeechAudio userAudio = new UserSpeechAudio(recordingKey(session, MessageBO.SENDER_USER));
+            List<byte[]> speechPcm = turn.collectPcm(() -> vadService.getPcmData(sessionId));
             turn.attachAudio(userAudio);
-            saveUserAudio(session, userAudio, turn.collectPcm(vadService.getPcmData(sessionId)));
+            saveUserAudio(session, userAudio, speechPcm);
             eventPublisher.publishEvent(new SpeechRecognizedEvent(this, sessionId, sttResult.text(),
                     sttResult.hasEmotion() ? sttResult.emotion() : null));
             handleText(session, persona, sttResult, turn, epoch);
@@ -359,11 +368,11 @@ public class DialogueService {
         return result.operationFailed() && !SttResult.FAILURE_TIMEOUT.equals(result.failureReason());
     }
 
-    /** 识别报错时整段重放重试，仍失败时优先保留失败前已识别出的部分文本 */
+    /** 识别报错时整段重放重试（优先取已交出的本段 PCM），仍失败时保留失败前已识别出的部分文本 */
     private SttResult retryWithReplay(ChatSession session, SpeechTurn.Segment segment, SttService sttService,
                                       SttResult failed, Consumer<String> onPartialText, List<Hotword> hotwords) {
         String sessionId = session.getSessionId();
-        List<byte[]> pcmFrames = segment.isRotated() ? segment.pcm() : vadService.getPcmData(sessionId);
+        List<byte[]> pcmFrames = segment.hasPcm() ? segment.pcm() : vadService.getPcmData(sessionId);
         if (pcmFrames.isEmpty()) {
             log.warn("识别失败({})且没有可重放的音频 - SessionId: {}", failed.failureReason(), sessionId);
             return failed;
@@ -554,10 +563,6 @@ public class DialogueService {
     private String recordingKey(ChatSession session, String who) {
         DeviceBO device = session.getDevice();
         return runtimePathConfig.recordingKey(device.getDeviceId(), device.getRoleId(), who, DateUtils.instant());
-    }
-
-    void saveUserAudio(ChatSession session, UserSpeechAudio audio) {
-        saveUserAudio(session, audio, vadService.getPcmData(session.getSessionId()));
     }
 
     /** 排进会话串行队列异步写 WAV 并上传，结果回填 UserSpeechAudio 供后续落库读取 */

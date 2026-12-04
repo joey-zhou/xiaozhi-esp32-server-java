@@ -178,10 +178,18 @@ class DialogueServiceAudioTest {
         AtomicBoolean completedListening = new AtomicBoolean();
         session.createAudioStream();
         session.getAudioSinks().asFlux().subscribe(d -> {}, e -> {}, () -> completedListening.set(true));
+        SpeechTurn turn = new SpeechTurn();
+        SpeechTurn.Segment seg = turn.newSegment(session.getAudioSinks());
+        session.getDialogueContext().setSpeechTurn(turn);
+        List<byte[]> spokenPcm = List.of(frame((byte) 5));
+        when(vadService.getPcmData(SESSION_ID)).thenReturn(spokenPcm);
         session.setDeviceState(DeviceState.LISTENING);
         dialogueService.completeSpeechSegment(session);
         assertThat(completedListening).isTrue();
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.THINKING);
+        assertThat(seg.hasPcm()).isTrue();
+        assertThat(seg.pcm()).containsExactlyElementsOf(spokenPcm);
+        assertThat(turn.collectPcm(() -> List.of(frame((byte) 9)))).containsExactlyElementsOf(spokenPcm);
 
         // 异常路径恢复暂停的播放器；唤醒排空缓冲
         when(vadService.processAudio(eq(SESSION_ID), any(), anyLong()))
@@ -281,14 +289,14 @@ class DialogueServiceAudioTest {
     @Test
     void userAudioUploadsAsyncKeepsLocalFallbackAndSerializesWithPersistence() throws Exception {
         String key = "audio/user.wav";
-        when(vadService.getPcmData(SESSION_ID)).thenReturn(List.of(new byte[3200]));
+        List<byte[]> pcm = List.of(new byte[3200]);
         when(storageServiceFactory.getStorageService()).thenReturn(storageService);
         when(storageService.upload(any(Path.class), anyString()))
                 .thenReturn("https://oss.example.com/" + key)
                 .thenThrow(new IOException("对象存储不可用"));
 
         UserSpeechAudio uploaded = new UserSpeechAudio(key);
-        dialogueService.saveUserAudio(session, uploaded);
+        dialogueService.saveUserAudio(session, uploaded, pcm);
         assertThat(uploaded.awaitStoredPath(AWAIT)).isEqualTo("https://oss.example.com/" + key);
         assertThat(Files.exists(tempDir.resolve(key))).isTrue();
         assertThat(uploaded.duration()).isCloseTo(0.1, within(1e-6));
@@ -298,12 +306,11 @@ class DialogueServiceAudioTest {
         assertThat(persisted.get(3, TimeUnit.SECONDS)).isEqualTo("https://oss.example.com/" + key);
 
         UserSpeechAudio fallback = new UserSpeechAudio("audio/fallback.wav");
-        dialogueService.saveUserAudio(session, fallback);
+        dialogueService.saveUserAudio(session, fallback, pcm);
         assertThat(fallback.awaitStoredPath(AWAIT)).isEqualTo("audio/fallback.wav");
 
-        when(vadService.getPcmData(SESSION_ID)).thenReturn(List.of());
         UserSpeechAudio empty = new UserSpeechAudio("audio/empty.wav");
-        dialogueService.saveUserAudio(session, empty);
+        dialogueService.saveUserAudio(session, empty, List.of());
         assertThat(empty.awaitStoredPath(AWAIT)).isNull();
         verify(storageService, times(2)).upload(any(Path.class), anyString());
     }

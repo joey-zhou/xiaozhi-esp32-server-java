@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * 一次说话的生命周期状态：承载多段 STT 换流拼接、跨段首字打断、下发保序与本轮用户录音落盘结果。
@@ -129,15 +130,16 @@ public final class SpeechTurn {
         }
     }
 
-    /** 已换流各段的整段 PCM 加上当前段的，按说话顺序用于整次说话落盘 */
-    public List<byte[]> collectPcm(List<byte[]> currentSegmentPcm) {
+    /** 各段交出的 PCM 按说话顺序拼起来；识别先于收句出终稿时由 unfinished 补上最后一段 */
+    public List<byte[]> collectPcm(Supplier<List<byte[]>> unfinished) {
         List<byte[]> all = new ArrayList<>();
         for (Segment segment : segments) {
-            if (segment.rotated) {
+            if (segment.hasPcm()) {
                 all.addAll(segment.pcm);
+            } else if (segment == currentSegment()) {
+                all.addAll(unfinished.get());
             }
         }
-        all.addAll(currentSegmentPcm);
         return all;
     }
 
@@ -152,6 +154,7 @@ public final class SpeechTurn {
         private final Sinks.Many<byte[]> sink;
         private final CompletableFuture<SttResult> result = new CompletableFuture<>();
         private volatile boolean rotated;
+        private volatile boolean ended;
         private volatile List<byte[]> pcm = List.of();
 
         private Segment(Sinks.Many<byte[]> sink) {
@@ -167,15 +170,25 @@ public final class SpeechTurn {
             return rotated;
         }
 
-        /** 换流时 VAD 交出的本段整段 PCM，供失败重放 */
+        /** 换流或收句时交出的本段整段 PCM，供失败重放与落盘 */
         public List<byte[]> pcm() {
             return pcm;
+        }
+
+        public boolean hasPcm() {
+            return rotated || ended;
         }
 
         /** 要在终结本段音频流之前调用，段线程从 stream 返回时才看得到 */
         public void markRotated(List<byte[]> segmentPcm) {
             this.pcm = segmentPcm != null ? List.copyOf(segmentPcm) : List.of();
             this.rotated = true;
+        }
+
+        /** 收句时交出本段 PCM，要在终结本段音频流之前调用 */
+        public void markEnded(List<byte[]> segmentPcm) {
+            this.pcm = segmentPcm != null ? List.copyOf(segmentPcm) : List.of();
+            this.ended = true;
         }
 
         public void complete(SttResult sttResult) {
