@@ -215,7 +215,7 @@ class PersonaInterruptTest {
         assertThat(persona.isActive()).isTrue();
 
         persona.markInterrupted();
-        persona.chat(new UserMessage("今天天气"), false, epoch);
+        persona.chat(new UserMessage("今天天气"), false, epoch, null);
         persona.releaseTurn();
 
         verify(chatModel, never()).stream(any(Prompt.class));
@@ -339,7 +339,7 @@ class PersonaInterruptTest {
         long epoch = persona.prepareTurn();
         persona.releaseTurn();
         llmCompleted("好的，换一个。");
-        persona.chat(new UserMessage("换一个"), false, epoch);
+        persona.chat(new UserMessage("换一个"), false, epoch, null);
 
         persona.onInterrupted();
 

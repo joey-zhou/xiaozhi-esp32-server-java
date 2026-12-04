@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
 /**
  * 单个角色在一条会话上的运行时主体：编排对话模型、合成与播放收尾，
- * 并由 {@link PersonaListener} 将每轮结果回调给持久化与监控层。
+ * 并由 {@link PersonaListener} 将每轮结果回调给持久化层。
  */
 @Slf4j
 @Builder(toBuilder = true)
@@ -130,19 +130,19 @@ public class Persona {
         private final long turnId;
         private final UserMessage userMessage;
         private final Instant startedAt;
-        /** 本轮用户音频的落盘结果，异步回填；纯文本轮次为 null */
-        private final UserSpeechAudio userSpeechAudio;
+        /** 引出本轮的那次说话：录音落盘结果从它读；文字输入为 null */
+        private final SpeechTurn speech;
         /** 首 token 时刻，也是助手消息的创建时间 */
         private final AtomicReference<Instant> ttft = new AtomicReference<>(null);
         private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.PREPARING);
         /** 完成回调落库的那一轮，播放途中被打断时据此截断 */
         private volatile DialogueTurn completedTurn;
 
-        private Turn(long turnId, UserMessage userMessage, Instant startedAt, UserSpeechAudio userSpeechAudio) {
+        private Turn(long turnId, UserMessage userMessage, Instant startedAt, SpeechTurn speech) {
             this.turnId = turnId;
             this.userMessage = userMessage;
             this.startedAt = startedAt;
-            this.userSpeechAudio = userSpeechAudio;
+            this.speech = speech;
         }
     }
 
@@ -289,7 +289,7 @@ public class Persona {
                 .usage(usage)
                 .conversation(conversation)
                 .userMessageCreatedAt(turn.startedAt)
-                .userSpeechAudio(turn.userSpeechAudio)
+                .userSpeechAudio(turn.speech != null ? turn.speech.audio() : null)
                 .assistantMessageCreatedAt(assistantCreatedAt)
                 .toolCallDetails(snapshot != null ? snapshot.details() : List.of())
                 .toolChains(allChains)
@@ -460,22 +460,22 @@ public class Persona {
     }
 
     public void chat(UserMessage userMessage, boolean useFunctionCall){
-        chat(userMessage, useFunctionCall, interruptEpoch.get());
+        chat(userMessage, useFunctionCall, interruptEpoch.get(), null);
     }
 
     /**
-     * 主入口：带元数据（time/speaker/emotion 等在 UserMessage.metadata 里）的对话。
+     * 主入口：带元数据（time/emotion 等在 UserMessage.metadata 里）的对话。
      * 入口就建立轮次并写入用户消息，之后任何时刻的打断都能正确收尾。
      * @param userMessage 已构造好的 Spring AI UserMessage，可附带 metadata
      * @param useFunctionCall 是否启用工具调用
      * @param epoch {@link #prepareTurn()} 返回的打断代次，不一致说明还没开口就被下一句打断
+     * @param speech 引出本轮的那次说话，文字输入为 null
      */
-    public void chat(UserMessage userMessage, boolean useFunctionCall, long epoch){
+    public void chat(UserMessage userMessage, boolean useFunctionCall, long epoch, SpeechTurn speech){
         ChatSession session = getSession();
         Instant now = DateUtils.instant();
         // 用户消息时间取 STT 出结果那一刻（构造时已写入）
-        Turn turn = new Turn(now.toEpochMilli(), userMessage, MessageTimeMetadata.getTimeMillis(userMessage),
-                session.getUserSpeechAudio());
+        Turn turn = new Turn(now.toEpochMilli(), userMessage, MessageTimeMetadata.getTimeMillis(userMessage), speech);
         session.getDialogueContext().startTurn(turn.turnId);
         player.resetSpokenSentences();
         player.setOnPlaybackStopped(this::onPlaybackStopped);

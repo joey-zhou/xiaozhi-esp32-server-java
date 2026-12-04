@@ -11,8 +11,6 @@ import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.dialogue.runtime.Persona;
-import com.xiaozhi.dialogue.runtime.SpeechTurn;
-import com.xiaozhi.dialogue.runtime.UserSpeechAudio;
 import com.xiaozhi.utils.DateUtils;
 import lombok.AccessLevel;
 import lombok.Data;
@@ -119,14 +117,6 @@ public abstract class ChatSession {
         return dialogueContext.getPlayer();
     }
 
-    public UserSpeechAudio getUserSpeechAudio() {
-        return dialogueContext.getUserSpeechAudio();
-    }
-
-    public void setUserSpeechAudio(UserSpeechAudio audio) {
-        dialogueContext.setUserSpeechAudio(audio);
-    }
-
     public ToolsSessionHolder getToolsSessionHolder() {
         return dialogueContext.getToolsSessionHolder();
     }
@@ -142,9 +132,6 @@ public abstract class ChatSession {
     public boolean isFunctionCalled() {
         return dialogueContext.isFunctionCalled();
     }
-
-    /** 本次说话的识别过程，说得久时由多段 STT 流组成，起新一轮时整体换掉 */
-    private volatile SpeechTurn speechTurn;
 
     // ========== 超时断连标记 ==========
     private volatile boolean timeoutDisconnect;

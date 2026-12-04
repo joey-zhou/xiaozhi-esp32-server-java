@@ -17,6 +17,7 @@ import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.IntentService;
 import com.xiaozhi.dialogue.runtime.Persona;
+import com.xiaozhi.dialogue.runtime.SpeechTurn;
 import com.xiaozhi.dialogue.runtime.UserSpeechAudio;
 import com.xiaozhi.storage.service.StorageService;
 import com.xiaozhi.storage.service.StorageServiceFactory;
@@ -129,7 +130,8 @@ class DialogueServiceAudioTest {
 
     @AfterEach
     void awaitUserAudio() {
-        UserSpeechAudio audio = session.getUserSpeechAudio();
+        SpeechTurn speech = session.getDialogueContext().getSpeechTurn();
+        UserSpeechAudio audio = speech != null ? speech.audio() : null;
         if (audio != null) {
             audio.awaitStoredPath(AWAIT);
         }
@@ -217,7 +219,7 @@ class DialogueServiceAudioTest {
         dialogueService.processAudioData(session, frame((byte) 1));
         dialogueService.processAudioData(session, frame((byte) 2));
 
-        verify(persona, timeout(3000)).chat(any(), eq(true), anyLong());
+        verify(persona, timeout(3000)).chat(any(), eq(true), anyLong(), any());
         assertThat(calls).hasValue(2);
         assertThat(replayed.get()).containsExactlyElementsOf(sentence);
         verify(player).sendStt("重试成功");
@@ -266,7 +268,7 @@ class DialogueServiceAudioTest {
         dialogueService.processAudioData(session, frame((byte) 0));
 
         ArgumentCaptor<UserMessage> msg = ArgumentCaptor.forClass(UserMessage.class);
-        verify(persona, timeout(3000).times(1)).chat(msg.capture(), eq(true), anyLong());
+        verify(persona, timeout(3000).times(1)).chat(msg.capture(), eq(true), anyLong(), any());
         assertThat(calls).hasValue(3);
         assertThat(msg.getValue().getText()).isEqualTo("前半段，后半段。");
         InOrder order = inOrder(player);

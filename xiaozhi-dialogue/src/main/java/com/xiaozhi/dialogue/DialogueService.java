@@ -222,7 +222,7 @@ public class DialogueService {
         session.createAudioStream();
         session.transitionTo(DeviceState.LISTENING);
         SpeechTurn turn = new SpeechTurn();
-        session.setSpeechTurn(turn);
+        session.getDialogueContext().setSpeechTurn(turn);
         runSegment(session, turn, turn.newSegment(session.getAudioSinks()), initialAudio);
     }
 
@@ -235,7 +235,7 @@ public class DialogueService {
 
     /** 达 STT 单段时长上限时先标记换流再关闭旧流、重建新流延续识别，本轮暂不收句 */
     private void rotateSegment(ChatSession session, VadService.VadResult vadResult) {
-        SpeechTurn turn = session.getSpeechTurn();
+        SpeechTurn turn = session.getDialogueContext().getSpeechTurn();
         Sinks.Many<byte[]> current = session.getAudioSinks();
         SpeechTurn.Segment segment = turn != null ? turn.currentSegment() : null;
         if (segment == null || current == null || segment.sink() != current) {
@@ -344,11 +344,11 @@ public class DialogueService {
         long epoch = persona.prepareTurn();
         try {
             UserSpeechAudio userAudio = new UserSpeechAudio(recordingKey(session, MessageBO.SENDER_USER));
-            session.setUserSpeechAudio(userAudio);
+            turn.attachAudio(userAudio);
             saveUserAudio(session, userAudio, turn.collectPcm(vadService.getPcmData(sessionId)));
             eventPublisher.publishEvent(new SpeechRecognizedEvent(this, sessionId, sttResult.text(),
                     sttResult.hasEmotion() ? sttResult.emotion() : null));
-            handleText(session, persona, sttResult, epoch);
+            handleText(session, persona, sttResult, turn, epoch);
         } finally {
             persona.releaseTurn();
         }
@@ -414,15 +414,14 @@ public class DialogueService {
         }
     }
 
-    /** 统一文本处理入口：清上一轮录音后装配 Persona 交付对话 */
+    /** 统一文本处理入口：装配 Persona 交付对话 */
     public void handleText(ChatSession session, SttResult sttResult) {
-        session.setUserSpeechAudio(null);
         Persona persona = personaOf(session);
         if (persona == null) {
             faultNotifier.onSessionUnavailable(session);
             return;
         }
-        handleText(session, persona, sttResult, null);
+        handleText(session, persona, sttResult, null, null);
     }
 
     private Persona personaOf(ChatSession session) {
@@ -438,7 +437,12 @@ public class DialogueService {
         }
     }
 
-    private void handleText(ChatSession session, Persona persona, SttResult sttResult, Long epoch) {
+    /**
+     * @param persona 发起本轮的 Persona：语音轮在识别前就取定，识别期间被摘下也在它上面说完
+     * @param speech 引出本轮的那次说话，文字输入为 null
+     * @param epoch {@link Persona#prepareTurn()} 返回的打断代次，为 null 表示不校验
+     */
+    private void handleText(ChatSession session, Persona persona, SttResult sttResult, SpeechTurn speech, Long epoch) {
         try {
             String text = sttResult.text();
             UserMessage userMessage = buildUserMessage(text, sttResult);
@@ -448,7 +452,7 @@ public class DialogueService {
             }
             try {
                 if (epoch != null) {
-                    persona.chat(userMessage, true, epoch);
+                    persona.chat(userMessage, true, epoch, speech);
                 } else {
                     persona.chat(userMessage, true);
                 }

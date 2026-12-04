@@ -40,6 +40,7 @@ import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.GoodbyeMessageSupplier;
 import com.xiaozhi.dialogue.runtime.IntentService;
 import com.xiaozhi.dialogue.runtime.Persona;
+import com.xiaozhi.dialogue.runtime.SpeechTurn;
 import com.xiaozhi.dialogue.runtime.UserSpeechAudio;
 import com.xiaozhi.message.service.MessageService;
 import com.xiaozhi.role.service.RoleService;
@@ -374,7 +375,8 @@ class ProtocolTestHarness {
         for (FakeDevice device : connected) {
             ChatSession session = sessionManager.getSession(device.sessionId());
             if (session != null) {
-                UserSpeechAudio audio = session.getUserSpeechAudio();
+                SpeechTurn speech = session.getDialogueContext().getSpeechTurn();
+                UserSpeechAudio audio = speech != null ? speech.audio() : null;
                 if (audio != null) {
                     audio.awaitStoredPath(DEFAULT_TIMEOUT);
                 }

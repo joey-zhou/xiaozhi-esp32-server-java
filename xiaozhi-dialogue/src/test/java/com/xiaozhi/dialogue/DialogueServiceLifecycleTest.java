@@ -22,6 +22,7 @@ import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.IntentService;
 import com.xiaozhi.dialogue.runtime.Persona;
+import com.xiaozhi.dialogue.runtime.SpeechTurn;
 import com.xiaozhi.dialogue.runtime.UserSpeechAudio;
 import com.xiaozhi.storage.service.StorageServiceFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -128,7 +129,8 @@ class DialogueServiceLifecycleTest {
 
     @AfterEach
     void awaitUserAudio() {
-        UserSpeechAudio audio = session.getUserSpeechAudio();
+        SpeechTurn speech = session.getDialogueContext().getSpeechTurn();
+        UserSpeechAudio audio = speech != null ? speech.audio() : null;
         if (audio != null) {
             audio.awaitStoredPath(AWAIT);
         }

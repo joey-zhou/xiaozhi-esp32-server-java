@@ -45,10 +45,10 @@ public class DialogueContext {
     @Getter
     private volatile ToolsSessionHolder toolsSessionHolder;
 
-    /** 当前对话轮次的用户音频落盘结果，文本入口置空以免误挂上一轮录音 */
+    /** 正在进行的这次说话，起新一轮识别时整体换掉 */
     @Getter
     @Setter
-    private volatile UserSpeechAudio userSpeechAudio;
+    private volatile SpeechTurn speechTurn;
 
     /** 当前对话轮次中的工具调用详情列表，由 Persona 在轮次开始时重置 */
     private final List<ToolCallInfo> toolCallDetails = new ArrayList<>();

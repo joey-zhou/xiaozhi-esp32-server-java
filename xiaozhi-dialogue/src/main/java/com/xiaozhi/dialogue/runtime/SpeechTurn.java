@@ -16,7 +16,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 一次说话的生命周期状态：承载多段 STT 换流拼接、跨段首字打断与下发保序。
+ * 一次说话的生命周期状态：承载多段 STT 换流拼接、跨段首字打断、下发保序与本轮用户录音落盘结果。
  */
 @Slf4j
 public final class SpeechTurn {
@@ -27,6 +27,8 @@ public final class SpeechTurn {
     /** 中间段进度文本与整句下发互斥，防止整句先到后被滞后进度文本覆盖 */
     private final ReentrantLock announceLock = new ReentrantLock();
     private boolean finalAnnounced;
+
+    private volatile UserSpeechAudio audio;
 
     public Segment newSegment(Sinks.Many<byte[]> sink) {
         Segment segment = new Segment(sink);
@@ -41,6 +43,15 @@ public final class SpeechTurn {
 
     public AtomicBoolean bargeIn() {
         return bargeIn;
+    }
+
+    public void attachAudio(UserSpeechAudio audio) {
+        this.audio = audio;
+    }
+
+    /** 这次说话的录音落盘结果，识别出整句后才有 */
+    public UserSpeechAudio audio() {
+        return audio;
     }
 
     /** 在下发锁内登记中间换流段终稿并上报进度，若整句已先行下发则跳过以防半句覆盖 */
