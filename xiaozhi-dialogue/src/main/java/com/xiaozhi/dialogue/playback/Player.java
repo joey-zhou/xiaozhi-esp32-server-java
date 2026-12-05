@@ -89,9 +89,6 @@ public abstract class Player {
 
     /** 发送 TTS 开始消息 */
     protected void sendStart() {
-        if (opusRecorder != null) {
-            opusRecorder.onSendStart();
-        }
         messageService.sendTtsMessage(session, null, "start");
         setPlaying(true);
         session.transitionTo(DeviceState.SPEAKING);
@@ -195,16 +192,16 @@ public abstract class Player {
      * 发送 Opus 帧数据
      *
      * @param referencePcm 该帧编码前的 PCM，直接作为服务端 AEC 的参考信号；无源 PCM 时传 null 由 AEC 侧解码补上
-     * @param reply        是否本轮回复的帧，只有回复帧写进录音
+     * @param tag          属于哪一轮回复，只有回复帧写进录音；非回复为 null
      */
-    protected void sendOpusFrame(byte[] opusFrame, byte[] referencePcm, boolean reply) {
+    protected void sendOpusFrame(byte[] opusFrame, byte[] referencePcm, ReplyTag tag) {
         long timestamp = DateUtils.millis() & 0xFFFFFFFFL;
         messageService.sendBinaryMessage(session, opusFrame, timestamp);
         if (opusRecorder == null) {
             return;
         }
-        if (reply) {
-            opusRecorder.onSendOpusFrame(opusFrame, referencePcm, timestamp);
+        if (tag != null) {
+            opusRecorder.onSendReplyFrame(opusFrame, referencePcm, timestamp, tag);
         } else {
             opusRecorder.onSendUnrecordedFrame(opusFrame, referencePcm, timestamp);
         }
@@ -276,15 +273,15 @@ public abstract class Player {
         }
     }
 
-    /** 播放非回复音频（问候语、推送、工具提示、音乐等） */
+    /** 播放非回复音频（问候语、提示、音乐等） */
     public void play(Flux<Speech> speechFlux) {
-        play(speechFlux, false);
+        play(speechFlux, null);
     }
 
     /**
-     * @param reply 是否本轮 LLM 回复，只有回复句子才计入打断截断
+     * @param tag 属于哪一轮回复，非回复音频为 null；只有回复句子计入打断截断、写进录音
      */
-    public abstract void play(Flux<Speech> speechFlux, boolean reply);
+    public abstract void play(Flux<Speech> speechFlux, ReplyTag tag);
 
     public void play(Path audioPath) {
         play("", audioPath);

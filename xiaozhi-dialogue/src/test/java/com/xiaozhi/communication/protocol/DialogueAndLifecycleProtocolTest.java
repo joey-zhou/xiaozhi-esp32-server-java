@@ -14,6 +14,7 @@ import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.event.ChatAbortedEvent;
 import com.xiaozhi.dialogue.event.TtsPlaybackCompletedEvent;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.playback.ReplyTag;
 import com.xiaozhi.dialogue.playback.ScheduledPlayer;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import com.xiaozhi.dialogue.runtime.DialogueTurn;
@@ -338,13 +339,13 @@ class DialogueAndLifecycleProtocolTest {
         }
 
         @Override
-        public void synthesize(Flux<String> flux) {
-            disposable = flux.subscribe(t -> speak(t, true), e -> {}, () -> {});
+        public void synthesize(Flux<String> flux, ReplyTag tag) {
+            disposable = flux.subscribe(t -> speak(t, tag), e -> {}, () -> {});
         }
 
         @Override
         public void synthesize(String text) {
-            speak(text, false);
+            speak(text, null);
         }
 
         @Override
@@ -367,7 +368,7 @@ class DialogueAndLifecycleProtocolTest {
             if (g != null) g.countDown();
         }
 
-        private void speak(String text, boolean reply) {
+        private void speak(String text, ReplyTag tag) {
             if (!StringUtils.hasText(text)) return;
             List<Speech> head = List.of(Speech.ofOpus(new byte[]{0, 1}, text));
             List<Speech> tail = List.of(Speech.ofOpus(new byte[]{1, 1}), Speech.ofOpus(new byte[]{2, 1}, "后续一句"));
@@ -385,7 +386,7 @@ class DialogueAndLifecycleProtocolTest {
             } else {
                 flux = flux.concatWith(Flux.fromIterable(tail));
             }
-            player.play(flux, reply);
+            player.play(flux, tag);
         }
     }
 

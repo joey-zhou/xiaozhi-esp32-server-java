@@ -20,6 +20,7 @@ import com.xiaozhi.communication.protocol.ProtocolTestHarness.ScriptedVadService
 import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.communication.server.websocket.DeviceAuthHandshakeInterceptor;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.playback.TestReplyTag;
 import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.OpusProcessor;
 import org.junit.jupiter.api.AfterEach;
@@ -119,7 +120,7 @@ class WebSocketAndFuzzProtocolTest {
 
         List<Speech> speeches = IntStream.range(0, 20)
                 .mapToObj(i -> Speech.ofOpus(taggedFrame(i))).toList();
-        initial.getPlayer().play(Flux.fromIterable(speeches).concatWith(Flux.never()), true);
+        initial.getPlayer().play(Flux.fromIterable(speeches).concatWith(Flux.never()), new TestReplyTag());
         awaitUntil("下行音频已开始", () -> !harness.aec().references().isEmpty());
         int refsBefore = harness.aec().references().size();
 
@@ -200,7 +201,7 @@ class WebSocketAndFuzzProtocolTest {
         Player player = v2.session().getPlayer();
         byte[][] head = {opusPayload((byte) 0x11, 32), opusPayload((byte) 0x22, 32)};
         byte[][] tail = {opusPayload((byte) 0x44, 32)};
-        player.play(Flux.concat(opusFlux(head), Mono.delay(Duration.ofMillis(250)).thenMany(opusFlux(tail))), true);
+        player.play(Flux.concat(opusFlux(head), Mono.delay(Duration.ofMillis(250)).thenMany(opusFlux(tail))), new TestReplyTag());
         v2.transport().awaitJson("tts:stop");
 
         List<byte[]> downlink = v2.transport().binaryPayloads(BinaryProtocolCodec.VERSION_V2);
@@ -214,7 +215,7 @@ class WebSocketAndFuzzProtocolTest {
 
         byte[][] first = {opusPayload((byte) 0x61, 32), opusPayload((byte) 0x62, 32)};
         int refsBefore = harness.aec().references().size();
-        player.play(Flux.concat(opusFlux(first), Mono.<Speech>never()), true);
+        player.play(Flux.concat(opusFlux(first), Mono.<Speech>never()), new TestReplyTag());
         awaitUntil("首轮参考帧已喂入", () -> harness.aec().references().size() >= refsBefore + first.length);
 
         AtomicInteger clearedAtStop = new AtomicInteger(-1);
@@ -233,7 +234,7 @@ class WebSocketAndFuzzProtocolTest {
         int settled = harness.aec().references().size();
 
         byte[][] second = {opusPayload((byte) 0x71, 32)};
-        player.play(opusFlux(second), true);
+        player.play(opusFlux(second), new TestReplyTag());
         awaitUntil("新一轮播放结束", () -> countSig(v2, "tts:stop") >= 3);
         List<RecordingAecService.Reference> next = harness.aec().references().subList(settled, harness.aec().references().size());
         assertThat(next.getFirst().timestamp()).isGreaterThan(abortAt);
@@ -250,7 +251,7 @@ class WebSocketAndFuzzProtocolTest {
         v3.sendAudio(payload, HIGH_BIT_TS);
         assertThat(harness.vad().lastEchoTimestamp()).isZero();
         byte[] opus = opusPayload((byte) 0x5A, 40);
-        v3.session().getPlayer().play(Flux.just(Speech.ofOpus(opus)), true);
+        v3.session().getPlayer().play(Flux.just(Speech.ofOpus(opus)), new TestReplyTag());
         awaitUntil("v3 下行帧已发出", () -> !v3.transport().binaryFrames().isEmpty());
         assertThat(BinaryProtocolCodec.decode(BinaryProtocolCodec.VERSION_V3, v3.transport().binaryFrames().getFirst()).timestamp()).isZero();
     }

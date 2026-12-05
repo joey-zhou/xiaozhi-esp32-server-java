@@ -10,6 +10,7 @@ import com.xiaozhi.communication.protocol.ProtocolTestHarness.ScriptedVadService
 import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.Synthesizer;
+import com.xiaozhi.dialogue.playback.TestReplyTag;
 import com.xiaozhi.dialogue.runtime.DialogueTurn;
 import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.runtime.Persona;
@@ -339,7 +340,7 @@ class AbortAndResumeProtocolTest {
             String text = sentences.get(i);
             speeches.add(text != null ? Speech.ofOpus(frames.get(i), text) : Speech.ofOpus(frames.get(i)));
         }
-        session.getPlayer().play(Flux.fromIterable(speeches), reply);
+        session.getPlayer().play(Flux.fromIterable(speeches), reply ? new TestReplyTag() : null);
     }
 
     /** 每帧内容唯一，便于断言下行序列不重不漏不乱序；长度与内容都与静音帧不同 */

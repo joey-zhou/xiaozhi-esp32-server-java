@@ -7,6 +7,7 @@ import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.playback.ReplyTag;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -410,7 +411,7 @@ class PersonaInterruptTest {
         persona.say(" ");
 
         verify(synthesizerSpy).synthesize("请稍等");
-        verify(synthesizerSpy, never()).synthesize(any(Flux.class));
+        verify(synthesizerSpy, never()).synthesize(any(Flux.class), any());
         verify(synthesizerSpy, times(1)).synthesize(anyString());
     }
 
@@ -423,7 +424,7 @@ class PersonaInterruptTest {
         }
 
         @Override
-        public void play(Flux<Speech> speechFlux, boolean reply) {
+        public void play(Flux<Speech> speechFlux, ReplyTag tag) {
         }
 
         /** 本轮 LLM 回复的一句开始下发 */
@@ -472,7 +473,7 @@ class PersonaInterruptTest {
         }
 
         @Override
-        public void synthesize(Flux<String> stringFlux) {
+        public void synthesize(Flux<String> stringFlux, ReplyTag tag) {
             disposable = stringFlux.subscribe(t -> { }, e -> { }, () -> { });
         }
 

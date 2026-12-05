@@ -85,7 +85,7 @@ class ScheduledPlayerTest {
     void pauseResumeAutoDeadlineStopReleaseAndGapSilenceWork() {
         // 超期自动续播
         player.pause(200);
-        player.play(Flux.fromIterable(speeches(3, "自动。")), true);
+        player.play(Flux.fromIterable(speeches(3, "自动。")), new TestReplyTag());
         awaitUntil(() -> realFrames() >= 3);
         assertThat(player.isPaused()).isFalse();
         verify(sender, timeout(5000)).sendTtsMessage(any(), isNull(), eq("stop"));
@@ -93,7 +93,7 @@ class ScheduledPlayerTest {
         // 播放中暂停补静音并保序续播
         sentFrames.clear();
         Sinks.Many<Speech> sink = Sinks.many().unicast().onBackpressureBuffer();
-        player.play(sink.asFlux(), true);
+        player.play(sink.asFlux(), new TestReplyTag());
         emit(sink, speeches(2, "第一句。"));
         awaitUntil(() -> realFrames() >= 2);
         player.pause(5000);
@@ -111,7 +111,7 @@ class ScheduledPlayerTest {
 
         // 暂停中 stop 释放发送线程
         player.pause(5000);
-        player.play(Flux.fromIterable(speeches(2, "取消。")), true);
+        player.play(Flux.fromIterable(speeches(2, "取消。")), new TestReplyTag());
         Thread senderThread = (Thread) ReflectionTestUtils.getField(player, "senderThread");
         assertThat(senderThread).isNotNull();
         player.stop();
@@ -122,8 +122,9 @@ class ScheduledPlayerTest {
         sentFrames.clear();
         Sinks.Many<Speech> first = Sinks.many().unicast().onBackpressureBuffer();
         Sinks.Many<Speech> second = Sinks.many().unicast().onBackpressureBuffer();
-        player.play(first.asFlux(), true);
-        player.play(second.asFlux(), true);
+        TestReplyTag tag = new TestReplyTag();
+        player.play(first.asFlux(), tag);
+        player.play(second.asFlux(), tag);
         emit(first, speeches(3, "第一句。"));
         first.tryEmitComplete();
         emit(second, speeches(2, "第二句。"));
@@ -145,7 +146,7 @@ class ScheduledPlayerTest {
                 new Speech(pcm(FRAME_SAMPLES + FRAME_SAMPLES / 2), "第一句。"),
                 new Speech(pcm(FRAME_SAMPLES / 2), "短句。"),
                 Speech.ofOpus(new byte[]{1, 2, 3}, "缓存句。"),
-                new Speech(pcm(FRAME_SAMPLES / 2), "末句。")), true);
+                new Speech(pcm(FRAME_SAMPLES / 2), "末句。")), new TestReplyTag());
         verify(sender, timeout(5000)).sendTtsMessage(any(), isNull(), eq("stop"));
         assertThat(audioTimeline()).containsExactly(
                 "text:第一句。", "frame", "frame", "text:短句。", "frame", "text:缓存句。", "frame", "text:末句。", "frame");
@@ -155,7 +156,7 @@ class ScheduledPlayerTest {
         OpusProcessor.LeftoverState state =
                 (OpusProcessor.LeftoverState) ReflectionTestUtils.getField(encoder, "leftoverStates");
         LateCallbackPublisher upstream = new LateCallbackPublisher();
-        player.play(Flux.from(upstream), true);
+        player.play(Flux.from(upstream), new TestReplyTag());
         assertThat(upstream.awaitSubscribed()).isTrue();
         upstream.emit(new Speech(pcm(FRAME_SAMPLES + FRAME_SAMPLES / 2), "在途。"));
         awaitUntil(() -> events.contains("frame"));
@@ -174,26 +175,26 @@ class ScheduledPlayerTest {
         OpusRecorder recorder = mock(OpusRecorder.class);
         player.setOpusRecorder(recorder);
 
-        player.play(Flux.just(Speech.ofOpus(new byte[]{1}, "一句话。"), Speech.ofOpus(new byte[]{2})), true);
+        TestReplyTag tag = new TestReplyTag();
+        player.play(Flux.just(Speech.ofOpus(new byte[]{1}, "一句话。"), Speech.ofOpus(new byte[]{2})), tag);
         verify(recorder, timeout(5000)).onSendStop();
         InOrder order = inOrder(recorder);
-        order.verify(recorder).onSendStart();
-        order.verify(recorder, times(2)).onSendOpusFrame(any(), any(), anyLong());
+        order.verify(recorder, times(2)).onSendReplyFrame(any(), any(), anyLong(), eq(tag));
         order.verify(recorder).onSendStop();
 
-        player.play(Flux.just(Speech.ofOpus(new byte[]{1}, "非回复。"), Speech.ofOpus(new byte[]{2})), false);
+        player.play(Flux.just(Speech.ofOpus(new byte[]{1}, "非回复。"), Speech.ofOpus(new byte[]{2})), null);
         verify(recorder, timeout(5000).times(2)).onSendUnrecordedFrame(any(), any(), anyLong());
 
         when(recorder.needsReferencePcm()).thenReturn(true);
         byte[] samples = pcm(FRAME_SAMPLES);
-        player.play(Flux.just(new Speech(samples, "有AEC。")), true);
+        player.play(Flux.just(new Speech(samples, "有AEC。")), tag);
         ArgumentCaptor<byte[]> ref = ArgumentCaptor.forClass(byte[].class);
-        verify(recorder, timeout(5000).times(3)).onSendOpusFrame(any(), ref.capture(), anyLong());
+        verify(recorder, timeout(5000).times(3)).onSendReplyFrame(any(), ref.capture(), anyLong(), eq(tag));
         assertThat(ref.getValue()).isEqualTo(samples);
 
         when(recorder.needsReferencePcm()).thenReturn(false);
-        player.play(Flux.just(new Speech(samples, "无AEC。")), true);
-        verify(recorder, timeout(5000).times(4)).onSendOpusFrame(any(), ref.capture(), anyLong());
+        player.play(Flux.just(new Speech(samples, "无AEC。")), tag);
+        verify(recorder, timeout(5000).times(4)).onSendReplyFrame(any(), ref.capture(), anyLong(), eq(tag));
         assertThat(ref.getValue()).isNull();
 
         player.stop();

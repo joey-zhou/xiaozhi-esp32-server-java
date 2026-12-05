@@ -10,6 +10,7 @@ import com.xiaozhi.ai.llm.memory.ConversationContext;
 import com.xiaozhi.ai.llm.memory.MessageTimeMetadata;
 import com.xiaozhi.ai.llm.service.TextChatService;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.playback.ReplyTag;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import com.xiaozhi.ai.stt.SttService;
 import com.xiaozhi.ai.tts.SpeechTokenFilter;
@@ -146,6 +147,42 @@ public class Persona {
         }
     }
 
+    /** 本轮回复的录音标签：消息创建时刻取首 token 时刻，播完或被打断就收尾 */
+    private final class TurnReplyTag implements ReplyTag {
+        private final Turn turn;
+
+        private TurnReplyTag(Turn turn) {
+            this.turn = turn;
+        }
+
+        @Override
+        public Instant assistantMessageCreatedAt() {
+            return turn.ttft.get();
+        }
+
+        @Override
+        public boolean finished() {
+            Phase phase = turn.phase.get();
+            return phase == Phase.CLOSED || phase == Phase.INTERRUPTED
+                    || (phase == Phase.COMPLETED && !synthesizerActive());
+        }
+
+        @Override
+        public String ownerId() {
+            return conversation.getOwnerId();
+        }
+
+        @Override
+        public Integer roleId() {
+            return conversation.getRoleId();
+        }
+
+        @Override
+        public String serialKey() {
+            return conversation.getSessionId();
+        }
+    }
+
     /**
      * PREPARING：已进 chat，尚未开始生成；GENERATING：LLM 出 token 中；
      * COMPLETED：LLM 完成并已落库，但可能还在播；CLOSED：完整播出或出错收尾，之后的打断与本轮无关；
@@ -194,14 +231,8 @@ public class Persona {
                     listener.onError(error);
                     failTurn(turn);
                 });
-            chatFlux = chatFlux.doOnNext(chatResponse -> {
-                // 首 token 时刻即助手消息创建时间；播放器落盘音频文件也以此关联到助手消息
-                Instant assistantMessageCreatedAt = DateUtils.instant();
-                boolean isFirst = turn.ttft.compareAndSet(null, assistantMessageCreatedAt);
-                if (isFirst && player.getOpusRecorder() != null) {
-                    player.getOpusRecorder().setAssistantMessageCreatedAt(assistantMessageCreatedAt);
-                }
-            });
+            // 首 token 时刻即助手消息创建时间；录音器开文件时经本轮的 ReplyTag 取它
+            chatFlux = chatFlux.doOnNext(chatResponse -> turn.ttft.compareAndSet(null, DateUtils.instant()));
             return new MessageAggregator().aggregate(chatFlux, chatResponse -> completeTurn(turn, chatResponse));
         } catch (Exception e) {
             // 取工具表、记忆装配都在订阅时同步跑，抛到这里等于本轮只剩内存里的用户消息，
@@ -493,7 +524,7 @@ public class Persona {
         Flux<ChatToken> tokenFlux = TextChatService.toChatTokens(chatResponseFlux);
         // 设备对话管道：过滤掉思考内容，只将正式回复传给语音合成，括号舞台指示与元数据标签整组去掉
         Flux<String> speechFlux = SpeechTokenFilter.apply(tokenFlux.filter(ChatToken::isContent).map(ChatToken::text));
-        synthesizer.synthesize(withErrorFallback(speechFlux));
+        synthesizer.synthesize(withErrorFallback(speechFlux), new TurnReplyTag(turn));
         // 订阅期间被打断时句柄尚未交给合成器，这里补一次 cancel
         if (turn.phase.get() == Phase.INTERRUPTED) {
             synthesizer.cancel();

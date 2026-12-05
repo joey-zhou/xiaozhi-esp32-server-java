@@ -10,6 +10,7 @@ import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.playback.ReplyTag;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -237,7 +238,7 @@ class PersonaLifecycleTest {
 
         RecordingSynthesizer(WebSocketSession s) {
             this(s, new Player(s, messageSender) {
-                @Override public void play(Flux<Speech> speechFlux, boolean reply) {}
+                @Override public void play(Flux<Speech> speechFlux, ReplyTag tag) {}
             });
         }
 
@@ -247,7 +248,7 @@ class PersonaLifecycleTest {
         }
 
         @Override protected Flux<Speech> roleSentence(String text) { return Flux.empty(); }
-        @Override public void synthesize(Flux<String> flux) { flux.subscribe(texts::add, e -> finished.countDown(), finished::countDown); }
+        @Override public void synthesize(Flux<String> flux, ReplyTag tag) { flux.subscribe(texts::add, e -> finished.countDown(), finished::countDown); }
         @Override public void synthesize(String text) { texts.add(text); }
         @Override public void cancel() {}
         @Override public boolean isActive() { return finished.getCount() > 0; }

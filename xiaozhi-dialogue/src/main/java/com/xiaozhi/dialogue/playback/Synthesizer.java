@@ -48,18 +48,18 @@ public abstract class Synthesizer {
         volatile Disposable upstream;
     }
 
-    /** 一轮回复：按标点分句后逐句合成并交付播放器 */
-    public void synthesize(Flux<String> stringFlux) {
+    /** 一轮回复：按标点分句后逐句合成并携带本轮录音标签交付播放器 */
+    public void synthesize(Flux<String> stringFlux, ReplyTag tag) {
         SynthesisRound round = new SynthesisRound();
         currentRound = round;
         round.upstream = new SentenceHelper().convert(stringFlux).subscribe(
-                result -> player.play(sentence(result.text(), result.mood(), round), true),
+                result -> player.play(sentence(result.text(), result.mood(), round), tag),
                 error -> log.warn("分句流异常，本轮TTS合成中止 - SessionId: {}", chatSession.getSessionId(), error));
     }
 
     /** 单句（问候、告别、故障提示），用独立轮次避免污染当前回复 */
     public void synthesize(String text) {
-        player.play(sentence(text, null, new SynthesisRound()), false);
+        player.play(sentence(text, null, new SynthesisRound()), null);
     }
 
     /** 断开当前回复轮次的上游文本订阅，已入队音频由播放器负责停止 */

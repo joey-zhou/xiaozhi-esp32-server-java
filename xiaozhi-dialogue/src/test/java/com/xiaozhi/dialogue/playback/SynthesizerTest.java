@@ -17,7 +17,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -48,7 +47,7 @@ class SynthesizerTest {
         doAnswer(inv -> {
             played.add(inv.getArgument(0));
             return null;
-        }).when(player).play(any(), anyBoolean());
+        }).when(player).play(any(Flux.class), any());
     }
 
     @Test
@@ -62,32 +61,32 @@ class SynthesizerTest {
         when(roleTts.textToSpeech(S2)).thenReturn(wav("role2.wav"));
 
         FileSynthesizer synth = new FileSynthesizer(session, roleTts, player, fallbackTts);
-        synth.synthesize(Flux.just(S1, S2));
+        synth.synthesize(Flux.just(S1, S2), new TestReplyTag());
         assertThat(collect(played.get(0))).extracting(Speech::getText).first().isEqualTo(S1);
         assertThat(collect(played.get(1))).extracting(Speech::getText).first().isEqualTo(S2);
         verify(roleTts, never()).textToSpeech(S2);
 
         // 下一轮恢复尝试角色音色
         played.clear();
-        synth.synthesize(Flux.just(S2));
+        synth.synthesize(Flux.just(S2), new TestReplyTag());
         assertThat(collect(played.getFirst())).extracting(Speech::getText).first().isEqualTo(S2);
         verify(roleTts).textToSpeech(S2);
 
         // 过载与返回 null 均走兜底
         played.clear();
-        synth.synthesize(Flux.just(S1));
+        synth.synthesize(Flux.just(S1), new TestReplyTag());
         assertThat(collect(played.getFirst())).extracting(Speech::getText).first().isEqualTo(S1);
         played.clear();
-        synth.synthesize(Flux.just(S1));
+        synth.synthesize(Flux.just(S1), new TestReplyTag());
         assertThat(collect(played.getFirst())).extracting(Speech::getText).first().isEqualTo(S1);
 
         // 无兜底或双双失败保持静默
         played.clear();
-        new FileSynthesizer(session, roleTts, player, null).synthesize(Flux.just(S1));
+        new FileSynthesizer(session, roleTts, player, null).synthesize(Flux.just(S1), new TestReplyTag());
         assertThat(collect(played.getFirst())).isEmpty();
         played.clear();
         when(fallbackTts.textToSpeech(S1)).thenThrow(new IllegalStateException("连不上"));
-        new FileSynthesizer(session, roleTts, player, fallbackTts).synthesize(Flux.just(S1));
+        new FileSynthesizer(session, roleTts, player, fallbackTts).synthesize(Flux.just(S1), new TestReplyTag());
         assertThat(collect(played.getFirst())).isEmpty();
     }
 
@@ -100,7 +99,7 @@ class SynthesizerTest {
 
         Sinks.Many<String> tokens = Sinks.many().unicast().onBackpressureBuffer();
         FileSynthesizer synth = new FileSynthesizer(session, roleTts, player, fallbackTts);
-        synth.synthesize(tokens.asFlux());
+        synth.synthesize(tokens.asFlux(), new TestReplyTag());
 
         tokens.tryEmitNext(S1);
         tokens.tryEmitNext(S2.substring(0, 1));
@@ -115,7 +114,7 @@ class SynthesizerTest {
         verify(roleTts, never()).textToSpeech(S2);
 
         Sinks.Many<String> active = Sinks.many().unicast().onBackpressureBuffer();
-        synth.synthesize(active.asFlux());
+        synth.synthesize(active.asFlux(), new TestReplyTag());
         synth.synthesize("请稍等。");
         synth.cancel();
         assertThat(active.currentSubscriberCount()).isZero();

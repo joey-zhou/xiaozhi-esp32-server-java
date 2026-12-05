@@ -81,7 +81,7 @@ class PlayerTest {
     private static Player newPlayer() {
         return new Player(new WebSocketSession("s1"), mock(MessageSender.class)) {
             @Override
-            public void play(Flux<Speech> speechFlux, boolean reply) {}
+            public void play(Flux<Speech> speechFlux, ReplyTag tag) {}
         };
     }
 }
