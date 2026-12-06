@@ -21,6 +21,7 @@ import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.playback.ScheduledPlayer;
 import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.storage.service.StorageService;
 import com.xiaozhi.storage.service.StorageServiceFactory;
@@ -187,6 +188,9 @@ class MessageHandlerTest {
 
     @Test
     void unboundDeviceVerifyCodeUploadsReusesAndDegradesGracefully() throws Exception {
+        session.setDialogueContext(new DialogueContext());
+        when(personaFactory.playerOf(session)).thenAnswer(invocation ->
+                session.getDialogueContext().ensurePlayer(() -> new ScheduledPlayer(session, messageService)));
         // 首次生成：合成、上传并落库存储路径
         VerifyCodeBO fresh = verifyCode(null);
         when(deviceService.generateCode(DEVICE_ID, SESSION_ID, "esp32")).thenReturn(fresh);

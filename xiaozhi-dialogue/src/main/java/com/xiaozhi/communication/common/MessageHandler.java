@@ -19,7 +19,6 @@ import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.dialogue.llm.tool.device.IotService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.playback.Player;
-import com.xiaozhi.dialogue.playback.ScheduledPlayer;
 import com.xiaozhi.ai.tts.TtsServiceFactory;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
@@ -244,8 +243,8 @@ public class MessageHandler {
 
         Thread.startVirtualThread(() -> {
             try {
-                // 对于未绑定设备， 播放器是一次性用途，不需要绑定到ChatSession。
-                Player player = new ScheduledPlayer(chatSession, messageService);
+                // 用会话自己的播放器，会话关闭时随会话停掉
+                Player player = personaFactory.playerOf(chatSession);
                 // 设备已注册但未配置模型
                 if (device.getDeviceName() != null && device.getRoleId() == null) {
                     String message = "设备未配置角色，请到角色配置页面完成配置后开始对话";
