@@ -50,12 +50,12 @@ class LocalFileUrlPolicyTest {
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(anyString(), anyString())).thenReturn(true);
         when(runtimePathConfig.getAudioDir()).thenReturn("audio");
+        when(runtimePathConfig.getUploadDir()).thenReturn("uploads");
 
         policy = new LocalFileUrlPolicy();
         ReflectionTestUtils.setField(policy, "stringRedisTemplate", stringRedisTemplate);
         ReflectionTestUtils.setField(policy, "runtimePathConfig", runtimePathConfig);
         ReflectionTestUtils.setField(policy, "serverAddressProvider", serverAddressProvider);
-        ReflectionTestUtils.setField(policy, "uploadPath", "uploads");
         ReflectionTestUtils.setField(policy, "urlTtlHours", 6L);
         ReflectionTestUtils.invokeMethod(policy, "initPrefixes");
     }

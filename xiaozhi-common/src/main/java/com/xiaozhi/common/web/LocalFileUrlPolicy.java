@@ -46,10 +46,6 @@ public class LocalFileUrlPolicy {
     @Value("${xiaozhi.file.protected-prefixes:}")
     private String protectedPrefixesConfig;
 
-    /** 本地存储根目录，与 LocalStorageService 同一配置项 */
-    @Value("${xiaozhi.upload-path:uploads}")
-    private String uploadPath;
-
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 
@@ -72,7 +68,7 @@ public class LocalFileUrlPolicy {
             }
         } else {
             addPrefix(prefixes, runtimePathConfig.getAudioDir());
-            addPrefix(prefixes, uploadPath);
+            addPrefix(prefixes, runtimePathConfig.getUploadDir());
         }
         protectedPrefixes = List.copyOf(prefixes);
     }

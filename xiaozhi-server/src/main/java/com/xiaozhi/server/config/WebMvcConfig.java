@@ -16,7 +16,6 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.AsyncSupportConfigurer;
 
 import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Value;
 
 
 @Configuration
@@ -34,10 +33,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Resource
     private LocalFileAccessInterceptor localFileAccessInterceptor;
-
-    /** 与 LocalStorageService、LocalFileUrlPolicy 同一配置项，三处必须指向同一个目录 */
-    @Value("${xiaozhi.upload-path:uploads}")
-    private String uploadPath;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -94,7 +89,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         try {
             String audioPath = runtimePathConfig.resolveAudioDir().toUri().toString();
-            String uploadsPath = runtimePathConfig.resolveStorageKey(uploadPath).toUri().toString();
+            String uploadsPath = runtimePathConfig.resolveUploadDir().toUri().toString();
 
             registry.addResourceHandler("/audio/**")
                     .addResourceLocations(audioPath);

@@ -72,10 +72,6 @@ spring:
     virtual:
       enabled: true
 
-  # WebSocket 配置
-  websocket:
-    allowed-origins: '*'
-
   # MCP 客户端配置
   ai:
     mcp:

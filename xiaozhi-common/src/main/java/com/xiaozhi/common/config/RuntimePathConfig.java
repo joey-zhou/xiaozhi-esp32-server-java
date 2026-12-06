@@ -48,6 +48,9 @@ public class RuntimePathConfig {
     /** 音频输出目录（对话录音、TTS 输出），须以 / 结尾 */
     private String audioDir = "audio/";
 
+    /** 上传文件目录（本地存储的对象都落在这下面） */
+    private String uploadDir = "uploads";
+
     /** 音乐文件目录 */
     private String musicDir = "uploads/music";
 
@@ -83,6 +86,10 @@ public class RuntimePathConfig {
 
     public Path resolveAudioDir() {
         return resolveStorageKey(audioDir);
+    }
+
+    public Path resolveUploadDir() {
+        return resolveStorageKey(uploadDir);
     }
 
     public Path resolveMusicDir() {

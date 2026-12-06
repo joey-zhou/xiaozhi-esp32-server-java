@@ -4,7 +4,6 @@ import com.xiaozhi.common.config.RuntimePathConfig;
 import com.xiaozhi.common.web.LocalFileUrlPolicy;
 import jakarta.annotation.Resource;
 import com.xiaozhi.storage.service.StorageService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -29,8 +28,6 @@ public class LocalStorageService implements StorageService {
     @Resource
     private RuntimePathConfig runtimePathConfig;
 
-    @Value("${xiaozhi.upload-path:uploads}")
-    private String baseDir;
 
     // resolveStorageKey 对绝对路径原样放行、不保证落在 dataDir 内，读写前必须再校验一次，否则外部传入的越界路径会被直接读写
     private boolean withinDataDir(Path resolved) {
@@ -40,7 +37,7 @@ public class LocalStorageService implements StorageService {
 
     @Override
     public String upload(InputStream content, long size, String relativePath, String fileName) throws IOException {
-        String key = baseDir;
+        String key = runtimePathConfig.getUploadDir();
         if (!relativePath.isEmpty()) {
             key = key + File.separator + relativePath;
         }

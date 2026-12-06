@@ -46,6 +46,11 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     @Value("${websocket.send-buffer-size-limit:524288}")
     private int sendBufferSizeLimit = 512 * 1024;
 
+    /** 容器的异步发送超时与单会话装饰器用同一个值 */
+    public int getSendTimeLimitMs() {
+        return sendTimeLimitMs;
+    }
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         String deviceId = (String) session.getAttributes().get(DeviceAuthHandshakeInterceptor.ATTR_DEVICE_ID);

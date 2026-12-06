@@ -39,9 +39,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Value("${websocket.max-session-idle-timeout:60000}")
     private long maxSessionIdleTimeout;
 
-    @Value("${websocket.async-send-timeout:5000}")
-    private long asyncSendTimeout;
-
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(webSocketHandler, WS_PATH)
@@ -57,7 +54,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
         container.setMaxTextMessageBufferSize(maxTextMessageBufferSize);
         container.setMaxBinaryMessageBufferSize(maxBinaryMessageBufferSize);
         container.setMaxSessionIdleTimeout(maxSessionIdleTimeout);
-        container.setAsyncSendTimeout(asyncSendTimeout);
+        container.setAsyncSendTimeout((long) webSocketHandler.getSendTimeLimitMs());
         return container;
     }
 }
