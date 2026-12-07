@@ -208,7 +208,8 @@ class ProtocolTestHarness {
                 "deviceRegistry", deviceRegistry,
                 "instanceIdHolder", instanceIdHolder,
                 "redisBroadcast", redisBroadcast,
-                "bindingNotifier", bindingNotifier);
+                "bindingNotifier", bindingNotifier,
+                "deviceMcpService", deviceMcpService);
 
         inject(bindingNotifier,
                 "deviceService", deviceService,
@@ -219,8 +220,7 @@ class ProtocolTestHarness {
 
         inject(webSocketHandler,
                 "sessionManager", sessionManager,
-                "messageHandler", messageHandler,
-                "deviceMcpService", deviceMcpService);
+                "messageHandler", messageHandler);
 
         for (Object bean : List.of(sessionManager, dialogueService, messageHandler, webSocketHandler,
                 faultNotifier, bindingNotifier)) {

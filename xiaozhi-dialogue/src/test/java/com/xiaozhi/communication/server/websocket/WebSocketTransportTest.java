@@ -5,7 +5,7 @@ import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.common.MessageHandler;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.domain.AudioParams;
-import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
+import com.xiaozhi.communication.domain.HelloMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,8 +40,6 @@ class WebSocketTransportTest {
     private SessionManager sessionManager;
     @Mock
     private MessageHandler messageHandler;
-    @Mock
-    private DeviceMcpService deviceMcpService;
     @Mock
     private org.springframework.web.socket.WebSocketSession springSession;
 
@@ -95,6 +95,7 @@ class WebSocketTransportTest {
         assertThat((String) sent.getAllValues().get(0).getPayload()).contains("\"version\":2");
         assertThat((String) sent.getAllValues().get(1).getPayload()).contains("\"version\":2");
         assertThat((String) sent.getAllValues().get(2).getPayload()).contains("\"version\":1");
+        verify(messageHandler, times(3)).afterHello(eq(chatSession), any(HelloMessage.class));
 
         chatSession.setProtocolVersion(2);
         handler.handleBinaryMessage(springSession, new BinaryMessage(ByteBuffer.wrap(

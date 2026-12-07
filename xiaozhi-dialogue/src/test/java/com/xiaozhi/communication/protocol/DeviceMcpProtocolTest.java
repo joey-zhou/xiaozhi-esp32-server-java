@@ -99,7 +99,7 @@ class DeviceMcpProtocolTest {
         ReflectionTestUtils.setField(deviceMcpService, "sessionManager", harness.sessionManager());
         ReflectionTestUtils.setField(deviceMcpService, "maxToolsCount", 32);
         // 换掉脚手架注入的 mock，让 hello 触发的是真实握手
-        ReflectionTestUtils.setField(harness.webSocketHandler(), "deviceMcpService", deviceMcpService);
+        ReflectionTestUtils.setField(harness.messageHandler(), "deviceMcpService", deviceMcpService);
     }
 
     @AfterEach

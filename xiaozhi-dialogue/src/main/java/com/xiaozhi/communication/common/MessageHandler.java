@@ -13,6 +13,7 @@ import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.llm.tool.device.IotService;
 import com.xiaozhi.dialogue.audio.VadService;
+import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
 import com.xiaozhi.dialogue.runtime.BindingNotifier;
 import com.xiaozhi.communication.domain.ListenState;
 import com.xiaozhi.dialogue.event.AbortReason;
@@ -67,6 +68,9 @@ public class MessageHandler {
 
     @Resource
     private BindingNotifier bindingNotifier;
+
+    @Resource
+    private DeviceMcpService deviceMcpService;
 
     /**
      * 处理连接建立事件.
@@ -209,31 +213,45 @@ public class MessageHandler {
     }
 
     /**
-     * 记录设备是否要求服务端做 AEC。features.aec 只在设备端 AEC 关闭时才出现，未出现表示设备自己已消回声。
+     * hello 之后的会话侧处理：取消遗留告别态，记下设备声明的回声消除与音频参数；
+     * 设备声明了 MCP 且已绑角色时，在后台初始化设备 MCP 工具
      */
-    public void applyAecCapability(String sessionId, HelloMessage message) {
-        if (aecService == null) {
-            return;
+    public void afterHello(ChatSession session, HelloMessage message) {
+        session.getDialogueContext().cancelFarewell();
+        if (aecService != null) {
+            boolean required = message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getAec());
+            aecService.setServerAecRequired(session.getSessionId(), required);
         }
-        boolean required = message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getAec());
-        aecService.setServerAecRequired(sessionId, required);
+        applyAudioParams(session, message.getAudioParams());
+        if (message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getMcp())) {
+            Thread.startVirtualThread(() -> initializeDeviceMcp(session));
+        }
     }
 
     /**
      * 记录设备声明的音频参数，与服务端固定的处理格式不一致时告警。
      * 服务端不按设备参数重配链路（Opus 编解码采样率无关，设备侧会自行重采样到硬件采样率）。
      */
-    public void applyAudioParams(String sessionId, AudioParams deviceParams) {
+    private void applyAudioParams(ChatSession session, AudioParams deviceParams) {
         if (deviceParams == null) {
             return;
         }
-        ChatSession chatSession = sessionManager.getSession(sessionId);
-        if (chatSession != null) {
-            chatSession.setDeviceAudioParams(deviceParams);
-        }
+        session.setDeviceAudioParams(deviceParams);
         String mismatch = deviceParams.mismatchAgainstServer();
         if (mismatch != null) {
-            log.warn("设备音频参数与服务端不一致，可能影响识别或播放 - SessionId: {}, {}", sessionId, mismatch);
+            log.warn("设备音频参数与服务端不一致，可能影响识别或播放 - SessionId: {}, {}", session.getSessionId(), mismatch);
+        }
+    }
+
+    private void initializeDeviceMcp(ChatSession session) {
+        DeviceBO device = session.getDevice();
+        if (device == null || device.getRoleId() == null) {
+            return;
+        }
+        try {
+            deviceMcpService.initialize(session);
+        } catch (Exception e) {
+            log.warn("初始化设备 MCP 工具失败 - SessionId: {}", session.getSessionId(), e);
         }
     }
 

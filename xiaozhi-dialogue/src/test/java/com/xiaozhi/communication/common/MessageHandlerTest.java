@@ -2,15 +2,20 @@ package com.xiaozhi.communication.common;
 
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.domain.AbortMessage;
+import com.xiaozhi.communication.domain.AudioParams;
 import com.xiaozhi.communication.domain.DeviceMcpMessage;
 import com.xiaozhi.communication.domain.GoodbyeMessage;
+import com.xiaozhi.communication.domain.HelloFeatures;
+import com.xiaozhi.communication.domain.HelloMessage;
 import com.xiaozhi.communication.domain.ListenMessage;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
 import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpPayload;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.DialogueService;
+import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.event.AbortReason;
+import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
 import com.xiaozhi.dialogue.runtime.BindingNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +48,10 @@ class MessageHandlerTest {
     @Mock
     private BindingNotifier bindingNotifier;
     @Mock
+    private AecService aecService;
+    @Mock
+    private DeviceMcpService deviceMcpService;
+    @Mock
     private org.springframework.web.socket.WebSocketSession springSession;
 
     private MessageHandler handler;
@@ -53,6 +63,8 @@ class MessageHandlerTest {
         ReflectionTestUtils.setField(handler, "sessionManager", sessionManager);
         ReflectionTestUtils.setField(handler, "dialogueService", dialogueService);
         ReflectionTestUtils.setField(handler, "bindingNotifier", bindingNotifier);
+        ReflectionTestUtils.setField(handler, "aecService", aecService);
+        ReflectionTestUtils.setField(handler, "deviceMcpService", deviceMcpService);
 
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
         lenient().when(springSession.isOpen()).thenReturn(true);
@@ -115,6 +127,30 @@ class MessageHandlerTest {
         when(springSession.isOpen()).thenReturn(false);
         assertThat(handler.handleUnboundDevice(SESSION_ID, unbound)).isFalse();
         verify(bindingNotifier).notifyUnbound(session, unbound);
+    }
+
+    @Test
+    void afterHelloCancelsFarewellConfiguresAecAndInitializesMcp() {
+        DeviceBO bound = new DeviceBO();
+        bound.setDeviceId(DEVICE_ID);
+        bound.setRoleId(1);
+        session.setDevice(bound);
+        session.getDialogueContext().beginFarewell();
+
+        HelloFeatures features = new HelloFeatures();
+        features.setAec(true);
+        features.setMcp(true);
+        AudioParams params = AudioParams.serverCapability();
+        HelloMessage hello = new HelloMessage();
+        hello.setFeatures(features);
+        hello.setAudioParams(params);
+
+        handler.afterHello(session, hello);
+
+        assertThat(session.getDialogueContext().isInFarewell()).isFalse();
+        assertThat(session.getDeviceAudioParams()).isSameAs(params);
+        verify(aecService).setServerAecRequired(SESSION_ID, true);
+        verify(deviceMcpService, timeout(2000)).initialize(session);
     }
 
     private static ListenMessage listen(ListenState state, ListenMode mode, String text) {

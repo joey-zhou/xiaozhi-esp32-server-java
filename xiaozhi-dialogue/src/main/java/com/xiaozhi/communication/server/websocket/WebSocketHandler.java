@@ -3,7 +3,6 @@ package com.xiaozhi.communication.server.websocket;
 import com.xiaozhi.communication.common.*;
 import com.xiaozhi.communication.domain.*;
 import com.xiaozhi.common.model.bo.DeviceBO;
-import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
 import com.xiaozhi.utils.JsonUtil;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,9 +28,6 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
 
     @Resource
     private MessageHandler messageHandler;
-
-    @Resource
-    private DeviceMcpService deviceMcpService;
 
     /**
      * 单条下行消息的最长发送时间，超过即断开该连接。
@@ -169,8 +165,6 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         log.debug("收到hello: {} - SessionId: {}", message, sessionId);
 
-        messageHandler.applyAecCapability(sessionId, message);
-
         ChatSession current = sessionManager.getSession(sessionId);
         if (current == null) {
             log.warn("会话未注册，hello响应无法下发 - SessionId: {}", sessionId);
@@ -182,8 +176,6 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
             current.setProtocolVersion(protocolVersion);
         }
 
-        messageHandler.applyAudioParams(sessionId, message.getAudioParams());
-
         HelloResponseMessage resp = new HelloResponseMessage()
                 .setVersion(protocolVersion)
                 .setTransport("websocket")
@@ -192,14 +184,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
 
         try {
             current.sendTextMessage(JsonUtil.toJson(resp));
-            if (message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getMcp())) {
-                Thread.startVirtualThread(() -> {
-                    DeviceBO device = current.getDevice();
-                    if (device != null && device.getRoleId() != null) {
-                        deviceMcpService.initialize(current);
-                    }
-                });
-            }
+            messageHandler.afterHello(current, message);
         } catch (Exception e) {
             log.warn("发送hello响应失败 - SessionId: {}", sessionId, e);
         }
