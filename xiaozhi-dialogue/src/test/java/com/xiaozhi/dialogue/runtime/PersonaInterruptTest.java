@@ -6,6 +6,7 @@ import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.dialogue.playback.PlaybackResult;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.ReplyTag;
 import com.xiaozhi.dialogue.playback.Synthesizer;
@@ -30,6 +31,7 @@ import reactor.core.publisher.Flux;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -424,7 +426,8 @@ class PersonaInterruptTest {
         }
 
         @Override
-        public void play(Flux<Speech> speechFlux, ReplyTag tag) {
+        public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag) {
+            return CompletableFuture.completedFuture(PlaybackResult.COMPLETED);
         }
 
         /** 本轮 LLM 回复的一句开始下发 */

@@ -14,6 +14,7 @@ import reactor.core.publisher.Sinks;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,7 +47,7 @@ class SynthesizerTest {
         fallbackTts = mock(TtsService.class);
         doAnswer(inv -> {
             played.add(inv.getArgument(0));
-            return null;
+            return CompletableFuture.completedFuture(PlaybackResult.COMPLETED);
         }).when(player).play(any(Flux.class), any());
     }
 

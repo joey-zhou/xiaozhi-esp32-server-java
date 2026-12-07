@@ -6,6 +6,7 @@ import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,7 +82,9 @@ class PlayerTest {
     private static Player newPlayer() {
         return new Player(new WebSocketSession("s1"), mock(MessageSender.class)) {
             @Override
-            public void play(Flux<Speech> speechFlux, ReplyTag tag) {}
+            public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag) {
+                return CompletableFuture.completedFuture(PlaybackResult.COMPLETED);
+            }
         };
     }
 }

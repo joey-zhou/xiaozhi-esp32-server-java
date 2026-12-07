@@ -1,39 +1,28 @@
 package com.xiaozhi.communication.common;
 
-import com.xiaozhi.common.config.RuntimePathConfig;
 import com.xiaozhi.communication.WebChatDevice;
 import com.xiaozhi.communication.domain.*;
 import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpPayload;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.RoleBO;
-import com.xiaozhi.common.model.bo.VerifyCodeBO;
 import com.xiaozhi.common.port.DeviceWriter;
 import com.xiaozhi.device.service.DeviceService;
-import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.dialogue.DialogueService;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
-import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.dialogue.llm.tool.device.IotService;
 import com.xiaozhi.dialogue.audio.VadService;
-import com.xiaozhi.dialogue.playback.Player;
-import com.xiaozhi.ai.tts.TtsServiceFactory;
+import com.xiaozhi.dialogue.runtime.BindingNotifier;
 import com.xiaozhi.communication.domain.ListenState;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.role.service.RoleService;
-import com.xiaozhi.storage.service.StorageServiceFactory;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
-import org.springframework.util.StringUtils;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -59,20 +48,10 @@ public class MessageHandler {
     private IotService iotService;
 
     @Resource
-    private TtsServiceFactory ttsFactory;
-
-    @Resource
     private PersonaFactory personaFactory;
 
     @Resource
-    private ChatModelFactory chatModelFactory;
-
-    @Resource
     private RoleService roleService;
-
-
-    @Resource
-    private MessageSender messageService;
 
     @Resource
     private AecService aecService;
@@ -87,16 +66,7 @@ public class MessageHandler {
     private RedisBroadcast redisBroadcast;
 
     @Resource
-    private StorageServiceFactory storageServiceFactory;
-
-    @Resource
-    private RuntimePathConfig runtimePathConfig;
-
-    /** 验证码语音的存储目录，落在音频目录下单独一层，便于与对话录音区分 */
-    private static final String VERIFY_CODE_AUDIO_DIR = "verifycode/";
-
-    // 用于存储设备ID和验证码生成状态的映射
-    private final Map<String, Boolean> captchaGenerationInProgress = new ConcurrentHashMap<>();
+    private BindingNotifier bindingNotifier;
 
     /**
      * 处理连接建立事件.
@@ -230,84 +200,10 @@ public class MessageHandler {
         }
         
         ChatSession chatSession = sessionManager.getSession(sessionId);
-        if (chatSession == null || !chatSession.isOpen()) {
-            return false;
-        }
-        // 检查是否已经在处理中，使用CAS操作保证线程安全
-        Boolean previous = captchaGenerationInProgress.putIfAbsent(deviceId, true);
-        if (previous != null && previous) {
-            return false; // 已经在处理中
+        if (chatSession != null && chatSession.isOpen()) {
+            bindingNotifier.notifyUnbound(chatSession, device);
         }
 
-        Thread.startVirtualThread(() -> {
-            try {
-                // 用会话自己的播放器，会话关闭时随会话停掉
-                Player player = personaFactory.playerOf(chatSession);
-                // 设备已注册但未配置模型
-                if (device.getDeviceName() != null && device.getRoleId() == null) {
-                    String message = "设备未配置角色，请到角色配置页面完成配置后开始对话";
-
-                    // 合成失败抛出，外层 catch 放开标记，设备下一条消息还能再试一次
-                    Path audioFilePath = ttsFactory.getDefaultTtsService().textToSpeech(message);
-                    player.play(message, audioFilePath);
-
-                    // 延迟一段时间后再解除标记
-                    try {
-                        Thread.sleep(1000);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                    captchaGenerationInProgress.remove(deviceId);
-                    return;
-                }
-
-                // 设备未命名，生成验证码
-                // 生成新验证码
-                VerifyCodeBO codeResult = deviceService.generateCode(deviceId, sessionId, device.getType());
-                byte[] audioData;
-                // 判断音频格式用，本次合成的取文件名，命中记录的取入库的存储路径
-                String audioName = codeResult.getAudioPath();
-                if (!StringUtils.hasText(audioName)) {
-                    String codeMessage = "请到设备管理页面添加设备，输入验证码" + codeResult.getCode();
-                    // 合成失败抛出，不会把空路径写进验证码记录
-                    Path audioFile = ttsFactory.getDefaultTtsService().textToSpeech(codeMessage);
-                    audioName = audioFile.getFileName().toString();
-                    // 上传会接管本地文件（云端上传后即删），音频字节先读出来，本次播报不依赖上传结果
-                    audioData = Files.readAllBytes(audioFile);
-                    try {
-                        // 这条记录由 server 进程读来下发前端、由本进程读来重播，
-                        // 两边工作目录未必相同，必须交给存储服务，入库的是存储返回的路径
-                        String storedPath = storageServiceFactory.getStorageService()
-                                .upload(audioFile, runtimePathConfig.getAudioDir() + VERIFY_CODE_AUDIO_DIR + audioName);
-                        deviceService.updateCodeAudioPath(deviceId, sessionId, codeResult.getCode(), storedPath);
-                    } catch (Exception e) {
-                        // 存不进共享存储就不落库，留空让下次重新合成，好过记下一个别处读不到的路径
-                        log.warn("验证码语音上传失败，本次仍向设备播报 - DeviceId: {}, Code: {}", deviceId, codeResult.getCode(), e);
-                    }
-                } else {
-                    audioData = storageServiceFactory.downloadFrom(audioName);
-                    if (audioData == null || audioData.length == 0) {
-                        log.error("验证码语音读取失败，设备收不到验证码 - DeviceId: {}, AudioPath: {}", deviceId, audioName);
-                        captchaGenerationInProgress.remove(deviceId);
-                        return;
-                    }
-                }
-
-                player.play(codeResult.getCode(), audioData, audioName);
-                // 延迟一段时间后再解除标记
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                captchaGenerationInProgress.remove(deviceId);
-
-            } catch (Exception e) {
-                log.error("处理未绑定设备失败 - DeviceId: {}", deviceId, e);
-                captchaGenerationInProgress.remove(deviceId);
-            }
-        });
-        
         // 返回false表示需要验证码流程，不继续处理当前消息
         return false;
     }

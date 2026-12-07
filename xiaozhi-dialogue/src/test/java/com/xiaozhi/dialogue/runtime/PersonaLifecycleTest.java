@@ -9,6 +9,7 @@ import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.dialogue.playback.PlaybackResult;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.ReplyTag;
 import com.xiaozhi.dialogue.playback.Synthesizer;
@@ -35,6 +36,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -238,7 +240,10 @@ class PersonaLifecycleTest {
 
         RecordingSynthesizer(WebSocketSession s) {
             this(s, new Player(s, messageSender) {
-                @Override public void play(Flux<Speech> speechFlux, ReplyTag tag) {}
+                @Override
+                public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag) {
+                    return CompletableFuture.completedFuture(PlaybackResult.COMPLETED);
+                }
             });
         }
 

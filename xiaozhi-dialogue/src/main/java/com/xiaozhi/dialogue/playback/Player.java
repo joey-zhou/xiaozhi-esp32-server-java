@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -274,26 +275,27 @@ public abstract class Player {
     }
 
     /** 播放非回复音频（问候语、提示、音乐等） */
-    public void play(Flux<Speech> speechFlux) {
-        play(speechFlux, null);
+    public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux) {
+        return play(speechFlux, null);
     }
 
     /**
      * @param tag 属于哪一轮回复，非回复音频为 null；只有回复句子计入打断截断、写进录音
+     * @return 这一次的结果：帧都发完、被 stop，或一帧都没出
      */
-    public abstract void play(Flux<Speech> speechFlux, ReplyTag tag);
+    public abstract CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag);
 
-    public void play(Path audioPath) {
-        play("", audioPath);
+    public CompletableFuture<PlaybackResult> play(Path audioPath) {
+        return play("", audioPath);
     }
 
-    public void play(String text, Path audioPath) {
+    public CompletableFuture<PlaybackResult> play(String text, Path audioPath) {
         if (!audioPath.toFile().exists()) {
             log.warn("音频文件不存在: {} - SessionId: {}", audioPath, session.getSessionId());
-            return;
+            return CompletableFuture.completedFuture(PlaybackResult.FAILED);
         }
         try {
-            playChunks(text, AudioUtils.readAsPcmChunks(audioPath.toString()));
+            return playChunks(text, AudioUtils.readAsPcmChunks(audioPath.toString()));
         } catch (IOException e) {
             throw new UncheckedIOException("读取音频文件失败: " + audioPath, e);
         }
@@ -304,22 +306,22 @@ public abstract class Player {
      *
      * @param audioName 判断音频格式用的文件名或存储路径，只取扩展名
      */
-    public void play(String text, byte[] audioData, String audioName) {
+    public CompletableFuture<PlaybackResult> play(String text, byte[] audioData, String audioName) {
         if (audioData == null || audioData.length == 0) {
             log.warn("音频数据为空: {} - SessionId: {}", audioName, session.getSessionId());
-            return;
+            return CompletableFuture.completedFuture(PlaybackResult.FAILED);
         }
         try {
-            playChunks(text, AudioUtils.readAsPcmChunks(audioData, audioName));
+            return playChunks(text, AudioUtils.readAsPcmChunks(audioData, audioName));
         } catch (IOException e) {
             throw new UncheckedIOException("解码音频失败: " + audioName, e);
         }
     }
 
     /** 首块带上文本，后续块只带音频，与设备约定的 sentence_start 时机对齐 */
-    private void playChunks(String text, List<byte[]> chunks) {
+    private CompletableFuture<PlaybackResult> playChunks(String text, List<byte[]> chunks) {
         AtomicBoolean first = new AtomicBoolean(true);
-        play(Flux.fromIterable(chunks)
+        return play(Flux.fromIterable(chunks)
                 .map(chunk -> first.compareAndSet(true, false) ? new Speech(chunk, text) : new Speech(chunk)));
     }
 

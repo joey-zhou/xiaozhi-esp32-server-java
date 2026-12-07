@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,6 +35,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -171,7 +173,7 @@ class ScheduledPlayerTest {
     }
 
     @Test
-    void recorderCallbacksReferencePcmAndInterruptCloseWork() {
+    void recorderCallbacksReferencePcmAndInterruptCloseWork() throws Exception {
         OpusRecorder recorder = mock(OpusRecorder.class);
         player.setOpusRecorder(recorder);
 
@@ -200,6 +202,28 @@ class ScheduledPlayerTest {
         player.stop();
         verify(recorder).closeOpusFile();
         verify(sender, never()).sendTtsMessage(any(), eq("上一轮残句。"), eq("sentence_start"));
+
+        // PlaybackResult 结算：帧发完 COMPLETED、空流 FAILED、中途出错已出帧 COMPLETED、stop/发送异常 STOPPED
+        player.setOpusRecorder(null);
+        sentFrames.clear();
+        CompletableFuture<Integer> atComplete = player.play(Flux.fromIterable(speeches(3, "完成。"))).thenApply(r -> {
+            assertThat(r).isEqualTo(PlaybackResult.COMPLETED);
+            return realFrames();
+        });
+        assertThat(atComplete.get(5, TimeUnit.SECONDS)).isEqualTo(3);
+        assertThat(player.play(Flux.empty()).get(5, TimeUnit.SECONDS)).isEqualTo(PlaybackResult.FAILED);
+        assertThat(player.play(Flux.concat(Flux.fromIterable(speeches(2, "半途。")), Flux.error(new IllegalStateException("断流"))))
+                .get(5, TimeUnit.SECONDS)).isEqualTo(PlaybackResult.COMPLETED);
+
+        CompletableFuture<PlaybackResult> playing = player.play(Flux.concat(Flux.fromIterable(speeches(1, "在播。")), Flux.never()));
+        CompletableFuture<PlaybackResult> queued = player.play(Flux.fromIterable(speeches(1, "排队。")));
+        player.stop();
+        assertThat(playing.get(2, TimeUnit.SECONDS)).isEqualTo(PlaybackResult.STOPPED);
+        assertThat(queued.get(2, TimeUnit.SECONDS)).isEqualTo(PlaybackResult.STOPPED);
+
+        doThrow(new IllegalStateException("连接已断")).when(sender).sendBinaryMessage(any(), any(), anyLong());
+        assertThat(player.play(Flux.fromIterable(speeches(2, "断连。"))).get(5, TimeUnit.SECONDS))
+                .isEqualTo(PlaybackResult.STOPPED);
     }
 
     private static List<Speech> speeches(int count, String text) {

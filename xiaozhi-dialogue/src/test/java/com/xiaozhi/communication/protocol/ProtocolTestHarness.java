@@ -2,7 +2,6 @@ package com.xiaozhi.communication.protocol;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.ai.llm.memory.Conversation;
 import com.xiaozhi.ai.llm.service.AddresseeClassifier;
 import com.xiaozhi.ai.stt.SttResult;
@@ -36,6 +35,7 @@ import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
 import com.xiaozhi.dialogue.playback.OpusRecorder;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.ScheduledPlayer;
+import com.xiaozhi.dialogue.runtime.BindingNotifier;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.GoodbyeMessageSupplier;
 import com.xiaozhi.dialogue.runtime.IntentService;
@@ -117,6 +117,7 @@ class ProtocolTestHarness {
     private final MessageHandler messageHandler = new MessageHandler();
     private final DialogueService dialogueService = new DialogueService();
     private final FaultNotifier faultNotifier = new FaultNotifier();
+    private final BindingNotifier bindingNotifier = new BindingNotifier();
     private final WebSocketHandler webSocketHandler = new WebSocketHandler();
     private final IntentService intentService = new IntentService();
 
@@ -147,7 +148,6 @@ class ProtocolTestHarness {
     private final RoleService roleService = mock(RoleService.class);
     private final IotService iotService = mock(IotService.class);
     private final TtsServiceFactory ttsServiceFactory = mock(TtsServiceFactory.class);
-    private final ChatModelFactory chatModelFactory = mock(ChatModelFactory.class);
     private final PersonaFactory personaFactory = mock(PersonaFactory.class);
     private final DeviceMcpService deviceMcpService = mock(DeviceMcpService.class);
     private final StorageServiceFactory storageServiceFactory = mock(StorageServiceFactory.class);
@@ -202,24 +202,28 @@ class ProtocolTestHarness {
                 "sessionManager", sessionManager,
                 "dialogueService", dialogueService,
                 "iotService", iotService,
-                "ttsFactory", ttsServiceFactory,
                 "personaFactory", personaFactory,
-                "chatModelFactory", chatModelFactory,
                 "roleService", roleService,
-                "messageService", messageSender,
                 "aecService", aecService,
                 "deviceRegistry", deviceRegistry,
                 "instanceIdHolder", instanceIdHolder,
                 "redisBroadcast", redisBroadcast,
+                "bindingNotifier", bindingNotifier);
+
+        inject(bindingNotifier,
+                "deviceService", deviceService,
+                "ttsFactory", ttsServiceFactory,
                 "storageServiceFactory", storageServiceFactory,
-                "runtimePathConfig", runtimePathConfig);
+                "runtimePathConfig", runtimePathConfig,
+                "personaFactory", personaFactory);
 
         inject(webSocketHandler,
                 "sessionManager", sessionManager,
                 "messageHandler", messageHandler,
                 "deviceMcpService", deviceMcpService);
 
-        for (Object bean : List.of(sessionManager, dialogueService, messageHandler, webSocketHandler, faultNotifier)) {
+        for (Object bean : List.of(sessionManager, dialogueService, messageHandler, webSocketHandler,
+                faultNotifier, bindingNotifier)) {
             requireAllInjected(bean);
         }
 

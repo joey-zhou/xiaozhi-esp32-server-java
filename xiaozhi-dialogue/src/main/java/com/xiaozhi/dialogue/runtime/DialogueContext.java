@@ -62,6 +62,9 @@ public class DialogueContext {
     /** 连续识别失败次数，识别成功一次清零 */
     private final AtomicInteger consecutiveSttFailures = new AtomicInteger();
 
+    /** 正在给未绑定的设备播报怎么绑定，播完才放开下一次 */
+    private final AtomicBoolean bindingNotice = new AtomicBoolean();
+
     /** 告别中：这一轮说完就关会话，期间报文与上行音频由闸门挡住 */
     private final AtomicBoolean farewell = new AtomicBoolean();
 
@@ -166,6 +169,15 @@ public class DialogueContext {
 
     public void recordSttSuccess() {
         consecutiveSttFailures.set(0);
+    }
+
+    /** 原子领取未绑定引导播报权，避免并发重复起播 */
+    public boolean claimBindingNotice() {
+        return bindingNotice.compareAndSet(false, true);
+    }
+
+    public void releaseBindingNotice() {
+        bindingNotice.set(false);
     }
 
     /** 只由 Persona 的告别入口置位 */

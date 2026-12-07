@@ -18,8 +18,12 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Condition;
@@ -42,11 +46,18 @@ public class ScheduledPlayer extends Player {
     private static final long MAX_LAG_NS = 500 * 1_000_000L;
     private static final long LAG_LOG_INTERVAL_NS = 5_000_000_000L;
     /** 句子间隔标记（空帧），发送线程遇到时转为句间静音帧 */
-    private static final Frame SENTENCE_GAP_MARKER = new Frame(new Speech(new byte[0]), null, null);
+    private static final Frame SENTENCE_GAP_MARKER = new Frame(new Speech(new byte[0]), null, null, null);
 
-    private record Frame(Speech speech, ReplyTag tag, byte[] referencePcm) {}
+    /**
+     * @param finished 非空时是「某次 play 的帧到此为止」的标记，发送线程发到它就记这次播完，本身不下发
+     */
+    private record Frame(Speech speech, ReplyTag tag, byte[] referencePcm, CompletableFuture<PlaybackResult> finished) {
+        static Frame endOf(CompletableFuture<PlaybackResult> finished) {
+            return new Frame(null, null, null, finished);
+        }
+    }
 
-    private record QueuedFlux(Flux<Speech> flux, ReplyTag tag) {}
+    private record QueuedFlux(Flux<Speech> flux, ReplyTag tag, CompletableFuture<PlaybackResult> finished) {}
 
     /** Burst 模式状态，仅发送线程推进，跨轮重置在 fluxDisposable 监视器下执行 */
     private long startTimestamp;
@@ -72,6 +83,8 @@ public class ScheduledPlayer extends Player {
 
     /** 每次 stop() 递增，拦截旧订阅的迟到回调帧 */
     private final AtomicInteger generation = new AtomicInteger();
+    /** 还没有结果的各次 play：帧发完时记 COMPLETED，stop 或发送出错时一并记 STOPPED */
+    private final Set<CompletableFuture<PlaybackResult>> unfinished = ConcurrentHashMap.newKeySet();
     /** 编码与入队互斥锁，与 stop() 清队列/丢残样整体互斥 */
     private final Object encodeLock = new Object();
 
@@ -80,15 +93,18 @@ public class ScheduledPlayer extends Player {
     }
 
     @Override
-    public void play(Flux<Speech> speechFlux, ReplyTag tag) {
+    public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag) {
+        CompletableFuture<PlaybackResult> finished = new CompletableFuture<>();
         synchronized (fluxDisposable) {
+            unfinished.add(finished);
             if (fluxDisposable.get() == null) {
-                subscribe(speechFlux, tag);
+                subscribe(speechFlux, tag, finished);
                 startSenderIfNeeded();
             } else {
-                fluxQueue.offer(new QueuedFlux(speechFlux, tag));
+                fluxQueue.offer(new QueuedFlux(speechFlux, tag, finished));
             }
         }
+        return finished;
     }
 
     private void startSenderIfNeeded() {
@@ -99,14 +115,16 @@ public class ScheduledPlayer extends Player {
     }
 
     /** 订阅音频流，调用方须持有 fluxDisposable 监视器 */
-    private void subscribe(Flux<Speech> speechFlux, ReplyTag tag) {
+    private void subscribe(Flux<Speech> speechFlux, ReplyTag tag, CompletableFuture<PlaybackResult> finished) {
+        // 一帧都没出就结束（合成失败、空流）算没播
+        AtomicBoolean produced = new AtomicBoolean();
         int myGeneration = generation.get();
         AtomicReference<String> pendingText = new AtomicReference<>();
 
         Disposable disposable = speechFlux.subscribeOn(Schedulers.boundedElastic()).subscribe(
-                speech -> onSpeech(speech, myGeneration, tag, pendingText),
-                error -> onStreamError(error, myGeneration),
-                () -> onStreamComplete(myGeneration, tag, pendingText));
+                speech -> onSpeech(speech, myGeneration, tag, produced, pendingText),
+                error -> onStreamError(error, myGeneration, produced, finished),
+                () -> onStreamComplete(myGeneration, tag, produced, pendingText, finished));
 
         // 订阅过程跨过打断时不能把已作废的句柄写回，否则后续 play() 永远只排队不订阅
         if (myGeneration != generation.get()) {
@@ -116,17 +134,19 @@ public class ScheduledPlayer extends Player {
         fluxDisposable.set(disposable);
     }
 
-    private void onSpeech(Speech speech, int myGeneration, ReplyTag tag, AtomicReference<String> pendingText) {
+    private void onSpeech(Speech speech, int myGeneration, ReplyTag tag, AtomicBoolean produced,
+                          AtomicReference<String> pendingText) {
         synchronized (encodeLock) {
             if (myGeneration != generation.get()) {
                 return;
             }
             session.setLastActivityTime(DateUtils.instant());
+            produced.set(true);
             if (speech.isOpusEncoded()) {
                 if (StringUtils.hasText(speech.getText())) {
                     flushPreviousSentence(pendingText, tag);
                 }
-                frameQueue.add(new Frame(speech, tag, null));
+                frameQueue.add(new Frame(speech, tag, null, null));
                 return;
             }
 
@@ -149,15 +169,20 @@ public class ScheduledPlayer extends Player {
         }
     }
 
-    private void onStreamError(Throwable error, int myGeneration) {
+    private void onStreamError(Throwable error, int myGeneration, AtomicBoolean produced,
+                               CompletableFuture<PlaybackResult> finished) {
         log.error("合成的语音流出错 - SessionId: {}", session.getSessionId(), error);
-        if (myGeneration != generation.get()) {
-            return;
+        synchronized (encodeLock) {
+            if (myGeneration != generation.get()) {
+                return;
+            }
+            finishPlayback(produced.get(), finished);
         }
         subscribeNext();
     }
 
-    private void onStreamComplete(int myGeneration, ReplyTag tag, AtomicReference<String> pendingText) {
+    private void onStreamComplete(int myGeneration, ReplyTag tag, AtomicBoolean produced,
+                                  AtomicReference<String> pendingText, CompletableFuture<PlaybackResult> finished) {
         synchronized (encodeLock) {
             if (myGeneration != generation.get()) {
                 return;
@@ -166,9 +191,18 @@ public class ScheduledPlayer extends Player {
             if (!CollectionUtils.isEmpty(encoded)) {
                 frameQueue.addAll(toFrames(encoded, tag, pendingText.getAndSet(null)));
             }
+            finishPlayback(produced.get(), finished);
             frameQueue.add(SENTENCE_GAP_MARKER);
         }
         subscribeNext();
+    }
+
+    private void finishPlayback(boolean produced, CompletableFuture<PlaybackResult> finished) {
+        if (produced) {
+            frameQueue.add(Frame.endOf(finished));
+        } else {
+            settle(finished, PlaybackResult.FAILED);
+        }
     }
 
     /** 新句开始前冲出编码器中上一句不足一帧的残留样本，避免串帧与字幕提前 */
@@ -187,7 +221,7 @@ public class ScheduledPlayer extends Player {
             Speech speech = i == 0 && StringUtils.hasText(text)
                     ? new Speech(frame.opus(), text)
                     : new Speech(frame.opus());
-            out.add(new Frame(speech, tag, keepPcm ? frame.pcm() : null));
+            out.add(new Frame(speech, tag, keepPcm ? frame.pcm() : null, null));
         }
         return out;
     }
@@ -196,7 +230,7 @@ public class ScheduledPlayer extends Player {
         synchronized (fluxDisposable) {
             QueuedFlux next = fluxQueue.poll();
             if (next != null) {
-                subscribe(next.flux(), next.tag());
+                subscribe(next.flux(), next.tag(), next.finished());
             } else {
                 fluxDisposable.set(null);
             }
@@ -214,6 +248,7 @@ public class ScheduledPlayer extends Player {
                     running = false;
                     setPlaying(false);
                     resetTimeline();
+                    settleAll(PlaybackResult.STOPPED);
                 }
             }
         }
@@ -229,6 +264,11 @@ public class ScheduledPlayer extends Player {
             }
 
             Frame frame = frameQueue.peek();
+            if (frame != null && frame.finished() != null) {
+                frameQueue.poll();
+                settle(frame.finished(), PlaybackResult.COMPLETED);
+                continue;
+            }
             if (frame == SENTENCE_GAP_MARKER) {
                 frameQueue.poll();
                 addSentenceGap();
@@ -293,6 +333,17 @@ public class ScheduledPlayer extends Player {
             running = false;
             resetTimeline();
             return true;
+        }
+    }
+
+    private void settle(CompletableFuture<PlaybackResult> finished, PlaybackResult result) {
+        unfinished.remove(finished);
+        finished.complete(result);
+    }
+
+    private void settleAll(PlaybackResult result) {
+        for (CompletableFuture<PlaybackResult> finished : List.copyOf(unfinished)) {
+            settle(finished, result);
         }
     }
 
@@ -523,6 +574,7 @@ public class ScheduledPlayer extends Player {
                     disposable.dispose();
                 }
                 opusProcessor.discardLeftover();
+                settleAll(PlaybackResult.STOPPED);
             }
             resetTimeline();
         }
