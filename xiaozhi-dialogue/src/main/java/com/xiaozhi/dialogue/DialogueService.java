@@ -13,6 +13,7 @@ import com.xiaozhi.common.model.bo.MessageMetadataBO;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.common.SessionManager;
+import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.audio.VadService;
@@ -138,6 +139,64 @@ public class DialogueService {
             case SPEECH_END -> completeSpeechSegment(session);
             default -> {}
         }
+    }
+
+    /** 设备开始聆听：切到聆听，按模式起 VAD，AEC 跟着起 */
+    public void startListening(ChatSession session) {
+        String sessionId = session.getSessionId();
+        session.transitionTo(DeviceState.LISTENING);
+        // manual 由客户端松手断句，服务端不做自动收句
+        vadService.initSession(sessionId, session.getMode() != ListenMode.MANUAL);
+        if (aecService != null) {
+            aecService.initSession(sessionId);
+        }
+    }
+
+    /** 设备停止聆听：手动模式正在说就收句，否则取消这次聆听回到空闲 */
+    public void stopListening(ChatSession session) {
+        String sessionId = session.getSessionId();
+        // audioSinks 在上一轮结束后仍非空，只有 VAD 本轮状态是准确信号
+        if (session.getMode() == ListenMode.MANUAL
+                && session.getDeviceState() == DeviceState.LISTENING
+                && vadService.finishSegment(sessionId)) {
+            // 手动松手收句不能关闭音频流或重置 VAD，识别虚拟线程稍后还需读取本段 PCM
+            completeSpeechSegment(session);
+            return;
+        }
+        session.closeAudioStream();
+        session.transitionTo(DeviceState.IDLE);
+        vadService.resetSession(sessionId);
+        // 不重置 AEC 会话，保留已收敛的滤波器状态供后续对话复用
+    }
+
+    /** 受理文字输入：同步初始化 AEC、中止播报并回发 STT，将装配 Persona 与对话放到虚拟线程防阻塞读线程 */
+    public void acceptText(ChatSession session, String text) {
+        String sessionId = session.getSessionId();
+        if (aecService != null) {
+            aecService.initSession(sessionId);
+        }
+        if (session.getPlayer() != null) {
+            abortDialogue(session, AbortReason.TEXT_INPUT);
+        }
+        sessionManager.updateLastActivity(sessionId);
+        messageService.sendSttMessage(session, text);
+        log.info("收到文字输入: \"{}\" - SessionId: {}", text, sessionId);
+        Thread.startVirtualThread(() -> {
+            try {
+                replyToText(session, text);
+            } catch (Exception e) {
+                log.error("处理聊天文字输入失败 - SessionId: {}", sessionId, e);
+            }
+        });
+    }
+
+    /** 收到唤醒词时同步初始化 AEC 并切 SPEAKING 屏蔽 VAD，问候放到虚拟线程 */
+    public void detectWakeWord(ChatSession session, String wakeWord) {
+        if (aecService != null) {
+            aecService.initSession(session.getSessionId());
+        }
+        session.transitionTo(DeviceState.SPEAKING);
+        Thread.startVirtualThread(() -> handleWakeWord(session, wakeWord));
     }
 
     /** 收句：交出本段 PCM、无条件终结音频流并在聆听态时进入 THINKING */
@@ -423,14 +482,14 @@ public class DialogueService {
         }
     }
 
-    /** 统一文本处理入口：装配 Persona 交付对话 */
-    public void handleText(ChatSession session, SttResult sttResult) {
+    /** 文字输入入口：装配 Persona 后交付对话 */
+    private void replyToText(ChatSession session, String text) {
         Persona persona = personaOf(session);
         if (persona == null) {
             faultNotifier.onSessionUnavailable(session);
             return;
         }
-        handleText(session, persona, sttResult, null, null);
+        handleText(session, persona, SttResult.textOnly(text), null, null);
     }
 
     private Persona personaOf(ChatSession session) {

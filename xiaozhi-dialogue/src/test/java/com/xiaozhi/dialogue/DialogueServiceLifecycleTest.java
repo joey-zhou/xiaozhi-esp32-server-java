@@ -19,6 +19,7 @@ import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.event.ChatAbortedEvent;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.playback.Player;
+import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.IntentService;
 import com.xiaozhi.dialogue.runtime.Persona;
@@ -31,10 +32,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.context.ApplicationEventPublisher;
 import reactor.core.publisher.Flux;
 
@@ -50,7 +53,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -59,7 +64,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** DialogueService 打断裁决、作废轮次状态释放与故障上报不变量 */
+/** DialogueService 聆听生命周期、打断裁决、作废轮次状态释放与故障上报不变量 */
 @ExtendWith(MockitoExtension.class)
 class DialogueServiceLifecycleTest {
 
@@ -134,6 +139,67 @@ class DialogueServiceLifecycleTest {
         if (audio != null) {
             audio.awaitStoredPath(AWAIT);
         }
+    }
+
+    @Test
+    void listenLifecycleAndWakeWordWork() {
+        // 手动模式开始聆听后，正在说时停止只收句不重置 VAD
+        session.setMode(ListenMode.MANUAL);
+        when(vadService.finishSegment(SESSION_ID)).thenReturn(true);
+        dialogueService.startListening(session);
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
+        verify(vadService).initSession(SESSION_ID, false);
+        verify(aecService).initSession(SESSION_ID);
+
+        dialogueService.stopListening(session);
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.THINKING);
+        verify(vadService, never()).resetSession(SESSION_ID);
+
+        // 非 LISTENING 或 AUTO 态停止均取消聆听并回 IDLE
+        session.transitionTo(DeviceState.SPEAKING);
+        session.createAudioStream();
+        dialogueService.stopListening(session);
+        assertThat(session.getAudioSinks()).isNull();
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.IDLE);
+        verify(vadService).resetSession(SESSION_ID);
+
+        session.setMode(ListenMode.AUTO);
+        session.transitionTo(DeviceState.LISTENING);
+        session.createAudioStream();
+        dialogueService.stopListening(session);
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.IDLE);
+
+        // Player 未创建时仍可开始聆听并响应唤醒词，且 AEC 先于唤醒执行
+        session.setDialogueContext(new DialogueContext());
+        when(personaFactory.buildPersona(session)).thenReturn(persona);
+        clearInvocations(aecService);
+        dialogueService.startListening(session);
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
+        verify(vadService).initSession(SESSION_ID, true);
+
+        clearInvocations(aecService);
+        dialogueService.detectWakeWord(session, "小智小智");
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.SPEAKING);
+        verify(persona, timeout(2000)).chat("小智小智", false);
+        InOrder wakeOrder = inOrder(aecService, persona);
+        wakeOrder.verify(aecService).initSession(SESSION_ID);
+        wakeOrder.verify(persona).chat("小智小智", false);
+    }
+
+    @Test
+    void acceptTextAbortsPlaybackSendsSttAndRepliesAsync() {
+        dialogueService.acceptText(session, "讲个笑话");
+
+        verify(player).abort();
+        verify(sessionManager).updateLastActivity(SESSION_ID);
+        verify(messageService).sendSttMessage(session, "讲个笑话");
+        ArgumentCaptor<UserMessage> msg = ArgumentCaptor.forClass(UserMessage.class);
+        verify(persona, timeout(2000)).chat(msg.capture(), eq(true));
+        assertThat(msg.getValue().getText()).isEqualTo("讲个笑话");
+        InOrder textOrder = inOrder(aecService, messageService, persona);
+        textOrder.verify(aecService).initSession(SESSION_ID);
+        textOrder.verify(messageService).sendSttMessage(session, "讲个笑话");
+        textOrder.verify(persona).chat(any(UserMessage.class), eq(true));
     }
 
     @Test

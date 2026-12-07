@@ -13,14 +13,12 @@ import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.dialogue.DialogueService;
 import com.xiaozhi.dialogue.audio.AecService;
-import com.xiaozhi.ai.stt.SttResult;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.dialogue.llm.tool.device.IotService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.ai.tts.TtsServiceFactory;
-import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.role.service.RoleService;
@@ -353,50 +351,10 @@ public class MessageHandler {
         }
 
         switch (message.getState()) {
-            case ListenState.START -> {
-                chatSession.transitionTo(DeviceState.LISTENING);
-                // manual 由客户端松手断句，服务端不做自动收句
-                vadService.initSession(sessionId, chatSession.getMode() != ListenMode.MANUAL);
-                if (aecService != null) {
-                    aecService.initSession(sessionId);
-                }
-            }
-            case ListenState.STOP -> {
-                if (chatSession.getMode() == ListenMode.MANUAL
-                        && chatSession.getDeviceState() == DeviceState.LISTENING
-                        && vadService.finishSegment(sessionId)) {
-                    dialogueService.completeSpeechSegment(chatSession);
-                } else {
-                    chatSession.closeAudioStream();
-                    chatSession.transitionTo(DeviceState.IDLE);
-                    vadService.resetSession(sessionId);
-                }
-            }
-            case ListenState.TEXT -> {
-                if (aecService != null) {
-                    aecService.initSession(sessionId);
-                }
-                if (chatSession.getPlayer() != null) {
-                    dialogueService.abortDialogue(chatSession, AbortReason.TEXT_INPUT);
-                }
-                sessionManager.updateLastActivity(sessionId);
-                messageService.sendSttMessage(chatSession, message.getText());
-                log.info("收到文字输入: \"{}\" - SessionId: {}", message.getText(), sessionId);
-                Thread.startVirtualThread(() -> {
-                    try {
-                        dialogueService.handleText(chatSession, SttResult.textOnly(message.getText()));
-                    } catch (Exception e) {
-                        log.error("处理聊天文字输入失败 - SessionId: {}", sessionId, e);
-                    }
-                });
-            }
-            case ListenState.DETECT -> {
-                if (aecService != null) {
-                    aecService.initSession(sessionId);
-                }
-                chatSession.transitionTo(DeviceState.SPEAKING);
-                Thread.startVirtualThread(() -> dialogueService.handleWakeWord(chatSession, message.getText()));
-            }
+            case ListenState.START -> dialogueService.startListening(chatSession);
+            case ListenState.STOP -> dialogueService.stopListening(chatSession);
+            case ListenState.TEXT -> dialogueService.acceptText(chatSession, message.getText());
+            case ListenState.DETECT -> dialogueService.detectWakeWord(chatSession, message.getText());
             default -> log.warn("未知的listen状态: {} - SessionId: {}", message.getState(), sessionId);
         }
     }
