@@ -139,6 +139,8 @@ class ChatSessionAndClockTest {
             @Override public void close() {}
             @Override public void sendTextMessage(String message) {}
             @Override public void sendBinaryMessage(byte[] message, long timestamp) {}
+            @Override public String deviceStateOnConnect() { return DeviceBO.DEVICE_STATE_ONLINE; }
+            @Override public String deviceStateOnClose() { return DeviceBO.DEVICE_STATE_OFFLINE; }
         };
     }
 }

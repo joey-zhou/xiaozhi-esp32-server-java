@@ -130,7 +130,7 @@ public class PersonaFactory {
         Synthesizer synthesizer = initSynthesizer(session, player, role);
 
         //处理工具注册（系统工具 + 设备MCP）
-        toolRegistrationService.register(new ChatSessionToolAdapter(session));
+        toolRegistrationService.register(new ChatSessionToolAdapter(session, sessionMessageService));
 
         // 获取ChatModel
         ChatModel chatModel = chatModelFactory.getChatModel(role);

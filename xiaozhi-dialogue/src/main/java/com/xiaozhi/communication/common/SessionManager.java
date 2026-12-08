@@ -1,6 +1,5 @@
 package com.xiaozhi.communication.common;
 
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.ai.llm.memory.Conversation;
 import com.xiaozhi.dialogue.audio.AecService;
@@ -181,26 +180,24 @@ public class SessionManager {
     // ========== 会话关闭 ==========
 
     /**
-     * 连接关闭时写入设备离线状态。服务关闭期间跳过，启动时会批量重置。
+     * 设备在线状态写库只走这里，后台做、不挡调用方。设备已在别的会话上重连时不覆盖新会话的状态
      */
-    private void updateDeviceStateOnClose(ChatSession chatSession) {
-        DeviceBO device = chatSession.getDevice();
-        if (device == null || isShuttingDown()) {
+    public void updateDeviceState(ChatSession session, String state) {
+        DeviceBO device = session.getDevice();
+        if (device == null || device.getDeviceId() == null || isShuttingDown()) {
             return;
         }
-        String sessionId = chatSession.getSessionId();
+        String sessionId = session.getSessionId();
         String deviceId = device.getDeviceId();
-        String newState = DeviceBO.DEVICE_STATE_OFFLINE;
         Thread.startVirtualThread(() -> {
             try {
-                // 设备已在新连接上重连时不覆盖新会话的状态
-                ChatSession currentSession = getSessionByDeviceId(deviceId);
-                if (currentSession != null && !sessionId.equals(currentSession.getSessionId())) {
+                ChatSession current = getSessionByDeviceId(deviceId);
+                if (current != null && !sessionId.equals(current.getSessionId())) {
                     return;
                 }
-                deviceService.updateState(deviceId, newState);
+                deviceService.updateState(deviceId, state);
             } catch (Exception e) {
-                log.warn("更新设备状态失败 - DeviceId: {}", deviceId, e);
+                log.warn("更新设备状态失败 - DeviceId: {}, State: {}", deviceId, state, e);
             }
         });
     }
@@ -218,14 +215,12 @@ public class SessionManager {
         }
         try {
             // 写库须在摘出注册表前触发，确保 goodbye/超时等路径能正确落库状态
-            updateDeviceStateOnClose(chatSession);
+            updateDeviceState(chatSession, chatSession.deviceStateOnClose());
             personaCleanup.cleanup(chatSession);
             vadService.resetSession(chatSession.getSessionId());
             aecService.resetSession(chatSession.getSessionId());
 
-            if (chatSession instanceof WebSocketSession) {
-                removeSession(chatSession.getSessionId());
-            }
+            removeSession(chatSession.getSessionId());
             if (chatSession.getDevice() != null) {
                 String deviceId = chatSession.getDevice().getDeviceId();
                 ChatSession bound = getSessionByDeviceId(deviceId);

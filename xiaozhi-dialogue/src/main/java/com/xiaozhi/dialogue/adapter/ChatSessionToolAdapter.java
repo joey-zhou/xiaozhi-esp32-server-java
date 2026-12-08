@@ -1,5 +1,6 @@
 package com.xiaozhi.dialogue.adapter;
 
+import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.ai.tool.session.ToolSession;
 import com.xiaozhi.communication.common.ChatSession;
@@ -15,9 +16,11 @@ import org.springframework.ai.chat.messages.ToolResponseMessage;
 public class ChatSessionToolAdapter implements ToolSession {
 
     private final ChatSession chatSession;
+    private final MessageSender messageSender;
 
-    public ChatSessionToolAdapter(ChatSession chatSession) {
+    public ChatSessionToolAdapter(ChatSession chatSession, MessageSender messageSender) {
         this.chatSession = chatSession;
+        this.messageSender = messageSender;
     }
 
     @Override
@@ -59,7 +62,7 @@ public class ChatSessionToolAdapter implements ToolSession {
 
     @Override
     public void sendTextMessage(String message) {
-        chatSession.sendTextMessage(message);
+        messageSender.sendTextMessage(chatSession, message);
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.xiaozhi.communication.common;
 
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.device.service.DeviceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,7 +14,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 /** SessionManager 设备反向索引归属、防旧连接覆盖与残留自愈不变量 */
 @ExtendWith(MockitoExtension.class)
@@ -23,6 +29,8 @@ class SessionManagerTest {
 
     @Mock
     private ApplicationContext applicationContext;
+    @Mock
+    private DeviceService deviceService;
     @Mock
     private DeviceRegistry deviceRegistry;
     @Mock
@@ -38,6 +46,7 @@ class SessionManagerTest {
     void setUp() {
         sessionManager = new SessionManager();
         ReflectionTestUtils.setField(sessionManager, "applicationContext", applicationContext);
+        ReflectionTestUtils.setField(sessionManager, "deviceService", deviceService);
         ReflectionTestUtils.setField(sessionManager, "deviceRegistry", deviceRegistry);
 
         lenient().when(staleSpringSession.getId()).thenReturn("stale-session");
@@ -65,6 +74,25 @@ class SessionManagerTest {
         sessionManager.registerSession(staleSession.getSessionId(), staleSession);
         sessionManager.registerDevice(staleSession.getSessionId(), new DeviceBO());
         assertThat(deviceIndex()).isEmpty();
+    }
+
+    @Test
+    void updateDeviceStateWritesForCurrentSessionAndSkipsStaleOrShutdown() {
+        register(staleSession);
+        register(freshSession);
+
+        // 旧会话写状态被新会话挡住
+        sessionManager.updateDeviceState(staleSession, DeviceBO.DEVICE_STATE_OFFLINE);
+        verify(deviceService, after(100).never()).updateState(DEVICE_ID, DeviceBO.DEVICE_STATE_OFFLINE);
+
+        // 当前会话正常写库
+        sessionManager.updateDeviceState(freshSession, DeviceBO.DEVICE_STATE_ONLINE);
+        verify(deviceService, timeout(2000)).updateState(DEVICE_ID, DeviceBO.DEVICE_STATE_ONLINE);
+
+        // 停机后跳过写库
+        sessionManager.onContextClosed();
+        sessionManager.updateDeviceState(freshSession, DeviceBO.DEVICE_STATE_OFFLINE);
+        verify(deviceService, after(100).never()).updateState(anyString(), eq(DeviceBO.DEVICE_STATE_OFFLINE));
     }
 
     private void register(WebSocketSession session) {

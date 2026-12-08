@@ -4,6 +4,7 @@ import com.xiaozhi.communication.ServerAddressProvider;
 import com.xiaozhi.communication.auth.DeviceAuthService;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
+import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.domain.DeviceMcpMessage;
 import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpClientInfo;
 import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpInitialize;
@@ -69,6 +70,9 @@ public class DeviceMcpService {
 
     @Resource
     private SessionManager sessionManager;
+
+    @Resource
+    private MessageSender messageSender;
 
     @Value("${xiaozhi.mcp.device.max-tools-count:" + MAX_TOOLS_COUNT + "}")
     private int maxToolsCount = MAX_TOOLS_COUNT;
@@ -387,6 +391,21 @@ public class DeviceMcpService {
                 .collect(Collectors.joining("\n"));
     }
 
+    /** 设备回来的 MCP 应答：按请求号交给等着它的那次调用，先摘再完成，同一请求被重复应答时不会二次分发 */
+    public void acceptResponse(ChatSession chatSession, DeviceMcpMessage message) {
+        DeviceMcpPayload payload = message.getPayload();
+        Long requestId = payload == null ? null : payload.getId();
+        if (requestId == null) {
+            log.warn("收到缺少请求号的mcp消息 - SessionId: {}", chatSession.getSessionId());
+            return;
+        }
+        CompletableFuture<DeviceMcpMessage> pending =
+                chatSession.getDeviceMcpHolder().getMcpPendingRequests().remove(requestId);
+        if (pending != null) {
+            pending.complete(message);
+        }
+    }
+
     public DeviceMcpMessage sendMcpRequest(ChatSession chatSession, DeviceMcpMessage mcpMessage) {
         return call(chatSession, mcpMessage).response();
     }
@@ -409,7 +428,7 @@ public class DeviceMcpService {
         pendingRequests.put(id, future);
 
         try {
-            chatSession.sendTextMessage(JsonUtil.toJson(mcpMessage));
+            messageSender.sendTextMessage(chatSession, JsonUtil.toJson(mcpMessage));
             return new McpCallResult(future.get(mcpRequestTimeoutSeconds, TimeUnit.SECONDS), null);
         } catch (TimeoutException e) {
             log.warn("设备指令等待超时，id: {} - SessionId: {}", id, chatSession.getSessionId());

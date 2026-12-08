@@ -2,15 +2,11 @@ package com.xiaozhi.communication.common;
 
 import com.xiaozhi.communication.WebChatDevice;
 import com.xiaozhi.communication.domain.*;
-import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpPayload;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.RoleBO;
-import com.xiaozhi.common.port.DeviceWriter;
 import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.dialogue.DialogueService;
 import com.xiaozhi.dialogue.audio.AecService;
-import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.llm.tool.device.IotService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
@@ -23,7 +19,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -32,9 +27,6 @@ import lombok.extern.slf4j.Slf4j;
 public class MessageHandler {
     @Resource
     private DeviceService deviceService;
-
-    @Resource
-    private DeviceWriter deviceWriter;
 
     @Resource
     private VadService vadService;
@@ -47,9 +39,6 @@ public class MessageHandler {
 
     @Resource
     private IotService iotService;
-
-    @Resource
-    private PersonaFactory personaFactory;
 
     @Resource
     private RoleService roleService;
@@ -105,30 +94,12 @@ public class MessageHandler {
      * @param device 设备信息
      */
     private void initializeBoundDevice(ChatSession chatSession, DeviceBO device) {
-        String deviceId = device.getDeviceId();
-        String sessionId = chatSession.getSessionId();
-
-        // 连接建立时就同步建好：hello 之后设备 MCP 初始化要往 Persona 装配时建的工具持有者里注册
         RoleBO role = roleService.getBO(device.getRoleId());
         if (role == null) {
             throw new IllegalStateException("角色不存在");
         }
-
-        personaFactory.buildPersona(chatSession, device, role);
-
-        // 连接建立时就初始化 AEC，确保后续任何 TTS 播放（含唤醒响应）的参考帧都不会被丢弃
-        if (aecService != null) aecService.initSession(sessionId);
-
-        // 以上同步处理结束后，异步更新设备在线状态
-        String newState = DeviceBO.DEVICE_STATE_ONLINE;
-        Thread.startVirtualThread(() -> {
-            try {
-                deviceWriter.updateState(deviceId, newState);
-            } catch (Exception e) {
-                // 仅记录告警，不关闭会话：状态写库失败不影响设备正常通信
-                log.warn("更新设备在线状态失败 - DeviceId: {}, State: {}", deviceId, newState, e);
-            }
-        });
+        dialogueService.prepareSession(chatSession, device, role);
+        sessionManager.updateDeviceState(chatSession, chatSession.deviceStateOnConnect());
     }
 
     /**
@@ -296,22 +267,6 @@ public class MessageHandler {
         sessionManager.closeSession(session);
     }
 
-    private void handleDeviceMcpMessage(ChatSession chatSession, DeviceMcpMessage message) {
-        // 设备可能回来一条没有 payload 或没有 id 的 mcp 消息，取不到请求号就直接忽略
-        DeviceMcpPayload payload = message.getPayload();
-        Long mcpRequestId = payload == null ? null : payload.getId();
-        if (mcpRequestId == null) {
-            log.warn("收到缺少请求号的mcp消息 - SessionId: {}", chatSession.getSessionId());
-            return;
-        }
-        // 先摘再完成，避免同一请求被重复应答时二次分发
-        CompletableFuture<DeviceMcpMessage> future =
-                chatSession.getDeviceMcpHolder().getMcpPendingRequests().remove(mcpRequestId);
-        if (future != null) {
-            future.complete(message);
-        }
-    }
-
     public void handleMessage(Message msg, String sessionId) {
         ChatSession chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null) {
@@ -327,7 +282,7 @@ public class MessageHandler {
             case IotMessage m -> handleIotMessage(chatSession, m);
             case AbortMessage m -> handleAbortMessage(chatSession, m);
             case GoodbyeMessage m -> handleGoodbyeMessage(chatSession, m);
-            case DeviceMcpMessage m -> handleDeviceMcpMessage(chatSession, m);
+            case DeviceMcpMessage m -> deviceMcpService.acceptResponse(chatSession, m);
             default -> {
             }
         }

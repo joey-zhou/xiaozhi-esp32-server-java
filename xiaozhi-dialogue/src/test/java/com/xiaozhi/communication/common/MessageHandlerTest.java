@@ -10,7 +10,6 @@ import com.xiaozhi.communication.domain.HelloMessage;
 import com.xiaozhi.communication.domain.ListenMessage;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
-import com.xiaozhi.communication.domain.mcp.device.initialize.DeviceMcpPayload;
 import com.xiaozhi.communication.server.websocket.WebSocketSession;
 import com.xiaozhi.dialogue.DialogueService;
 import com.xiaozhi.dialogue.audio.AecService;
@@ -23,8 +22,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -97,12 +94,7 @@ class MessageHandlerTest {
         assertThat(session.getMode()).isNull();
         verify(dialogueService, never()).startListening(any());
 
-        CompletableFuture<DeviceMcpMessage> pending = new CompletableFuture<>();
-        session.getDeviceMcpHolder().getMcpPendingRequests().put(7L, pending);
         DeviceMcpMessage response = new DeviceMcpMessage();
-        DeviceMcpPayload payload = new DeviceMcpPayload();
-        payload.setId(7L);
-        response.setPayload(payload);
 
         AbortMessage abort = new AbortMessage();
         abort.setReason("user_interrupt");
@@ -111,7 +103,7 @@ class MessageHandlerTest {
         handler.handleMessage(new GoodbyeMessage(), SESSION_ID);
 
         verify(dialogueService).abortDialogue(session, AbortReason.DEVICE_ABORT);
-        assertThat(pending).isCompletedWithValue(response);
+        verify(deviceMcpService).acceptResponse(session, response);
         verify(sessionManager).closeSession(session);
     }
 

@@ -1,5 +1,6 @@
 package com.xiaozhi.communication.server.websocket;
 
+import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.common.ChatSession;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.TextMessage;
@@ -43,6 +44,16 @@ public class WebSocketSession extends ChatSession {
                 log.warn("关闭WebSocket会话时发生错误 - SessionId: {}", getSessionId(), e);
             }
         }
+    }
+
+    @Override
+    public String deviceStateOnConnect() {
+        return DeviceBO.DEVICE_STATE_ONLINE;
+    }
+
+    @Override
+    public String deviceStateOnClose() {
+        return DeviceBO.DEVICE_STATE_OFFLINE;
     }
 
     @Override

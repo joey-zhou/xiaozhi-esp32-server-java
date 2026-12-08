@@ -265,4 +265,10 @@ public abstract class ChatSession {
      */
     public void sendHelloMessage() {
     }
+
+    /** 连上时写库的设备状态 */
+    public abstract String deviceStateOnConnect();
+
+    /** 会话结束时写库的设备状态 */
+    public abstract String deviceStateOnClose();
 }

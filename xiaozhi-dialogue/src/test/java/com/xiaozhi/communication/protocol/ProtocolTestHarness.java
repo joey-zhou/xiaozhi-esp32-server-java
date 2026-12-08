@@ -197,12 +197,10 @@ class ProtocolTestHarness {
 
         inject(messageHandler,
                 "deviceService", deviceService,
-                "deviceWriter", deviceWriter,
                 "vadService", vadService,
                 "sessionManager", sessionManager,
                 "dialogueService", dialogueService,
                 "iotService", iotService,
-                "personaFactory", personaFactory,
                 "roleService", roleService,
                 "aecService", aecService,
                 "deviceRegistry", deviceRegistry,

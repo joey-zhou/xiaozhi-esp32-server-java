@@ -10,6 +10,7 @@ import com.xiaozhi.common.config.RuntimePathConfig;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.MessageBO;
 import com.xiaozhi.common.model.bo.MessageMetadataBO;
+import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.common.SessionManager;
@@ -138,6 +139,17 @@ public class DialogueService {
             case SPEECH_ROTATE -> rotateSegment(session, vadResult);
             case SPEECH_END -> completeSpeechSegment(session);
             default -> {}
+        }
+    }
+
+    /**
+     * 已绑定的设备连上时做好对话准备：预建 Persona（hello 之后设备 MCP 初始化要往它装配时建的工具持有者里注册），
+     * 起 AEC（任何 TTS 播放含唤醒响应的参考帧都不能丢）
+     */
+    public void prepareSession(ChatSession session, DeviceBO device, RoleBO role) {
+        personaFactory.buildPersona(session, device, role);
+        if (aecService != null) {
+            aecService.initSession(session.getSessionId());
         }
     }
 
