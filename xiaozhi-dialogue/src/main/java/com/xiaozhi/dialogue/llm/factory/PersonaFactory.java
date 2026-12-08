@@ -176,7 +176,7 @@ public class PersonaFactory {
         }
         Persona retired = session.getDialogueContext().takePersona();
         if (retired != null) {
-            retired.getConversation().flush();
+            retired.endConversation();
         }
     }
 

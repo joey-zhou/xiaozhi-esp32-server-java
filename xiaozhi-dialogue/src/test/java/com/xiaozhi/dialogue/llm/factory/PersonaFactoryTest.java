@@ -130,9 +130,9 @@ class PersonaFactoryTest {
         when(roleService.getBO(2)).thenReturn(newRole);
 
         personaFactory.switchRole(session);
-        InOrder switchOrder = inOrder(sessionManager, conversation);
+        InOrder switchOrder = inOrder(sessionManager, old);
         switchOrder.verify(sessionManager).refreshDevice(session);
-        switchOrder.verify(conversation).flush();
+        switchOrder.verify(old).endConversation();
         verify(old, never()).interrupt();
         assertThat(session.getPersona()).isNull();
         assertThat(session.getInactiveTimeoutSeconds()).isEqualTo(45);
@@ -177,14 +177,12 @@ class PersonaFactoryTest {
         PersonaCleanup cleanup = new PersonaCleanup();
         WebSocketChatSession withPersona = new WebSocketChatSession("s-p");
         Persona p = mock(Persona.class);
-        Conversation conv = mock(Conversation.class);
-        when(p.getConversation()).thenReturn(conv);
         withPersona.getDialogueContext().ensurePersona(() -> p);
 
         cleanup.cleanup(withPersona);
-        InOrder order = inOrder(p, conv);
+        InOrder order = inOrder(p);
         order.verify(p).interrupt();
-        order.verify(conv).flush();
+        order.verify(p).endConversation();
 
         WebSocketChatSession bare = new WebSocketChatSession("s-b");
         Player player = mock(Player.class);

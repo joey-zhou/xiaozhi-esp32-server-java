@@ -174,7 +174,7 @@ public class DifyChatModel implements ChatModel {
         if (prompt.getOptions() instanceof ToolCallingChatOptions toolCallingChatOptions) {
             Map<String, Object> toolContext = toolCallingChatOptions.getToolContext();
             if (toolContext != null) {
-                Object deviceIdObj = toolContext.get("deviceId");
+                Object deviceIdObj = toolContext.get(ToolSession.CONTEXT_OWNER_ID);
                 if (deviceIdObj instanceof String deviceId && !deviceId.isBlank()) {
                     return "user_xz_" + deviceId.replace(":", "");
                 }

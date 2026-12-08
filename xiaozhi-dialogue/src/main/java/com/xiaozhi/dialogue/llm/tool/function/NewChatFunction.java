@@ -1,7 +1,7 @@
 package com.xiaozhi.dialogue.llm.tool.function;
 
-import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
+import com.xiaozhi.dialogue.llm.tool.ToolContextSessions;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.ai.llm.tool.ToolCallStringResultConverter;
 import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
@@ -27,14 +27,11 @@ public class NewChatFunction implements ToolsGlobalRegistry.GlobalFunction {
 
     ToolCallback toolCallback = FunctionToolCallback
             .builder(TOOL_NAME, (Map<String, String> params, ToolContext toolContext) -> {
-                // toolContext 里放的是 sessionId 字符串，会话对象要用它去 SessionManager 取
-                String sessionId = (String) toolContext.getContext().get(ToolSession.CONTEXT_SESSION_ID);
-                ChatSession chatSession = sessionManager.getSession(sessionId);
-                Persona persona = chatSession != null ? chatSession.getPersona() : null;
+                Persona persona = ToolContextSessions.personaOf(sessionManager, toolContext);
                 if (persona == null) {
                     return "现在还开不了新话题";
                 }
-                persona.getConversation().clear();
+                persona.startNewTopic(ToolSession.turnIdOf(toolContext));
                 String sayNewChat = params.get("sayNewChat");
                 if (sayNewChat == null) {
                     sayNewChat = "让我们聊聊新的话题吧！";

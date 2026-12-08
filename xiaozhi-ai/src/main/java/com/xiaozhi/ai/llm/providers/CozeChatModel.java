@@ -8,6 +8,7 @@ import com.coze.openapi.client.connversations.message.model.MessageType;
 import com.coze.openapi.service.auth.Auth;
 import com.coze.openapi.service.service.CozeAPI;
 import com.xiaozhi.ai.llm.LlmCallFailedException;
+import com.xiaozhi.ai.tool.session.ToolSession;
 
 import io.reactivex.Flowable;
 
@@ -236,7 +237,7 @@ public class CozeChatModel implements ChatModel, AutoCloseable {
         if (prompt.getOptions() instanceof ToolCallingChatOptions toolCallingChatOptions) {
             Map<String, Object> toolContext = toolCallingChatOptions.getToolContext();
             if (toolContext != null) {
-                Object deviceIdObj = toolContext.get("deviceId");
+                Object deviceIdObj = toolContext.get(ToolSession.CONTEXT_OWNER_ID);
                 if (deviceIdObj instanceof String deviceId && !deviceId.isBlank()) {
                     return "user_xz_" + deviceId.replace(":", "");
                 }

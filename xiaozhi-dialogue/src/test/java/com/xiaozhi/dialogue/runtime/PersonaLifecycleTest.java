@@ -32,6 +32,7 @@ import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.web.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
 import java.time.Duration;
 import java.util.List;
@@ -191,6 +192,51 @@ class PersonaLifecycleTest {
         personaWith(s3).chat(new UserMessage("帮我查一下"), false);
         assertThat(s3.finished.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(String.join("", s3.texts)).isEqualTo("查好了。");
+    }
+
+    @Test
+    void startNewTopicDefersClearUntilCommitIgnoresStaleTurnAndEndsConversation() {
+        Conversation conv = Conversation.of("dev", 1, "s1", "role", 1);
+        RecordingSynthesizer synth = new RecordingSynthesizer(session);
+        Persona persona = Persona.builder()
+                .sessionManager(sessionManager).sessionId("s1").listener(listener)
+                .chatModel(chatModel).synthesizer(synth).player(synth.silentPlayer)
+                .conversation(conv).build();
+        session.getDialogueContext().ensurePersona(() -> persona);
+
+        // 生成途中开新话题：此刻不清，等本轮落库后再清空内存历史
+        Sinks.Many<ChatResponse> firstLlm = Sinks.many().unicast().onBackpressureBuffer();
+        when(chatModel.stream(any(Prompt.class))).thenReturn(firstLlm.asFlux());
+        UserMessage user = new UserMessage("换个话题吧");
+        persona.chat(user, false);
+        persona.startNewTopic(null);
+        assertThat(conv.rawMessages()).extracting(Message::getText).containsExactly("换个话题吧");
+
+        firstLlm.tryEmitNext(reply("好的，聊点别的"));
+        firstLlm.tryEmitComplete();
+        assertThat(conv.rawMessages()).isEmpty();
+        ArgumentCaptor<DialogueTurn> turnCaptor = ArgumentCaptor.forClass(DialogueTurn.class);
+        verify(listener).onDialogueTurn(turnCaptor.capture());
+        assertThat(turnCaptor.getValue().getUserMessage()).isSameAs(user);
+        assertThat(turnCaptor.getValue().getAssistantMessage().getText()).isEqualTo("好的，聊点别的");
+
+        // 过期轮次号不触发清空；本轮收尾后再开新话题立即清空
+        Sinks.Many<ChatResponse> secondLlm = Sinks.many().unicast().onBackpressureBuffer();
+        when(chatModel.stream(any(Prompt.class))).thenReturn(secondLlm.asFlux());
+        persona.chat(new UserMessage("讲个笑话"), false);
+        persona.startNewTopic(-1L);
+        secondLlm.tryEmitNext(reply("从前有个人"));
+        secondLlm.tryEmitComplete();
+        assertThat(conv.rawMessages()).extracting(Message::getText).containsExactly("讲个笑话", "从前有个人");
+
+        persona.startNewTopic(null);
+        assertThat(conv.rawMessages()).isEmpty();
+
+        // 结束对话触发剩余轮次刷入摘要
+        Conversation mockConv = mock(Conversation.class);
+        Persona ending = Persona.builder().sessionId("s1").conversation(mockConv).build();
+        ending.endConversation();
+        verify(mockConv).flush();
     }
 
     @Test

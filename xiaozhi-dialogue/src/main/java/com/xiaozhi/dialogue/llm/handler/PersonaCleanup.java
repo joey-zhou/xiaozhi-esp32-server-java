@@ -23,7 +23,7 @@ public class PersonaCleanup {
             return;
         }
         persona.interrupt();
-        persona.getConversation().flush();
+        persona.endConversation();
     }
 
     /** 会话还没建起 Persona 时（如故障提示用默认音色播），播放器是单独建的 */

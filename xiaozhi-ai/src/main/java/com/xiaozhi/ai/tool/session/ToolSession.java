@@ -3,6 +3,7 @@ package com.xiaozhi.ai.tool.session;
 import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.model.ToolContext;
 
 /**
  * 工具会话抽象 — 替代直接依赖 ChatSession。
@@ -14,10 +15,15 @@ public interface ToolSession {
     String CONTEXT_SESSION_ID = "sessionId";
 
     /** toolContext 里的对话 owner 键（设备对话为 deviceId） */
-    String CONTEXT_OWNER_ID = "deviceId";
+    String CONTEXT_OWNER_ID = "ownerId";
 
-    /** toolContext 里的本轮对话标识键，取值是轮次号，键名是历史沿用 */
-    String CONTEXT_TURN_ID = "conversationTimestamp";
+    /** toolContext 里的本轮对话标识键，取值是轮次号 */
+    String CONTEXT_TURN_ID = "turnId";
+
+    /** 发起这次工具调用的轮次号，toolContext 里没有时为 null */
+    static Long turnIdOf(ToolContext toolContext) {
+        return toolContext != null && toolContext.getContext().get(CONTEXT_TURN_ID) instanceof Long id ? id : null;
+    }
 
     String getSessionId();
 

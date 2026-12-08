@@ -2,7 +2,6 @@ package com.xiaozhi.dialogue.llm.tool.device;
 
 import com.fasterxml.jackson.databind.node.JsonNodeType;
 import com.xiaozhi.communication.common.ChatSession;
-import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.domain.iot.IotDescriptor;
 import com.xiaozhi.communication.domain.iot.IotMethodParameter;
@@ -26,38 +25,32 @@ import java.util.List;
 import java.util.Map;
 
 import lombok.extern.slf4j.Slf4j;
-/** IoT 服务：按会话注册查询与控制工具并下发指令 */
+/** IoT 服务：按会话注册查询与控制工具并下发指令；工具注册时捕获会话对象，会话换号也不会找错 */
 @Slf4j
 @Service
 public class IotService {
-    @Resource
-    private SessionManager sessionManager;
-
     @Resource
     private MessageSender messageService;
 
     /**
      * 处理iot设备描述信息，形成function_call，注册进sessionManager，用于后续的llm调用及设备调用
      *
-     * @param sessionId   会话ID
      * @param descriptors iot设备描述消息内容
      */
-    public void handleDeviceDescriptors(String sessionId, List<IotDescriptor> descriptors) {
-        ChatSession chatSession = sessionManager.getSession(sessionId);
+    public void handleDeviceDescriptors(ChatSession chatSession, List<IotDescriptor> descriptors) {
         for (var descriptor : descriptors) {
             chatSession.getIotDescriptors().put(descriptor.getName(), descriptor);
-            registerFunctionTools(sessionId, descriptor);
+            registerFunctionTools(chatSession, descriptor);
         }
     }
 
     /**
      * 处理iot设备状态变更信息，可用于更新设备状态或进行其他操作
      *
-     * @param sessionId 会话ID
-     * @param states    iot状体消息内容
+     * @param states iot状体消息内容
      */
-    public void handleDeviceStates(String sessionId, List<IotState> states) {
-        ChatSession chatSession = sessionManager.getSession(sessionId);
+    public void handleDeviceStates(ChatSession chatSession, List<IotState> states) {
+        String sessionId = chatSession.getSessionId();
         for (var state : states) {
             var iotDescriptor = chatSession.getIotDescriptors().get(state.getName());
             if (iotDescriptor == null) {
@@ -79,13 +72,12 @@ public class IotService {
     /**
      * 获取物联网状态
      *
-     * @param sessionId    会话ID
      * @param iotName      iot设备名称
      * @param propertyName 属性名称
      * @return 属性值，如未找到则返回null
      */
-    public Object getIotStatus(String sessionId, String iotName, String propertyName) {
-        ChatSession chatSession = sessionManager.getSession(sessionId);
+    private Object getIotStatus(ChatSession chatSession, String iotName, String propertyName) {
+        String sessionId = chatSession.getSessionId();
         var iotDescriptor = chatSession.getIotDescriptors().get(iotName);
         if (iotDescriptor == null) {
             log.warn("查询 IoT 状态找不到设备 {} - SessionId: {}", iotName, sessionId);
@@ -102,14 +94,13 @@ public class IotService {
     /**
      * 设置物联网状态
      *
-     * @param sessionId    会话ID
      * @param iotName      iot设备名称
      * @param propertyName 属性名称
      * @param value        属性值
      * @return 是否设置成功
      */
-    public boolean setIotStatus(String sessionId, String iotName, String propertyName, Object value) {
-        ChatSession chatSession = sessionManager.getSession(sessionId);
+    public boolean setIotStatus(ChatSession chatSession, String iotName, String propertyName, Object value) {
+        String sessionId = chatSession.getSessionId();
         var iotDescriptor = chatSession.getIotDescriptors().get(iotName);
         if (iotDescriptor != null) {
             IotProperty property = iotDescriptor.getProperties().get(propertyName);
@@ -131,7 +122,7 @@ public class IotService {
                     return false;
                 }
                 property.setValue(value);
-                    sendIotMessage(sessionId, iotName, propertyName, Collections.singletonMap(propertyName, value));
+                sendIotMessage(chatSession, iotName, propertyName, Collections.singletonMap(propertyName, value));
                 return true;
             }
         }
@@ -142,15 +133,14 @@ public class IotService {
     /**
      * 发送iot消息到设备
      *
-     * @param sessionId  会话ID
      * @param iotName    iot设备名称
      * @param methodName 方法名称
      * @param parameters 方法参数
      */
-    public boolean sendIotMessage(String sessionId, String iotName, String methodName, Map<String, Object> parameters) {
+    public boolean sendIotMessage(ChatSession chatSession, String iotName, String methodName, Map<String, Object> parameters) {
+        String sessionId = chatSession.getSessionId();
         try {
             log.info("下发 IoT 指令 {}.{}，参数: {} - SessionId: {}", iotName, methodName, JsonUtil.toJson(parameters), sessionId);
-            ChatSession chatSession = sessionManager.getSession(sessionId);
             IotDescriptor iotDescriptor = chatSession.getIotDescriptors().get(iotName);
             if (iotDescriptor == null || !iotDescriptor.getMethods().containsKey(methodName)) {
                 log.warn("IoT 设备 {} 没有方法 {} - SessionId: {}", iotName, methodName, sessionId);
@@ -168,18 +158,17 @@ public class IotService {
         }
     }
 
-    private void registerFunctionTools(String sessionId, IotDescriptor iotDescriptor) {
-        ChatSession chatSession = sessionManager.getSession(sessionId);
-        ToolsSessionHolder toolsSessionHolder = chatSession != null ? chatSession.getToolsSessionHolder() : null;
+    private void registerFunctionTools(ChatSession chatSession, IotDescriptor iotDescriptor) {
+        ToolsSessionHolder toolsSessionHolder = chatSession.getToolsSessionHolder();
         if (toolsSessionHolder == null) {
-            log.debug("会话尚未绑定角色，跳过 IoT 设备 {} 的工具注册 - SessionId: {}", iotDescriptor.getName(), sessionId);
+            log.debug("会话尚未绑定角色，跳过 IoT 设备 {} 的工具注册 - SessionId: {}", iotDescriptor.getName(), chatSession.getSessionId());
             return;
         }
-        registerPropertyTools(sessionId, toolsSessionHolder, iotDescriptor);
-        registerMethodTools(sessionId, toolsSessionHolder, iotDescriptor);
+        registerPropertyTools(chatSession, toolsSessionHolder, iotDescriptor);
+        registerMethodTools(chatSession, toolsSessionHolder, iotDescriptor);
     }
 
-    private void registerPropertyTools(String sessionId, ToolsSessionHolder toolsSessionHolder, IotDescriptor iotDescriptor) {
+    private void registerPropertyTools(ChatSession chatSession, ToolsSessionHolder toolsSessionHolder, IotDescriptor iotDescriptor) {
         var properties = iotDescriptor.getProperties();
         if (properties == null) {
             return;
@@ -191,7 +180,7 @@ public class IotService {
             var funcName = ToolNames.of("iot_get_" + iotName.toLowerCase() + "_" + propName.toLowerCase());
             var toolCallback = FunctionToolCallback
                     .builder(funcName, (Map<String, String> params, ToolContext toolContext) -> {
-                        Object value = getIotStatus(sessionId, iotName, propName);
+                        Object value = getIotStatus(chatSession, iotName, propName);
                         if (value == null) {
                             return "无法获取设置";
                         }
@@ -222,7 +211,7 @@ public class IotService {
         }
     }
 
-    private void registerMethodTools(String sessionId, ToolsSessionHolder toolsSessionHolder, IotDescriptor iotDescriptor) {
+    private void registerMethodTools(ChatSession chatSession, ToolsSessionHolder toolsSessionHolder, IotDescriptor iotDescriptor) {
         var methods = iotDescriptor.getMethods();
         if (methods == null) {
             return;
@@ -235,7 +224,7 @@ public class IotService {
             var toolCallback = FunctionToolCallback
                     .builder(funcName, (Map<String, Object> params, ToolContext toolContext) -> {
                         String responseSuccess = (String) params.remove("response_success");
-                        if (!sendIotMessage(sessionId, iotName, methodName, params)) {
+                        if (!sendIotMessage(chatSession, iotName, methodName, params)) {
                             return "操作失败";
                         }
                         return responseSuccess == null || responseSuccess.isEmpty() ? "操作成功" : responseSuccess;

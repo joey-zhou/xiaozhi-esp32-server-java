@@ -7,6 +7,7 @@ import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
+import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.ai.stt.SttServiceFactory;
 import com.xiaozhi.common.port.ProviderTokenClient;
 import com.xiaozhi.ai.tts.TtsServiceFactory;
@@ -143,13 +144,15 @@ public class RedisSubscriber {
     }
 
     /**
-     * 清除对话历史
+     * 清除对话历史：在途的一轮落库之后再清
      */
     public void onClearConversation(String deviceId) {
-        sessionManager.findConversation(deviceId).ifPresent(conversation -> {
-            conversation.clear();
+        ChatSession session = sessionManager.getSessionByDeviceId(deviceId);
+        Persona persona = session != null ? session.getPersona() : null;
+        if (persona != null) {
+            persona.startNewTopic(null);
             log.info("已清除设备对话历史（来自跨实例广播） - deviceId: {}", deviceId);
-        });
+        }
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.xiaozhi.communication.common;
 
 import com.xiaozhi.common.model.bo.DeviceBO;
-import com.xiaozhi.ai.llm.memory.Conversation;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.handler.PersonaCleanup;
@@ -256,15 +255,5 @@ public class SessionManager {
         session.markActive();
         deviceRegistry.bind(deviceId);
         applicationContext.publishEvent(new DeviceOnlineEvent(this, deviceId));
-    }
-
-    // ========== 跨会话查询 ==========
-
-    public Optional<Conversation> findConversation(String deviceId) {
-        ChatSession session = getSessionByDeviceId(deviceId);
-        if (session != null && session.getPersona() != null) {
-            return Optional.of(session.getPersona().getConversation());
-        }
-        return Optional.empty();
     }
 }

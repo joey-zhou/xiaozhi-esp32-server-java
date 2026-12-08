@@ -1,7 +1,7 @@
 package com.xiaozhi.dialogue.llm.tool.function;
 
-import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
+import com.xiaozhi.dialogue.llm.tool.ToolContextSessions;
 import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
 import com.xiaozhi.ai.tool.session.ToolSession;
 import com.xiaozhi.ai.llm.tool.ToolCallStringResultConverter;
@@ -24,9 +24,7 @@ public class SessionExitFunction implements ToolsGlobalRegistry.GlobalFunction {
 
     ToolCallback toolCallback = FunctionToolCallback
             .builder(TOOL_NAME, (Map<String, String> params, ToolContext toolContext) -> {
-                String sessionId = (String) toolContext.getContext().get(ToolSession.CONTEXT_SESSION_ID);
-                ChatSession chatSession = sessionManager.getSession(sessionId);
-                Persona persona = chatSession == null ? null : chatSession.getPersona();
+                Persona persona = ToolContextSessions.personaOf(sessionManager, toolContext);
                 if (persona == null) {
                     return "好的，再见！";
                 }

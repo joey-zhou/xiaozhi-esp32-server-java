@@ -138,6 +138,8 @@ public class Persona {
         private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.PREPARING);
         /** 完成回调落库的那一轮，播放途中被打断时据此截断 */
         private volatile DialogueTurn completedTurn;
+        /** 用户要开新话题：本轮落库后清空内存历史。在本轮的锁里读写 */
+        private boolean newTopic;
 
         private Turn(long turnId, UserMessage userMessage, Instant startedAt, SpeechTurn speech) {
             this.turnId = turnId;
@@ -335,6 +337,11 @@ public class Persona {
         // UserMessage 的时间戳应在 DialogueTurn 中注入，与 Conversation 持有的是同一个 UserMessage。
         dialogueTurn.injectInstants();
         listener.onDialogueTurn(dialogueTurn);
+        // 新一轮已开始就不清，免得把新一轮的用户消息一起清掉
+        if (turn.newTopic && currentTurn.get() == turn) {
+            conversation.clear();
+            return;
+        }
         List<Message> tail = new ArrayList<>();
         for (ToolChainPair chain : modelChains) {
             // 真实工具链没有独立时间戳，用本轮口播/用户消息时间兜底，避免摘要时被当成 now()
@@ -459,6 +466,33 @@ public class Persona {
             conversation.remove(original);
         }
         listener.onDialogueTurnTruncated(conversation, completed.getAssistantMessageCreatedAt(), spokenText);
+    }
+
+    /**
+     * 用户要开新话题：发起它的那一轮落库后清空内存里的历史，已落库的不动。
+     * 不能在工具里当场清：本轮收尾时工具链和助手消息会接到空历史的开头，成了没有用户消息的一组
+     *
+     * @param turnId 发起的轮次，已不是当前轮（被打断后又开了一轮）就不管；null 按当前轮
+     */
+    public void startNewTopic(Long turnId) {
+        Turn turn = currentTurn.get();
+        if (turn == null || (turnId != null && turn.turnId != turnId)) {
+            return;
+        }
+        synchronized (turn) {
+            Phase phase = turn.phase.get();
+            if (phase == Phase.PREPARING || phase == Phase.GENERATING) {
+                turn.newTopic = true;
+            } else {
+                // 本轮已经收尾进了历史，整组都在，直接清
+                conversation.clear();
+            }
+        }
+    }
+
+    /** 这段对话到此结束（设备断开、换了角色）：剩下的完整轮次压成摘要 */
+    public void endConversation() {
+        conversation.flush();
     }
 
     /**

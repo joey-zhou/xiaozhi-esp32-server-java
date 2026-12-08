@@ -276,9 +276,9 @@ class WebSocketAndFuzzProtocolTest {
         List<IotDescriptor> descs = new CopyOnWriteArrayList<>();
         List<IotState> states = new CopyOnWriteArrayList<>();
         doAnswer(i -> { descs.addAll(i.getArgument(1)); return null; })
-                .when(harness.iotService()).handleDeviceDescriptors(anyString(), anyList());
+                .when(harness.iotService()).handleDeviceDescriptors(any(ChatSession.class), anyList());
         doAnswer(i -> { states.addAll(i.getArgument(1)); return null; })
-                .when(harness.iotService()).handleDeviceStates(anyString(), anyList());
+                .when(harness.iotService()).handleDeviceStates(any(ChatSession.class), anyList());
         device.iot("[{\"name\":\"Speaker\"}]", "[{\"name\":\"Speaker\",\"state\":{\"volume\":50}}]");
         assertThat(descs).hasSize(1);
         assertThat(states).hasSize(1);

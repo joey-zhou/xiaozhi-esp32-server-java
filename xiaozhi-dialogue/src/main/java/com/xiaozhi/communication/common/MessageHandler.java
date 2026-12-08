@@ -239,10 +239,10 @@ public class MessageHandler {
     private void handleIotMessage(ChatSession chatSession, IotMessage message) {
         if (message.getDescriptors() != null) {
             log.debug("收到IoT设备描述信息: {} - SessionId: {}", message.getDescriptors(), chatSession.getSessionId());
-            iotService.handleDeviceDescriptors(chatSession.getSessionId(), message.getDescriptors());
+            iotService.handleDeviceDescriptors(chatSession, message.getDescriptors());
         }
         if (message.getStates() != null) {
-            iotService.handleDeviceStates(chatSession.getSessionId(), message.getStates());
+            iotService.handleDeviceStates(chatSession, message.getStates());
         }
     }
 

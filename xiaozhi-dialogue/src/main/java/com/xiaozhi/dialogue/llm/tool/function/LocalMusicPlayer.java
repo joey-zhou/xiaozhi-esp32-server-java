@@ -3,6 +3,7 @@ package com.xiaozhi.dialogue.llm.tool.function;
 import com.xiaozhi.common.config.RuntimePathConfig;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
+import com.xiaozhi.dialogue.llm.tool.ToolContextSessions;
 import com.xiaozhi.ai.tool.ToolsGlobalRegistry;
 import com.xiaozhi.ai.tool.session.ToolSession;
 import jakarta.annotation.Resource;
@@ -40,8 +41,7 @@ public class LocalMusicPlayer implements ToolsGlobalRegistry.GlobalFunction {
 
     @Tool(name = TOOL_NAME, description = "音乐播放器,播放指定名称的歌曲", returnDirect = true)
     public String playMusic(@ToolParam(description = "要播放的歌曲名称") String songName, ToolContext toolContext) {
-        String sessionId = (String) toolContext.getContext().get(ToolSession.CONTEXT_SESSION_ID);
-        ChatSession chatSession = sessionManager.getSession(sessionId);
+        ChatSession chatSession = ToolContextSessions.sessionOf(sessionManager, toolContext);
         if (chatSession == null || chatSession.getPlayer() == null) {
             return "音乐播放失败";
         }
@@ -61,7 +61,7 @@ public class LocalMusicPlayer implements ToolsGlobalRegistry.GlobalFunction {
             return "尝试播放歌曲《" + songName + "》";
 
         } catch (Exception e) {
-            log.error("播放本地音乐失败: {} - SessionId: {}", songName, sessionId, e);
+            log.error("播放本地音乐失败: {} - SessionId: {}", songName, chatSession.getSessionId(), e);
             return "音乐播放失败";
         }
     }

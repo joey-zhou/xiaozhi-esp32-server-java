@@ -4,6 +4,7 @@ import com.xiaozhi.ai.llm.LlmCallFailedException;
 import com.xiaozhi.common.AppVirtualThreads;
 import com.xiaozhi.ai.llm.providers.xingchen.*;
 import com.xiaozhi.utils.JsonUtil;
+import com.xiaozhi.ai.tool.session.ToolSession;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -316,7 +317,7 @@ public class XingChenChatModel implements ChatModel {
         if (prompt.getOptions() instanceof ToolCallingChatOptions toolCallingChatOptions) {
             Map<String, Object> toolContext = toolCallingChatOptions.getToolContext();
             if (toolContext != null) {
-                Object deviceIdObj = toolContext.get("deviceId");
+                Object deviceIdObj = toolContext.get(ToolSession.CONTEXT_OWNER_ID);
                 if (deviceIdObj instanceof String deviceId && !deviceId.isBlank()) {
                     return "user_xz_" + deviceId.replace(":", "");
                 }
@@ -332,7 +333,7 @@ public class XingChenChatModel implements ChatModel {
         if (prompt.getOptions() instanceof ToolCallingChatOptions toolCallingChatOptions) {
             Map<String, Object> toolContext = toolCallingChatOptions.getToolContext();
             if (toolContext != null) {
-                Object sessionIdObj = toolContext.get("sessionId");
+                Object sessionIdObj = toolContext.get(ToolSession.CONTEXT_SESSION_ID);
                 if (sessionIdObj instanceof String sessionId && !sessionId.isBlank()) {
                     return sessionId;
                 }
