@@ -2,8 +2,9 @@ package com.xiaozhi.dialogue.playback;
 
 import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.message.MessageSender;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 
 import java.util.concurrent.CompletableFuture;
@@ -61,10 +62,10 @@ class PlayerTest {
     @Test
     void abortStillSendsTtsStopClosesRecorderAndRunsAfterChatWhenStopThrows() {
         MessageSender sender = mock(MessageSender.class);
-        org.springframework.web.socket.WebSocketSession springSession =
-                mock(org.springframework.web.socket.WebSocketSession.class);
+        WebSocketSession springSession =
+                mock(WebSocketSession.class);
         lenient().when(springSession.getId()).thenReturn("s1");
-        WebSocketSession session = new WebSocketSession(springSession);
+        WebSocketChatSession session = new WebSocketChatSession(springSession);
         ScheduledPlayer player = spy(new ScheduledPlayer(session, sender));
         OpusRecorder recorder = mock(OpusRecorder.class);
         player.setOpusRecorder(recorder);
@@ -80,7 +81,7 @@ class PlayerTest {
     }
 
     private static Player newPlayer() {
-        return new Player(new WebSocketSession("s1"), mock(MessageSender.class)) {
+        return new Player(new WebSocketChatSession("s1"), mock(MessageSender.class)) {
             @Override
             public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag) {
                 return CompletableFuture.completedFuture(PlaybackResult.COMPLETED);

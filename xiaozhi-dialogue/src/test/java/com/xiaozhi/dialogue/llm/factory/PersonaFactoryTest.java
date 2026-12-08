@@ -11,7 +11,7 @@ import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.llm.handler.PersonaCleanup;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.Persona;
@@ -23,6 +23,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.socket.WebSocketSession;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -65,17 +66,17 @@ class PersonaFactoryTest {
     @Mock
     private Conversation conversation;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     @InjectMocks
     private PersonaFactory personaFactory;
 
-    private WebSocketSession session;
+    private WebSocketChatSession session;
 
     @BeforeEach
     void setUp() {
         lenient().when(springSession.getId()).thenReturn("s1");
-        session = new WebSocketSession(springSession);
+        session = new WebSocketChatSession(springSession);
         session.setDevice(device(ROLE_ID));
     }
 
@@ -151,9 +152,9 @@ class PersonaFactoryTest {
 
         installPersona();
         session.setDevice(device(ROLE_ID));
-        org.springframework.web.socket.WebSocketSession rawOther = mock(org.springframework.web.socket.WebSocketSession.class);
+        WebSocketSession rawOther = mock(WebSocketSession.class);
         when(rawOther.getId()).thenReturn("s2");
-        WebSocketSession other = new WebSocketSession(rawOther);
+        WebSocketChatSession other = new WebSocketChatSession(rawOther);
         other.setDevice(device(2));
         Persona otherPersona = mock(Persona.class);
         other.getDialogueContext().ensurePersona(() -> otherPersona);
@@ -174,7 +175,7 @@ class PersonaFactoryTest {
     @Test
     void personaCleanupInterruptsThenFlushesOrStopsBarePlayer() {
         PersonaCleanup cleanup = new PersonaCleanup();
-        WebSocketSession withPersona = new WebSocketSession("s-p");
+        WebSocketChatSession withPersona = new WebSocketChatSession("s-p");
         Persona p = mock(Persona.class);
         Conversation conv = mock(Conversation.class);
         when(p.getConversation()).thenReturn(conv);
@@ -185,7 +186,7 @@ class PersonaFactoryTest {
         order.verify(p).interrupt();
         order.verify(conv).flush();
 
-        WebSocketSession bare = new WebSocketSession("s-b");
+        WebSocketChatSession bare = new WebSocketChatSession("s-b");
         Player player = mock(Player.class);
         bare.getDialogueContext().ensurePlayer(() -> player);
         cleanup.cleanup(bare);

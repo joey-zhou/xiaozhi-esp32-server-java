@@ -10,7 +10,7 @@ import com.xiaozhi.communication.domain.HelloMessage;
 import com.xiaozhi.communication.domain.ListenMessage;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.DialogueService;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.event.AbortReason;
@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.socket.WebSocketSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -49,10 +50,10 @@ class MessageHandlerTest {
     @Mock
     private DeviceMcpService deviceMcpService;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     private MessageHandler handler;
-    private WebSocketSession session;
+    private WebSocketChatSession session;
 
     @BeforeEach
     void setUp() {
@@ -65,7 +66,7 @@ class MessageHandlerTest {
 
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
         lenient().when(springSession.isOpen()).thenReturn(true);
-        session = new WebSocketSession(springSession);
+        session = new WebSocketChatSession(springSession);
         lenient().when(sessionManager.getSession(SESSION_ID)).thenReturn(session);
     }
 

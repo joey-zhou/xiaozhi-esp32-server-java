@@ -6,7 +6,7 @@ import com.xiaozhi.common.config.RuntimePathConfig;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.VerifyCodeBO;
 import com.xiaozhi.communication.common.DeviceState;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.playback.PlaybackResult;
@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.socket.WebSocketSession;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -63,10 +64,10 @@ class FaultNotifierTest {
     @Mock
     private Player player;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     private FaultNotifier notifier;
-    private WebSocketSession session;
+    private WebSocketChatSession session;
 
     @BeforeEach
     void setUp() {
@@ -75,7 +76,7 @@ class FaultNotifierTest {
         ReflectionTestUtils.setField(notifier, "ttsFactory", ttsFactory);
         lenient().when(springSession.getId()).thenReturn("s-1");
         lenient().when(springSession.isOpen()).thenReturn(true);
-        session = new WebSocketSession(springSession);
+        session = new WebSocketChatSession(springSession);
         session.getDialogueContext().ensurePlayer(() -> player);
         session.getDialogueContext().ensurePersona(() -> persona);
     }
@@ -161,7 +162,7 @@ class FaultNotifierTest {
 
     @Test
     void sessionWithoutAPlayerIsLeftAlone() {
-        session = new WebSocketSession(springSession);
+        session = new WebSocketChatSession(springSession);
         session.getDialogueContext().ensurePersona(() -> persona);
 
         assertThat(notifier.onSttFailed(session)).isFalse();

@@ -61,8 +61,8 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         }
 
         // 用装饰器串行化多线程下行写入，缓冲溢出丢最旧帧避免弱网直接掉线
-        com.xiaozhi.communication.server.websocket.WebSocketSession chatSession =
-                new com.xiaozhi.communication.server.websocket.WebSocketSession(
+        WebSocketChatSession chatSession =
+                new WebSocketChatSession(
                         new ConcurrentWebSocketSessionDecorator(session, sendTimeLimitMs, sendBufferSizeLimit,
                                 ConcurrentWebSocketSessionDecorator.OverflowStrategy.DROP));
         chatSession.setProtocolVersion(resolveProtocolVersion(
@@ -109,7 +109,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     @Override
     protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
         String sessionId = session.getId();
-        com.xiaozhi.communication.server.websocket.WebSocketSession chatSession = deviceSession(sessionId);
+        WebSocketChatSession chatSession = deviceSession(sessionId);
         if (chatSession == null || chatSession.getDevice() == null) {
             return;
         }
@@ -165,7 +165,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         log.debug("收到hello: {} - SessionId: {}", message, sessionId);
 
-        com.xiaozhi.communication.server.websocket.WebSocketSession current = deviceSession(sessionId);
+        WebSocketChatSession current = deviceSession(sessionId);
         if (current == null) {
             log.warn("会话未注册，hello响应无法下发 - SessionId: {}", sessionId);
             return;
@@ -191,9 +191,9 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     }
 
     /** 本处理器登记的都是自己建的会话，按号取回即是 WebSocket 会话 */
-    private com.xiaozhi.communication.server.websocket.WebSocketSession deviceSession(String sessionId) {
+    private WebSocketChatSession deviceSession(String sessionId) {
         return sessionManager.getSession(sessionId)
-                instanceof com.xiaozhi.communication.server.websocket.WebSocketSession ws ? ws : null;
+                instanceof WebSocketChatSession ws ? ws : null;
     }
 
     /**

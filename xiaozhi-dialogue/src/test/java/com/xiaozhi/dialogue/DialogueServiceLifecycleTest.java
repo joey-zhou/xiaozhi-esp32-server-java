@@ -10,7 +10,7 @@ import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.message.MessageSender;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.audio.VadService.VadResult;
@@ -38,6 +38,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.web.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 
 import java.nio.file.Path;
@@ -100,7 +101,7 @@ class DialogueServiceLifecycleTest {
     @Mock
     private Player player;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     @Spy
     private RuntimePathConfig runtimePathConfig = new RuntimePathConfig();
@@ -108,13 +109,13 @@ class DialogueServiceLifecycleTest {
     @InjectMocks
     private DialogueService dialogueService;
 
-    private WebSocketSession session;
+    private WebSocketChatSession session;
 
     @BeforeEach
     void setUp() {
         runtimePathConfig.setDataDir(tempDir.toString());
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
-        session = spy(new WebSocketSession(springSession));
+        session = spy(new WebSocketChatSession(springSession));
         DeviceBO dev = new DeviceBO();
         dev.setDeviceId("dev-1");
         dev.setRoleId(1);
@@ -169,7 +170,7 @@ class DialogueServiceLifecycleTest {
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.IDLE);
 
         // Player 未创建时仍可开始聆听并响应唤醒词，且 AEC 先于唤醒执行
-        WebSocketSession bare = new WebSocketSession(springSession);
+        WebSocketChatSession bare = new WebSocketChatSession(springSession);
         bare.setDevice(session.getDevice());
         bare.setMode(ListenMode.AUTO);
         when(personaFactory.buildPersona(bare)).thenReturn(persona);

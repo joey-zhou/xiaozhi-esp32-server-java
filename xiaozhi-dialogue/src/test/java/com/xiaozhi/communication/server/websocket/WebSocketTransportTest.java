@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
+import org.springframework.web.socket.WebSocketSession;
 
 import java.nio.ByteBuffer;
 import java.util.List;
@@ -41,17 +42,17 @@ class WebSocketTransportTest {
     @Mock
     private MessageHandler messageHandler;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     @InjectMocks
     private WebSocketHandler handler;
 
-    private WebSocketSession chatSession;
+    private WebSocketChatSession chatSession;
 
     @BeforeEach
     void setUp() {
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
-        chatSession = new WebSocketSession(springSession);
+        chatSession = new WebSocketChatSession(springSession);
         chatSession.setDevice(new DeviceBO());
         lenient().when(sessionManager.getSession(SESSION_ID)).thenReturn(chatSession);
     }

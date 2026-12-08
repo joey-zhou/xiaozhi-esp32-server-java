@@ -1,7 +1,7 @@
 package com.xiaozhi.communication.common;
 
 import com.xiaozhi.common.model.bo.DeviceBO;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.device.service.DeviceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.socket.WebSocketSession;
 
 import java.util.Map;
 
@@ -35,13 +36,13 @@ class SessionManagerTest {
     @Mock
     private DeviceRegistry deviceRegistry;
     @Mock
-    private org.springframework.web.socket.WebSocketSession staleSpringSession;
+    private WebSocketSession staleSpringSession;
     @Mock
-    private org.springframework.web.socket.WebSocketSession freshSpringSession;
+    private WebSocketSession freshSpringSession;
 
     private SessionManager sessionManager;
-    private WebSocketSession staleSession;
-    private WebSocketSession freshSession;
+    private WebSocketChatSession staleSession;
+    private WebSocketChatSession freshSession;
 
     @BeforeEach
     void setUp() {
@@ -52,8 +53,8 @@ class SessionManagerTest {
 
         lenient().when(staleSpringSession.getId()).thenReturn("stale-session");
         lenient().when(freshSpringSession.getId()).thenReturn("fresh-session");
-        staleSession = new WebSocketSession(staleSpringSession);
-        freshSession = new WebSocketSession(freshSpringSession);
+        staleSession = new WebSocketChatSession(staleSpringSession);
+        freshSession = new WebSocketChatSession(freshSpringSession);
     }
 
     @Test
@@ -100,7 +101,7 @@ class SessionManagerTest {
         verify(deviceService, after(100).never()).updateState(anyString(), eq(DeviceBO.DEVICE_STATE_OFFLINE));
     }
 
-    private void register(WebSocketSession session) {
+    private void register(WebSocketChatSession session) {
         DeviceBO device = new DeviceBO();
         device.setDeviceId(DEVICE_ID);
         when(deviceService.getBO(DEVICE_ID)).thenReturn(device);

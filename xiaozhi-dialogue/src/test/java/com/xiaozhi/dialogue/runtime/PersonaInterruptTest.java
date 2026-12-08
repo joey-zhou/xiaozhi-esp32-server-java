@@ -5,7 +5,7 @@ import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.playback.PlaybackResult;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.ReplyTag;
@@ -66,7 +66,7 @@ class PersonaInterruptTest {
     @Mock
     private MessageSender messageSender;
 
-    private WebSocketSession session;
+    private WebSocketChatSession session;
     private Conversation conversation;
     private FakePlayer player;
     private FakeSynthesizer synthesizer;
@@ -74,7 +74,7 @@ class PersonaInterruptTest {
 
     @BeforeEach
     void setUp() {
-        session = new WebSocketSession("s1");
+        session = new WebSocketChatSession("s1");
         session.getDialogueContext().ensureToolsSessionHolder(() -> toolsSessionHolder);
         lenient().when(toolsSessionHolder.getAllFunction()).thenReturn(List.of());
         lenient().when(sessionManager.getSession("s1")).thenReturn(session);
@@ -421,7 +421,7 @@ class PersonaInterruptTest {
     static class FakePlayer extends Player {
         private volatile boolean content;
 
-        FakePlayer(WebSocketSession session, MessageSender sender) {
+        FakePlayer(WebSocketChatSession session, MessageSender sender) {
             super(session, sender);
         }
 
@@ -471,7 +471,7 @@ class PersonaInterruptTest {
         private volatile Disposable disposable;
         private volatile boolean forceActive;
 
-        FakeSynthesizer(WebSocketSession session, Player player) {
+        FakeSynthesizer(WebSocketChatSession session, Player player) {
             super(session, null, player, null);
         }
 

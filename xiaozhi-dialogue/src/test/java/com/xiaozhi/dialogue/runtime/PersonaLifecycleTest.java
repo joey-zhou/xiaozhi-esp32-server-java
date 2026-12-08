@@ -8,7 +8,7 @@ import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.playback.PlaybackResult;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.ReplyTag;
@@ -29,6 +29,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.web.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -74,16 +75,16 @@ class PersonaLifecycleTest {
     @Mock
     private FaultNotifier faultNotifier;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     private final ToolCallActivityRegistry activity = new ToolCallActivityRegistry();
-    private WebSocketSession session;
+    private WebSocketChatSession session;
 
     @BeforeEach
     void setUp() {
         lenient().when(springSession.getId()).thenReturn("s1");
         lenient().when(springSession.isOpen()).thenReturn(true);
-        session = new WebSocketSession(springSession);
+        session = new WebSocketChatSession(springSession);
         session.getDialogueContext().ensureToolsSessionHolder(() -> toolsSessionHolder);
         lenient().when(toolsSessionHolder.getAllFunction()).thenReturn(List.of());
         lenient().when(sessionManager.getSession("s1")).thenReturn(session);
@@ -238,7 +239,7 @@ class PersonaLifecycleTest {
         final CountDownLatch finished = new CountDownLatch(1);
         final Player silentPlayer;
 
-        RecordingSynthesizer(WebSocketSession s) {
+        RecordingSynthesizer(WebSocketChatSession s) {
             this(s, new Player(s, messageSender) {
                 @Override
                 public CompletableFuture<PlaybackResult> play(Flux<Speech> speechFlux, ReplyTag tag) {
@@ -247,7 +248,7 @@ class PersonaLifecycleTest {
             });
         }
 
-        private RecordingSynthesizer(WebSocketSession s, Player p) {
+        private RecordingSynthesizer(WebSocketChatSession s, Player p) {
             super(s, null, p, null);
             this.silentPlayer = p;
         }

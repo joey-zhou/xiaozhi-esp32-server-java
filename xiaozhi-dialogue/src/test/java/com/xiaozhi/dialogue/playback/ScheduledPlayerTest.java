@@ -2,7 +2,7 @@ package com.xiaozhi.dialogue.playback;
 
 import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.message.MessageSender;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.utils.AudioUtils;
 import com.xiaozhi.utils.OpusProcessor;
 import org.junit.jupiter.api.AfterEach;
@@ -14,6 +14,7 @@ import org.reactivestreams.Publisher;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
@@ -72,10 +73,10 @@ class ScheduledPlayerTest {
             }
             return null;
         }).when(sender).sendTtsMessage(any(), any(), any());
-        org.springframework.web.socket.WebSocketSession springSession =
-                mock(org.springframework.web.socket.WebSocketSession.class);
+        WebSocketSession springSession =
+                mock(WebSocketSession.class);
         lenient().when(springSession.getId()).thenReturn("s1");
-        player = new ScheduledPlayer(new WebSocketSession(springSession), sender);
+        player = new ScheduledPlayer(new WebSocketChatSession(springSession), sender);
     }
 
     @AfterEach

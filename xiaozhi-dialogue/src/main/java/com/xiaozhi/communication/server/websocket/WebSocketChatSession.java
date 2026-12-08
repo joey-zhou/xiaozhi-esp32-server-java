@@ -4,6 +4,7 @@ import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.common.ChatSession;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.SessionLimitExceededException;
 
 import java.io.IOException;
@@ -13,11 +14,11 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class WebSocketSession extends ChatSession {
+public class WebSocketChatSession extends ChatSession {
     /**
      * 当前会话的链接 session
      */
-    protected org.springframework.web.socket.WebSocketSession session;
+    protected WebSocketSession session;
     /**
      * 二进制帧版本(1/2/3)，握手头先给、hello 声明为准，收发共用
      */
@@ -25,11 +26,11 @@ public class WebSocketSession extends ChatSession {
     @Setter
     private volatile int protocolVersion = BinaryProtocolCodec.VERSION_V1;
 
-    public WebSocketSession(String sessionId) {
+    public WebSocketChatSession(String sessionId) {
         super(sessionId);
     }
 
-    public WebSocketSession(org.springframework.web.socket.WebSocketSession session) {
+    public WebSocketChatSession(WebSocketSession session) {
         super(session.getId());
         this.session = session;
     }
@@ -39,7 +40,7 @@ public class WebSocketSession extends ChatSession {
         return session.getId();
     }
 
-    public org.springframework.web.socket.WebSocketSession getSession() {
+    public WebSocketSession getSession() {
         return this.session;
     }
 

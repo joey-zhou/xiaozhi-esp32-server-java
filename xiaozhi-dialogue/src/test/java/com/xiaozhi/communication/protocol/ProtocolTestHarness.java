@@ -22,6 +22,7 @@ import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.communication.server.websocket.DeviceAuthHandshakeInterceptor;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.communication.server.websocket.WebSocketHandler;
 import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.dialogue.DialogueService;
@@ -474,7 +475,7 @@ class ProtocolTestHarness {
         FakeWebSocketTransport transport() { return transport; }
         ChatSession session() { return harness.sessionManager().getSession(sessionId()); }
         int protocolVersion() {
-            return session() instanceof com.xiaozhi.communication.server.websocket.WebSocketSession ws
+            return session() instanceof WebSocketChatSession ws
                     ? ws.getProtocolVersion() : BinaryProtocolCodec.VERSION_V1;
         }
 

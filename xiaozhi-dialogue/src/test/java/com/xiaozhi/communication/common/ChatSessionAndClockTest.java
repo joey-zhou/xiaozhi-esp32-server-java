@@ -1,7 +1,7 @@
 package com.xiaozhi.communication.common;
 
 import com.xiaozhi.common.model.bo.DeviceBO;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.dialogue.runtime.TimeoutMessageSupplier;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ class ChatSessionAndClockTest {
     @Test
     void concurrentAudioStreamCompleteSurvivesParallelFrames() throws InterruptedException {
         for (int round = 0; round < 60; round++) {
-            ChatSession session = new WebSocketSession("session-" + round);
+            ChatSession session = new WebSocketChatSession("session-" + round);
             session.createAudioStream();
             Flux<byte[]> audio = session.getAudioSinks().asFlux();
 

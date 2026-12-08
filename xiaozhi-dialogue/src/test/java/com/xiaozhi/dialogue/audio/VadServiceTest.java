@@ -3,7 +3,7 @@ package com.xiaozhi.dialogue.audio;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.communication.common.SessionManager;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.audio.VadService.VadResult;
 import com.xiaozhi.dialogue.audio.VadService.VadStatus;
 import com.xiaozhi.dialogue.audio.vad.SileroVadModel;
@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.socket.WebSocketSession;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +61,7 @@ class VadServiceTest {
     @Mock
     private SessionManager sessionManager;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     private VadService vadService;
 
@@ -82,7 +83,7 @@ class VadServiceTest {
         // aecService 留空：生产代码对其判空，本类只关心断句状态机
 
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
-        WebSocketSession session = new WebSocketSession(springSession);
+        WebSocketChatSession session = new WebSocketChatSession(springSession);
         session.setDevice(device());
         lenient().when(sessionManager.getSession(SESSION_ID)).thenReturn(session);
         lenient().when(roleService.getBO(ROLE_ID)).thenReturn(role(0.5f, 0.4f, 800));
@@ -212,7 +213,7 @@ class VadServiceTest {
 
     @Test
     void sessionWithoutDeviceUsesDefaultThresholds() {
-        WebSocketSession bare = new WebSocketSession(springSession);
+        WebSocketChatSession bare = new WebSocketChatSession(springSession);
         when(sessionManager.getSession(SESSION_ID)).thenReturn(bare);
         vadService.initSession(SESSION_ID);
 

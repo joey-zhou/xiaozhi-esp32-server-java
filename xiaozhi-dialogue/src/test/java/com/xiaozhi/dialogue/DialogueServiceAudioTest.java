@@ -8,7 +8,7 @@ import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.common.DeviceState;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.domain.ListenMode;
-import com.xiaozhi.communication.server.websocket.WebSocketSession;
+import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.audio.VadService.VadResult;
 import com.xiaozhi.dialogue.audio.VadService.VadStatus;
@@ -34,6 +34,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.web.socket.WebSocketSession;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
@@ -103,7 +104,7 @@ class DialogueServiceAudioTest {
     @Mock
     private Player player;
     @Mock
-    private org.springframework.web.socket.WebSocketSession springSession;
+    private WebSocketSession springSession;
 
     @Spy
     private RuntimePathConfig runtimePathConfig = new RuntimePathConfig();
@@ -111,13 +112,13 @@ class DialogueServiceAudioTest {
     @InjectMocks
     private DialogueService dialogueService;
 
-    private WebSocketSession session;
+    private WebSocketChatSession session;
 
     @BeforeEach
     void setUp() {
         runtimePathConfig.setDataDir(tempDir.toString());
         lenient().when(springSession.getId()).thenReturn(SESSION_ID);
-        session = spy(new WebSocketSession(springSession));
+        session = spy(new WebSocketChatSession(springSession));
         session.setDevice(boundDevice());
         session.setMode(ListenMode.AUTO);
         session.getDialogueContext().ensurePersona(() -> persona);
