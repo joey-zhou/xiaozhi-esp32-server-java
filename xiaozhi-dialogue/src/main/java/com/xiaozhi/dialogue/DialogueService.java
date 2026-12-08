@@ -126,7 +126,7 @@ public class DialogueService {
         if (vadResult.getStatus() == VadStatus.ERROR || vadResult.getProcessedData() == null) {
             return;
         }
-        sessionManager.updateLastActivity(sessionId);
+        session.markActive();
         switch (vadResult.getStatus()) {
             case SPEECH_START -> startStt(session, vadResult.getProcessedData());
             case SPEECH_CONTINUE -> {
@@ -190,7 +190,7 @@ public class DialogueService {
         if (session.getPlayer() != null) {
             abortDialogue(session, AbortReason.TEXT_INPUT);
         }
-        sessionManager.updateLastActivity(sessionId);
+        session.markActive();
         messageService.sendSttMessage(session, text);
         log.info("收到文字输入: \"{}\" - SessionId: {}", text, sessionId);
         Thread.startVirtualThread(() -> {
@@ -222,9 +222,8 @@ public class DialogueService {
             }
         }
         session.completeAudioStream();
-        if (session.getDeviceState() == DeviceState.LISTENING) {
-            session.transitionTo(DeviceState.THINKING);
-        }
+        // 播放器此刻可能已开播切到 SPEAKING，不能覆盖
+        session.transitionIf(DeviceState.LISTENING, DeviceState.THINKING);
     }
 
     /** ASR 首次识别出文本时暂停当前播放，真打断还是误打断由终稿决定 */
@@ -470,9 +469,8 @@ public class DialogueService {
         if (session.getAudioSinks() != turnSink) {
             return;
         }
-        DeviceState state = session.getDeviceState();
-        if (state == DeviceState.LISTENING || state == DeviceState.THINKING) {
-            session.transitionTo(DeviceState.IDLE);
+        if (!session.transitionIf(DeviceState.LISTENING, DeviceState.IDLE)) {
+            session.transitionIf(DeviceState.THINKING, DeviceState.IDLE);
         }
     }
 
@@ -488,8 +486,8 @@ public class DialogueService {
             personaFactory.buildPersona(session).chat(text, false);
         } catch (Exception e) {
             log.error("处理唤醒词失败 - SessionId: {}", session.getSessionId(), e);
-            if (!faultNotifier.onSessionUnavailable(session) && session.getDeviceState() == DeviceState.SPEAKING) {
-                session.transitionTo(DeviceState.IDLE);
+            if (!faultNotifier.onSessionUnavailable(session)) {
+                session.transitionIf(DeviceState.SPEAKING, DeviceState.IDLE);
             }
         }
     }

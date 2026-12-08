@@ -1,5 +1,6 @@
 package com.xiaozhi.dialogue.llm.tool.mcp.device;
 
+import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.ServerAddressProvider;
 import com.xiaozhi.communication.auth.DeviceAuthService;
 import com.xiaozhi.communication.common.ChatSession;
@@ -128,7 +129,7 @@ public class DeviceMcpService {
         request.setSessionId(chatSession.getSessionId());
         DeviceMcpPayload payload = new DeviceMcpPayload();
         payload.setMethod("tools/call");
-        payload.setId(chatSession.getDeviceMcpHolder().getMcpRequestId());
+        payload.setId(chatSession.getDeviceMcpHolder().nextMcpRequestId());
         payload.setParams(Map.of(
                 "name", toolName,
                 "arguments", args != null ? args : Map.of()
@@ -152,7 +153,7 @@ public class DeviceMcpService {
         DeviceMcpMessage message = new DeviceMcpMessage();
         message.setSessionId(chatSession.getSessionId());
         DeviceMcpPayload payload = new DeviceMcpPayload();
-        payload.setId(chatSession.getDeviceMcpHolder().getMcpRequestId());
+        payload.setId(chatSession.getDeviceMcpHolder().nextMcpRequestId());
         payload.setMethod("initialize");
         payload.setParams(deviceMcpInitialize(chatSession));
         message.setPayload(payload);
@@ -182,7 +183,7 @@ public class DeviceMcpService {
         DeviceMcpMessage message = new DeviceMcpMessage();
         message.setSessionId(chatSession.getSessionId());
         DeviceMcpPayload payload = new DeviceMcpPayload();
-        payload.setId(chatSession.getDeviceMcpHolder().getMcpRequestId());
+        payload.setId(chatSession.getDeviceMcpHolder().nextMcpRequestId());
         payload.setMethod("tools/list");
         if (withUserTools != null && withUserTools) {
             payload.setParams(Map.of("withUserTools", true));
@@ -273,7 +274,7 @@ public class DeviceMcpService {
         req.setSessionId(chatSession.getSessionId());
         DeviceMcpPayload reqPayload = new DeviceMcpPayload();
         reqPayload.setMethod("tools/call");
-        reqPayload.setId(chatSession.getDeviceMcpHolder().getMcpRequestId());
+        reqPayload.setId(chatSession.getDeviceMcpHolder().nextMcpRequestId());
         reqPayload.setParams(Map.of("name", name, "arguments", params));
         req.setPayload(reqPayload);
 
@@ -294,18 +295,19 @@ public class DeviceMcpService {
         if (toolNames.isEmpty()) {
             return;
         }
-        String deviceId = chatSession.getDevice() != null ? chatSession.getDevice().getDeviceId() : null;
+        DeviceBO device = chatSession.getDevice();
+        String deviceId = device != null ? device.getDeviceId() : null;
         if (!StringUtils.hasText(deviceId)) {
             return;
         }
         String mcpList = String.join(",", toolNames);
         // 与 session 内存中的值比较，相同则跳过，无需查库
-        if (Objects.equals(chatSession.getDevice().getMcpList(), mcpList)) {
+        if (Objects.equals(device.getMcpList(), mcpList)) {
             return;
         }
         try {
             deviceWriter.updateMcpList(deviceId, mcpList);
-            chatSession.getDevice().setMcpList(mcpList);
+            sessionManager.refreshDevice(chatSession);
         } catch (Exception e) {
             log.warn("设备工具清单落库失败 - DeviceId: {}", deviceId, e);
         }

@@ -369,7 +369,7 @@ class DeviceMcpProtocolTest {
         message.setSessionId(session.getSessionId());
         DeviceMcpPayload payload = new DeviceMcpPayload();
         payload.setMethod("tools/call");
-        payload.setId(session.getDeviceMcpHolder().getMcpRequestId());
+        payload.setId(session.getDeviceMcpHolder().nextMcpRequestId());
         payload.setParams(Map.of("name", toolName, "arguments", Map.of()));
         message.setPayload(payload);
         return message;

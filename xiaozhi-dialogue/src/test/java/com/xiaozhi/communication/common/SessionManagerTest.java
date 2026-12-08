@@ -20,6 +20,7 @@ import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** SessionManager 设备反向索引归属、防旧连接覆盖与残留自愈不变量 */
 @ExtendWith(MockitoExtension.class)
@@ -71,9 +72,13 @@ class SessionManagerTest {
         assertThat(sessionManager.getSessionByDeviceId(DEVICE_ID)).isNull();
         assertThat(deviceIndex()).doesNotContainKey(DEVICE_ID);
 
+        // 库里查不到的未知设备建空壳并登记索引，供验证码流程取设备号
+        when(deviceService.getBO("unknown-dev")).thenReturn(null);
         sessionManager.registerSession(staleSession.getSessionId(), staleSession);
-        sessionManager.registerDevice(staleSession.getSessionId(), new DeviceBO());
-        assertThat(deviceIndex()).isEmpty();
+        DeviceBO shell = sessionManager.registerDevice(staleSession, "unknown-dev");
+        assertThat(shell.getDeviceId()).isEqualTo("unknown-dev");
+        assertThat(shell.getRoleId()).isNull();
+        assertThat(sessionManager.getSessionByDeviceId("unknown-dev")).isSameAs(staleSession);
     }
 
     @Test
@@ -96,10 +101,11 @@ class SessionManagerTest {
     }
 
     private void register(WebSocketSession session) {
-        sessionManager.registerSession(session.getSessionId(), session);
         DeviceBO device = new DeviceBO();
         device.setDeviceId(DEVICE_ID);
-        sessionManager.registerDevice(session.getSessionId(), device);
+        when(deviceService.getBO(DEVICE_ID)).thenReturn(device);
+        sessionManager.registerSession(session.getSessionId(), session);
+        sessionManager.registerDevice(session, DEVICE_ID);
     }
 
     @SuppressWarnings("unchecked")

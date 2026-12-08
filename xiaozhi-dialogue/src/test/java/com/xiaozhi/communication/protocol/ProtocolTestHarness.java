@@ -49,6 +49,7 @@ import com.xiaozhi.utils.AudioUtils;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEvent;
@@ -239,7 +240,7 @@ class ProtocolTestHarness {
         lenient().when(deviceService.batchUpdateState(any(), anyString()))
                 .thenAnswer(i -> deviceWriter.batchUpdateState(i.getArgument(0), i.getArgument(1)));
         lenient().when(deviceService.getBO(anyString()))
-                .thenAnswer(i -> deviceProfiles.get(i.<String>getArgument(0)));
+                .thenAnswer(i -> readDevice(i.getArgument(0)));
         lenient().when(roleService.getBO(any()))
                 .thenAnswer(i -> roleProfiles.get(i.<Integer>getArgument(0)));
         lenient().when(personaFactory.buildPersona(any(ChatSession.class)))
@@ -255,6 +256,21 @@ class ProtocolTestHarness {
             return Files.exists(p) ? Files.readAllBytes(p) : null;
         });
         roleProfiles.put(defaultRole().getRoleId(), defaultRole());
+    }
+
+    /** 照生产的缓存语义：每次读库拿到一份新对象，已写回的工具清单读得到 */
+    private DeviceBO readDevice(String deviceId) {
+        DeviceBO profile = deviceProfiles.get(deviceId);
+        if (profile == null) {
+            return null;
+        }
+        DeviceBO copy = new DeviceBO();
+        BeanUtils.copyProperties(profile, copy);
+        String mcpList = deviceWriter.mcpListOf(deviceId);
+        if (mcpList != null) {
+            copy.setMcpList(mcpList);
+        }
+        return copy;
     }
 
     private Persona buildPersona(ChatSession session) {
@@ -457,7 +473,10 @@ class ProtocolTestHarness {
         String sessionId() { return transport.getId(); }
         FakeWebSocketTransport transport() { return transport; }
         ChatSession session() { return harness.sessionManager().getSession(sessionId()); }
-        int protocolVersion() { return session() != null ? session().getProtocolVersion() : BinaryProtocolCodec.VERSION_V1; }
+        int protocolVersion() {
+            return session() instanceof com.xiaozhi.communication.server.websocket.WebSocketSession ws
+                    ? ws.getProtocolVersion() : BinaryProtocolCodec.VERSION_V1;
+        }
 
         FakeDevice hello() { return hello(1, false, false); }
         FakeDevice hello(Integer version) { return hello(version, false, false); }
@@ -813,6 +832,16 @@ class ProtocolTestHarness {
         List<StateUpdate> stateUpdates() { return List.copyOf(stateUpdates); }
         List<RoleBinding> roleBindings() { return List.copyOf(roleBindings); }
         List<McpListUpdate> mcpListUpdates() { return List.copyOf(mcpListUpdates); }
+
+        String mcpListOf(String deviceId) {
+            String latest = null;
+            for (McpListUpdate update : mcpListUpdates) {
+                if (update.deviceId().equals(deviceId)) {
+                    latest = update.mcpList();
+                }
+            }
+            return latest;
+        }
     }
 
     static class TestEventBus {

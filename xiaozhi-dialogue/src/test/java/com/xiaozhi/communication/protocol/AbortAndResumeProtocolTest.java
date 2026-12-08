@@ -12,7 +12,6 @@ import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.playback.Synthesizer;
 import com.xiaozhi.dialogue.playback.TestReplyTag;
 import com.xiaozhi.dialogue.runtime.DialogueTurn;
-import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.dialogue.runtime.PersonaListener;
 import com.xiaozhi.communication.common.DeviceState;
@@ -42,6 +41,7 @@ import static com.xiaozhi.communication.protocol.ProtocolTestHarness.awaitUntil;
 import static com.xiaozhi.communication.protocol.ProtocolTestHarness.stayFalse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -284,14 +284,17 @@ class AbortAndResumeProtocolTest {
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
         assertThat(device.transport().binaryFrames()).isEmpty();
 
-        // 播放器与 Persona 都还没建起来时的 abort
-        session.setDialogueContext(new DialogueContext());
-        session.transitionTo(DeviceState.IDLE);
-        device.abort("wake_word_detected");
+        // 播放器与 Persona 都还没建起来（装配失败）时的 abort
+        doReturn(null).when(harness.personaFactory()).buildPersona(any(ChatSession.class), any(), any());
+        FakeDevice bare = harness.connect("aa:bb:cc:dd:ee:02");
+        bare.hello();
+        ChatSession bareSession = bare.session();
+        assertThat(bareSession.getPlayer()).isNull();
+        bare.abort("wake_word_detected");
 
-        assertThat(signatureCount(device, "tts:stop")).isEqualTo(2);
-        assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
-        assertThat(device.transport().isOpen()).isTrue();
+        assertThat(signatureCount(bare, "tts:stop")).isEqualTo(1);
+        assertThat(bareSession.getDeviceState()).isEqualTo(DeviceState.LISTENING);
+        assertThat(bare.transport().isOpen()).isTrue();
         assertThat(harness.events().eventsOf(ChatAbortedEvent.class)).hasSize(2);
     }
 

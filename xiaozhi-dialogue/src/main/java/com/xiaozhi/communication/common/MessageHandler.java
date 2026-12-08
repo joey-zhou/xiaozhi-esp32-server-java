@@ -16,9 +16,6 @@ import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.role.service.RoleService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
-import org.springframework.util.ObjectUtils;
-
-import java.util.Optional;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -78,10 +75,7 @@ public class MessageHandler {
             redisBroadcast.closeDeviceSession(deviceId, sessionId);
         }
 
-        DeviceBO device = Optional.ofNullable(deviceService.getBO(deviceId)).orElse(new DeviceBO());
-        device.setDeviceId(deviceId);
-        device.setSessionId(sessionId);
-        sessionManager.registerDevice(sessionId, device);
+        DeviceBO device = sessionManager.registerDevice(chatSession, deviceId);
         if (device.getRoleId() != null) {
             initializeBoundDevice(chatSession, device);
         }
@@ -149,20 +143,13 @@ public class MessageHandler {
                     deviceService.registerWebChat(userId, defaultRoleId);
                     log.info("网页聊天设备已绑定默认角色，角色ID: {} - DeviceId: {}", defaultRoleId, deviceId);
                     
-                    // 重新查询设备信息
-                    DeviceBO boundDevice = deviceService.getBO(deviceId);
+                    // 会话上的设备换成绑好角色的那份，再按已绑定设备初始化
+                    ChatSession chatSession = sessionManager.getSession(sessionId);
+                    DeviceBO boundDevice = chatSession != null ? sessionManager.refreshDevice(chatSession) : null;
                     if (boundDevice != null) {
-                        // 更新会话中的设备信息
-                        boundDevice.setSessionId(sessionId);
-                        sessionManager.registerDevice(sessionId, boundDevice);
-                        
-                        // 获取会话对象
-                        ChatSession chatSession = sessionManager.getSession(sessionId);
-                        if (chatSession != null && chatSession.isOpen()) {
-                            // 初始化设备会话（与afterConnection中的逻辑一致）
+                        if (chatSession.isOpen()) {
                             initializeBoundDevice(chatSession, boundDevice);
                         }
-                        
                         // 设备已绑定并初始化完成，返回true表示可以继续处理消息
                         return true;
                     }

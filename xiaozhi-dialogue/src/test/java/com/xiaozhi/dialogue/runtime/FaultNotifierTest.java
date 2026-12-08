@@ -161,7 +161,7 @@ class FaultNotifierTest {
 
     @Test
     void sessionWithoutAPlayerIsLeftAlone() {
-        session.setDialogueContext(new DialogueContext());
+        session = new WebSocketSession(springSession);
         session.getDialogueContext().ensurePersona(() -> persona);
 
         assertThat(notifier.onSttFailed(session)).isFalse();

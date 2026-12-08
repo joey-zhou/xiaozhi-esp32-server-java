@@ -3,7 +3,6 @@ package com.xiaozhi.communication.common;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.communication.domain.AudioParams;
 import com.xiaozhi.communication.domain.iot.IotDescriptor;
-import com.xiaozhi.communication.server.websocket.BinaryProtocolCodec;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.ai.tool.ToolsSessionHolder;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpHolder;
@@ -12,9 +11,8 @@ import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.utils.DateUtils;
-import lombok.AccessLevel;
-import lombok.Data;
 import lombok.Getter;
+import lombok.Setter;
 import org.springframework.ai.tool.ToolCallback;
 import reactor.core.publisher.Sinks;
 
@@ -24,61 +22,72 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-@Data
 public abstract class ChatSession {
     /**
      * 当前会话的sessionId
      */
-    protected String sessionId;
+    @Getter
+    @Setter
+    protected volatile String sessionId;
     /** 不可变设备快照，变更时经 SessionManager.refreshDevice 整体替换 */
-    protected DeviceBO device;
+    @Getter
+    @Setter
+    protected volatile DeviceBO device;
 
     /** 会话级对话状态容器，新增对话状态加在其上 */
-    private DialogueContext dialogueContext;
+    @Getter
+    private final DialogueContext dialogueContext = new DialogueContext();
 
     /**
      * 设备iot信息
      */
-    protected Map<String, IotDescriptor> iotDescriptors = new ConcurrentHashMap<>();
+    @Getter
+    private final Map<String, IotDescriptor> iotDescriptors = new ConcurrentHashMap<>();
 
     /**
      * 设备服务端状态机。
-     * 替代原有的 playing / musicPlaying / streamingState / inWakeupResponse 分散布尔字段。
      * IDLE 和 LISTENING 状态允许触发不活跃超时。
      */
-    private volatile DeviceState deviceState = DeviceState.IDLE;
+    private final AtomicReference<DeviceState> deviceState = new AtomicReference<>(DeviceState.IDLE);
 
-    /**
-     * 状态转换方法
-     * 包含状态转换验证和日志
-     */
+    public DeviceState getDeviceState() {
+        return deviceState.get();
+    }
+
+    /** 切到新状态 */
     public void transitionTo(DeviceState newState) {
         if (newState == null) {
             return;
         }
-        DeviceState oldState = this.deviceState;
-        if (oldState == newState) {
-            return;
+        DeviceState oldState = deviceState.getAndSet(newState);
+        if (oldState != newState) {
+            log.debug("状态转换: {} -> {} - SessionId: {}", oldState, newState, sessionId);
         }
-        this.deviceState = newState;
-        log.debug("状态转换: {} -> {} - SessionId: {}", oldState, newState, sessionId);
     }
 
-    /**
-     * 设备状态(auto, realTime)
-     */
-    protected ListenMode mode;
-    /**
-     * WebSocket 二进制帧版本(1/2/3)，由设备 hello 声明，收发共用；其他传输忽略。
-     */
-    protected volatile int protocolVersion = BinaryProtocolCodec.VERSION_V1;
+    /** 条件状态转换，避免与播放器并发切换互相覆盖 */
+    public boolean transitionIf(DeviceState expected, DeviceState newState) {
+        if (!deviceState.compareAndSet(expected, newState)) {
+            return false;
+        }
+        log.debug("状态转换: {} -> {} - SessionId: {}", expected, newState, sessionId);
+        return true;
+    }
+
+    /** 监听模式（auto、manual、realtime） */
+    @Getter
+    @Setter
+    protected volatile ListenMode mode;
     /**
      * 设备 hello 声明的音频参数，仅作诊断记录，不改变服务端处理格式。
      */
+    @Getter
+    @Setter
     protected volatile AudioParams deviceAudioParams;
     /**
      * 会话的音频数据流。
@@ -87,6 +96,7 @@ public abstract class ChatSession {
      * 属于传输层关注，与 Persona（AI 能力运行时）生命周期不同。
      * 移入 Persona 会增加 null 判断复杂度而无收益。
      */
+    @Getter
     protected volatile Sinks.Many<byte[]> audioSinks;
     /** 串行化 audioSinks 写入与终结，避免并发 tryEmit 触发 FAIL_NON_SERIALIZED 丢收句信号 */
     private final Object audioSinkLock = new Object();
@@ -96,14 +106,15 @@ public abstract class ChatSession {
      * 唤醒词前置音频：设备在 listen/start 之前补发的 Opus 包，此时 VAD 尚未初始化。
      * 仅做采集，不进识别链路——送进去会被识别成唤醒词再触发一轮多余对话。
      */
-    @Getter(AccessLevel.NONE)
     private final List<byte[]> wakeWordAudio = new ArrayList<>();
     /**
-     * 会话的最后有效活动时间
+     * 会话的最后有效活动时间，只经 markActive 更新
      */
-    protected volatile Instant lastActivityTime;
+    @Getter
+    private volatile Instant lastActivityTime;
 
     /** 会话空闲超时秒数，0 表示不自动结束 */
+    @Getter
     private volatile int inactiveTimeoutSeconds = RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS;
 
     /** 防止高频扫描重复触发告别语和关闭流程。 */
@@ -133,16 +144,17 @@ public abstract class ChatSession {
         return dialogueContext.isFunctionCalled();
     }
 
-    // ========== 超时断连标记 ==========
-    private volatile boolean timeoutDisconnect;
-
-    // --------------------设备mcp-------------------------
-    private DeviceMcpHolder deviceMcpHolder = new DeviceMcpHolder();
+    @Getter
+    private final DeviceMcpHolder deviceMcpHolder = new DeviceMcpHolder();
 
     public ChatSession(String sessionId) {
         this.sessionId = sessionId;
         this.lastActivityTime = DateUtils.instant();
-        this.dialogueContext = new DialogueContext();
+    }
+
+    /** 会话有了有效活动（设备说话、下行播放），不活跃检查从这一刻重新计时 */
+    public void markActive() {
+        this.lastActivityTime = DateUtils.instant();
     }
 
     /** 按角色的会话策略只从这里写入；默认值由读路径补好 */
@@ -158,10 +170,9 @@ public abstract class ChatSession {
         inactivityClosing.set(false);
     }
 
-    public void clearAudioSinks(){
+    public void clearAudioSinks() {
         closeAudioStream();
-        // 重置会话状态
-        deviceState = DeviceState.IDLE;
+        transitionTo(DeviceState.IDLE);
     }
 
     // ========== 音频流管理方法（从 SessionManager 迁入） ==========
@@ -255,9 +266,6 @@ public abstract class ChatSession {
      * @param timestamp 帧时间戳，随传输层帧头下发，设备会在上行帧中回显，用于服务端 AEC 对齐
      */
     public abstract void sendBinaryMessage(byte[] message, long timestamp);
-
-    public boolean isTimeoutDisconnect()            { return timeoutDisconnect; }
-    public void setTimeoutDisconnect(boolean flag)  { this.timeoutDisconnect = flag; }
 
     /**
      * 平台主动下发helloMessage

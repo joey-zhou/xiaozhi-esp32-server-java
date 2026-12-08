@@ -121,7 +121,7 @@ class WebSocketTransportTest {
         assertThat(chatSession.getAudioSinks()).isNull();
 
         chatSession.createAudioStream();
-        chatSession.setDeviceState(DeviceState.LISTENING);
+        chatSession.transitionTo(DeviceState.LISTENING);
         AtomicBoolean cleared = new AtomicBoolean();
         chatSession.getAudioSinks().asFlux().subscribe(d -> {}, e -> {}, () -> cleared.set(true));
         chatSession.clearAudioSinks();

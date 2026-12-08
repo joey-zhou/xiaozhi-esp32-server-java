@@ -5,7 +5,6 @@ import com.xiaozhi.common.Speech;
 import com.xiaozhi.communication.common.ChatSession;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.utils.AudioUtils;
-import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.OpusProcessor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.CollectionUtils;
@@ -140,7 +139,7 @@ public class ScheduledPlayer extends Player {
             if (myGeneration != generation.get()) {
                 return;
             }
-            session.setLastActivityTime(DateUtils.instant());
+            session.markActive();
             produced.set(true);
             if (speech.isOpusEncoded()) {
                 if (StringUtils.hasText(speech.getText())) {
@@ -501,7 +500,7 @@ public class ScheduledPlayer extends Player {
             return;
         }
 
-        session.setLastActivityTime(DateUtils.instant());
+        session.markActive();
         String text = speech.getText();
         if (StringUtils.hasText(text)) {
             String mood = speech.getMood();

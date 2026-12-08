@@ -19,7 +19,6 @@ import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.event.ChatAbortedEvent;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
 import com.xiaozhi.dialogue.playback.Player;
-import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.runtime.FaultNotifier;
 import com.xiaozhi.dialogue.runtime.IntentService;
 import com.xiaozhi.dialogue.runtime.Persona;
@@ -170,16 +169,18 @@ class DialogueServiceLifecycleTest {
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.IDLE);
 
         // Player 未创建时仍可开始聆听并响应唤醒词，且 AEC 先于唤醒执行
-        session.setDialogueContext(new DialogueContext());
-        when(personaFactory.buildPersona(session)).thenReturn(persona);
+        WebSocketSession bare = new WebSocketSession(springSession);
+        bare.setDevice(session.getDevice());
+        bare.setMode(ListenMode.AUTO);
+        when(personaFactory.buildPersona(bare)).thenReturn(persona);
         clearInvocations(aecService);
-        dialogueService.startListening(session);
-        assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
+        dialogueService.startListening(bare);
+        assertThat(bare.getDeviceState()).isEqualTo(DeviceState.LISTENING);
         verify(vadService).initSession(SESSION_ID, true);
 
         clearInvocations(aecService);
-        dialogueService.detectWakeWord(session, "小智小智");
-        assertThat(session.getDeviceState()).isEqualTo(DeviceState.SPEAKING);
+        dialogueService.detectWakeWord(bare, "小智小智");
+        assertThat(bare.getDeviceState()).isEqualTo(DeviceState.SPEAKING);
         verify(persona, timeout(2000)).chat("小智小智", false);
         InOrder wakeOrder = inOrder(aecService, persona);
         wakeOrder.verify(aecService).initSession(SESSION_ID);
@@ -191,7 +192,7 @@ class DialogueServiceLifecycleTest {
         dialogueService.acceptText(session, "讲个笑话");
 
         verify(player).abort();
-        verify(sessionManager).updateLastActivity(SESSION_ID);
+        verify(session).markActive();
         verify(messageService).sendSttMessage(session, "讲个笑话");
         ArgumentCaptor<UserMessage> msg = ArgumentCaptor.forClass(UserMessage.class);
         verify(persona, timeout(2000)).chat(msg.capture(), eq(true));
@@ -250,7 +251,7 @@ class DialogueServiceLifecycleTest {
         }).when(sttService).stream(any(), any(), any());
         speak();
         assertThat(emptyDone.await(3, TimeUnit.SECONDS)).isTrue();
-        verify(session, timeout(3000)).transitionTo(DeviceState.IDLE);
+        verify(session, timeout(3000)).transitionIf(DeviceState.THINKING, DeviceState.IDLE);
         verify(persona, never()).prepareTurn();
 
         // 回声释放 THINKING
@@ -264,7 +265,7 @@ class DialogueServiceLifecycleTest {
         }).when(sttService).stream(any(), any(), any());
         speak();
         assertThat(echoDone.await(3, TimeUnit.SECONDS)).isTrue();
-        verify(session, timeout(3000).times(2)).transitionTo(DeviceState.IDLE);
+        verify(session, timeout(3000).times(2)).transitionIf(DeviceState.THINKING, DeviceState.IDLE);
 
         // 正在 SPEAKING 时空结果不覆盖
         CountDownLatch speakingDone = new CountDownLatch(1);

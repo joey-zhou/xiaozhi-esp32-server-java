@@ -109,7 +109,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     @Override
     protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
         String sessionId = session.getId();
-        ChatSession chatSession = sessionManager.getSession(sessionId);
+        com.xiaozhi.communication.server.websocket.WebSocketSession chatSession = deviceSession(sessionId);
         if (chatSession == null || chatSession.getDevice() == null) {
             return;
         }
@@ -165,7 +165,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         log.debug("收到hello: {} - SessionId: {}", message, sessionId);
 
-        ChatSession current = sessionManager.getSession(sessionId);
+        com.xiaozhi.communication.server.websocket.WebSocketSession current = deviceSession(sessionId);
         if (current == null) {
             log.warn("会话未注册，hello响应无法下发 - SessionId: {}", sessionId);
             return;
@@ -188,6 +188,12 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         } catch (Exception e) {
             log.warn("发送hello响应失败 - SessionId: {}", sessionId, e);
         }
+    }
+
+    /** 本处理器登记的都是自己建的会话，按号取回即是 WebSocket 会话 */
+    private com.xiaozhi.communication.server.websocket.WebSocketSession deviceSession(String sessionId) {
+        return sessionManager.getSession(sessionId)
+                instanceof com.xiaozhi.communication.server.websocket.WebSocketSession ws ? ws : null;
     }
 
     /**

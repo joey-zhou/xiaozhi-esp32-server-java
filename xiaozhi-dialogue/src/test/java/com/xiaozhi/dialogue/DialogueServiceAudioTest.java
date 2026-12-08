@@ -170,7 +170,7 @@ class DialogueServiceAudioTest {
         AtomicBoolean completedSpeaking = new AtomicBoolean();
         session.createAudioStream();
         session.getAudioSinks().asFlux().subscribe(d -> {}, e -> {}, () -> completedSpeaking.set(true));
-        session.setDeviceState(DeviceState.SPEAKING);
+        session.transitionTo(DeviceState.SPEAKING);
         dialogueService.completeSpeechSegment(session);
         assertThat(completedSpeaking).isTrue();
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.SPEAKING);
@@ -183,7 +183,7 @@ class DialogueServiceAudioTest {
         session.getDialogueContext().setSpeechTurn(turn);
         List<byte[]> spokenPcm = List.of(frame((byte) 5));
         when(vadService.getPcmData(SESSION_ID)).thenReturn(spokenPcm);
-        session.setDeviceState(DeviceState.LISTENING);
+        session.transitionTo(DeviceState.LISTENING);
         dialogueService.completeSpeechSegment(session);
         assertThat(completedListening).isTrue();
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.THINKING);
@@ -245,7 +245,8 @@ class DialogueServiceAudioTest {
         dialogueService.processAudioData(session, frame((byte) 1));
         dialogueService.processAudioData(session, frame((byte) 2));
 
-        verify(session, timeout(3000)).transitionTo(DeviceState.IDLE);
+        verify(faultNotifier, timeout(3000)).onSttFailed(session);
+        assertThat(session.getDeviceState()).isEqualTo(DeviceState.IDLE);
         assertThat(calls).hasValue(1);
     }
 

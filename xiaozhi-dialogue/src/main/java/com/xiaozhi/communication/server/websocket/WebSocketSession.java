@@ -8,6 +8,8 @@ import org.springframework.web.socket.handler.SessionLimitExceededException;
 
 import java.io.IOException;
 
+import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -16,6 +18,12 @@ public class WebSocketSession extends ChatSession {
      * 当前会话的链接 session
      */
     protected org.springframework.web.socket.WebSocketSession session;
+    /**
+     * 二进制帧版本(1/2/3)，握手头先给、hello 声明为准，收发共用
+     */
+    @Getter
+    @Setter
+    private volatile int protocolVersion = BinaryProtocolCodec.VERSION_V1;
 
     public WebSocketSession(String sessionId) {
         super(sessionId);

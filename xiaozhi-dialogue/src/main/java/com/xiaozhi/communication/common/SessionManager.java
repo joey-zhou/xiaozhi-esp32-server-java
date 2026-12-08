@@ -9,7 +9,6 @@ import com.xiaozhi.dialogue.event.ChatAudioOpenedEvent;
 import com.xiaozhi.dialogue.event.ChatSessionClosedEvent;
 import com.xiaozhi.dialogue.event.DeviceOnlineEvent;
 import com.xiaozhi.device.service.DeviceService;
-import com.xiaozhi.utils.DateUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -123,6 +122,19 @@ public class SessionManager {
         if (session != null) {
             session.resetInactiveClosing();
         }
+    }
+
+    /**
+     * 建连时把设备放到会话上：读库、补上会话号、建设备索引与实例路由。库里还没有的设备给一个只带设备号的空壳，
+     * 未绑定设备的验证码流程靠它拿设备号
+     */
+    public DeviceBO registerDevice(ChatSession session, String deviceId) {
+        DeviceBO device = Optional.ofNullable(deviceService.getBO(deviceId)).orElseGet(DeviceBO::new);
+        device.setDeviceId(deviceId);
+        device.setSessionId(session.getSessionId());
+        session.setDevice(device);
+        indexDevice(session, deviceId);
+        return device;
     }
 
     /** 重读库并整体替换会话上的设备快照，设备已删时保持原样并返回 null */
@@ -239,28 +251,11 @@ public class SessionManager {
         }
     }
 
-    // ========== 设备注册 ==========
-
-    public void registerDevice(String sessionId, DeviceBO device) {
-        if (device == null || device.getDeviceId() == null) {
-            log.warn("注册设备失败，设备或设备号为空 - SessionId: {}", sessionId);
-            return;
-        }
-        ChatSession chatSession = sessions.get(sessionId);
-        if (chatSession != null) {
-            chatSession.setDevice(device);
-            deviceIdToSessionId.put(device.getDeviceId(), sessionId);
-            updateLastActivity(sessionId);
-            deviceRegistry.bind(device.getDeviceId());
-            applicationContext.publishEvent(new DeviceOnlineEvent(this, device.getDeviceId()));
-        }
-    }
-
-    public void updateLastActivity(String sessionId) {
-        ChatSession session = sessions.get(sessionId);
-        if (session != null) {
-            session.setLastActivityTime(DateUtils.instant());
-        }
+    private void indexDevice(ChatSession session, String deviceId) {
+        deviceIdToSessionId.put(deviceId, session.getSessionId());
+        session.markActive();
+        deviceRegistry.bind(deviceId);
+        applicationContext.publishEvent(new DeviceOnlineEvent(this, deviceId));
     }
 
     // ========== 跨会话查询 ==========
