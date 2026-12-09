@@ -12,6 +12,7 @@ import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.communication.message.MessageSender;
 import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
+import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.handler.PersonaCleanup;
 import com.xiaozhi.dialogue.playback.Player;
 import com.xiaozhi.dialogue.runtime.Persona;
@@ -126,6 +127,7 @@ class PersonaFactoryTest {
         Persona old = installPersona();
         RoleBO newRole = role(2);
         newRole.setInactiveTimeoutSeconds(45);
+        newRole.setVadSpeechTh(0.7f);
         when(sessionManager.refreshDevice(session)).thenReturn(device(2));
         when(roleService.getBO(2)).thenReturn(newRole);
 
@@ -136,6 +138,7 @@ class PersonaFactoryTest {
         verify(old, never()).interrupt();
         assertThat(session.getPersona()).isNull();
         assertThat(session.getInactiveTimeoutSeconds()).isEqualTo(45);
+        assertThat(session.getVadThresholds()).isEqualTo(VadService.Thresholds.of(newRole));
 
         Persona forReload = installPersona();
         RoleBO reloadRole = role(ROLE_ID);

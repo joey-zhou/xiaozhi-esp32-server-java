@@ -1,14 +1,11 @@
 package com.xiaozhi.dialogue.audio;
 
-import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.RoleBO;
-import com.xiaozhi.communication.common.SessionManager;
-import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
+import com.xiaozhi.dialogue.audio.VadService.Thresholds;
 import com.xiaozhi.dialogue.audio.VadService.VadResult;
 import com.xiaozhi.dialogue.audio.VadService.VadStatus;
 import com.xiaozhi.dialogue.audio.vad.SileroVadModel;
 import com.xiaozhi.dialogue.audio.vad.VadModel.InferenceResult;
-import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.utils.AudioUtils;
 import com.xiaozhi.utils.OpusProcessor;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +14,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.socket.WebSocketSession;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +25,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * 钉住断句状态机：这是每一轮对话都要走的核心链路。
@@ -52,16 +47,10 @@ import static org.mockito.Mockito.when;
 class VadServiceTest {
 
     private static final String SESSION_ID = "vad-session";
-    private static final Integer ROLE_ID = 7;
+    private static final Thresholds ROLE_THRESHOLDS = Thresholds.of(role(0.5f, 0.4f, 800));
 
     @Mock
     private SileroVadModel vadModel;
-    @Mock
-    private RoleService roleService;
-    @Mock
-    private SessionManager sessionManager;
-    @Mock
-    private WebSocketSession springSession;
 
     private VadService vadService;
 
@@ -74,19 +63,11 @@ class VadServiceTest {
     void setUp() {
         vadService = new VadService();
         ReflectionTestUtils.setField(vadService, "vadModel", vadModel);
-        ReflectionTestUtils.setField(vadService, "roleService", roleService);
-        ReflectionTestUtils.setField(vadService, "sessionManager", sessionManager);
         ReflectionTestUtils.setField(vadService, "preBufferMs", 500);
         ReflectionTestUtils.setField(vadService, "tailKeepMs", 300);
         ReflectionTestUtils.setField(vadService, "segmentMs", 60_000);
         ReflectionTestUtils.setField(vadService, "maxSpeechMs", 300_000);
         // aecService 留空：生产代码对其判空，本类只关心断句状态机
-
-        lenient().when(springSession.getId()).thenReturn(SESSION_ID);
-        WebSocketChatSession session = new WebSocketChatSession(springSession);
-        session.setDevice(device());
-        lenient().when(sessionManager.getSession(SESSION_ID)).thenReturn(session);
-        lenient().when(roleService.getBO(ROLE_ID)).thenReturn(role(0.5f, 0.4f, 800));
 
         lenient().when(vadModel.infer(any(), any(), any())).thenAnswer(invocation -> {
             float[][][] previousState = invocation.getArgument(2);
@@ -106,7 +87,7 @@ class VadServiceTest {
 
     @Test
     void manualModeStartsOnFirstFrameThenContinues() {
-        vadService.initSession(SESSION_ID, false);
+        vadService.initSession(SESSION_ID, false, ROLE_THRESHOLDS);
 
         VadResult first = feed(0f);
         VadResult second = feed(0f);
@@ -121,7 +102,7 @@ class VadServiceTest {
 
     @Test
     void finishSegmentEndsSpeechOnceAndKeepsPcmForStt() {
-        vadService.initSession(SESSION_ID, false);
+        vadService.initSession(SESSION_ID, false, ROLE_THRESHOLDS);
         feed(0f);
 
         boolean first = vadService.finishSegment(SESSION_ID);
@@ -136,7 +117,7 @@ class VadServiceTest {
 
     @Test
     void speechStartRequiresTwoConsecutiveSpeechFrames() {
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
 
         assertThat(feed(0.9f).getStatus()).isEqualTo(VadStatus.NO_SPEECH);
         assertThat(feed(0.9f).getStatus()).isEqualTo(VadStatus.SPEECH_START);
@@ -144,7 +125,7 @@ class VadServiceTest {
 
     @Test
     void speechEndTrimsTailSilenceProportionally() {
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
         speakThenAccumulateSilence(6);
         assertThat(vadService.getPcmData(SESSION_ID)).hasSize(9);
 
@@ -159,7 +140,7 @@ class VadServiceTest {
     @Test
     void tailKeepLongerThanSilenceKeepsAllFrames() {
         ReflectionTestUtils.setField(vadService, "tailKeepMs", 2000);
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
         speakThenAccumulateSilence(6);
 
         rewindSilenceStart(900);
@@ -171,7 +152,7 @@ class VadServiceTest {
 
     @Test
     void trimStopsWhenPcmDataIsExhausted() {
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
         speakThenAccumulateSilence(6);
         // 计出来的待删帧数超过实际缓存帧数时只能删到空，不能越界
         ReflectionTestUtils.setField(vadState(), "silenceFrameCount", 50);
@@ -185,7 +166,7 @@ class VadServiceTest {
 
     @Test
     void longSilenceResetsGruStateAndSpeechCanStartAgain() {
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
         for (int i = 0; i < 30; i++) {
             assertThat(feed(0.1f).getStatus()).isEqualTo(VadStatus.NO_SPEECH);
         }
@@ -202,8 +183,7 @@ class VadServiceTest {
 
     @Test
     void roleWithoutThresholdsFallsBackToDefaults() {
-        when(roleService.getBO(ROLE_ID)).thenReturn(new RoleBO());
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, Thresholds.of(new RoleBO()));
 
         // 起播阈值取 RoleBO 的默认值（与库表列默认一致），低于它连喂两帧也不起播
         assertThat(feed(RoleBO.DEFAULT_VAD_SPEECH_TH - 0.05f).getStatus()).isEqualTo(VadStatus.NO_SPEECH);
@@ -212,10 +192,8 @@ class VadServiceTest {
     }
 
     @Test
-    void sessionWithoutDeviceUsesDefaultThresholds() {
-        WebSocketChatSession bare = new WebSocketChatSession(springSession);
-        when(sessionManager.getSession(SESSION_ID)).thenReturn(bare);
-        vadService.initSession(SESSION_ID);
+    void sessionWithoutARoleUsesDefaultThresholds() {
+        vadService.initSession(SESSION_ID, true, Thresholds.DEFAULTS);
 
         assertThat(feed(RoleBO.DEFAULT_VAD_SPEECH_TH - 0.05f).getStatus()).isEqualTo(VadStatus.NO_SPEECH);
         assertThat(feed(RoleBO.DEFAULT_VAD_SPEECH_TH - 0.05f).getStatus()).isEqualTo(VadStatus.NO_SPEECH);
@@ -226,7 +204,7 @@ class VadServiceTest {
     void speechReachingSegmentLimitRotatesStreamAndHandsOverSegmentPcm() {
         // 每帧 60ms，单段上限 180ms：起播帧不计，之后第三帧到点换流
         ReflectionTestUtils.setField(vadService, "segmentMs", 180);
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
         feed(0.9f);
         assertThat(feed(0.9f).getStatus()).isEqualTo(VadStatus.SPEECH_START);
         assertThat(feed(0.9f).getStatus()).isEqualTo(VadStatus.SPEECH_CONTINUE);
@@ -252,7 +230,7 @@ class VadServiceTest {
     void speechReachingTotalCeilingIsForcedToEndAndMutedUntilSilence() {
         // 总天花板 180ms：起播后第三帧到顶强制收句，单段上限远大于它不会先触发
         ReflectionTestUtils.setField(vadService, "maxSpeechMs", 180);
-        vadService.initSession(SESSION_ID);
+        vadService.initSession(SESSION_ID, true, ROLE_THRESHOLDS);
         feed(0.9f);
         assertThat(feed(0.9f).getStatus()).isEqualTo(VadStatus.SPEECH_START);
         assertThat(feed(0.9f).getStatus()).isEqualTo(VadStatus.SPEECH_CONTINUE);
@@ -277,7 +255,7 @@ class VadServiceTest {
     @Test
     void manualModeRotatesAtSegmentLimitAndStillEndsOnFinishSegment() {
         ReflectionTestUtils.setField(vadService, "segmentMs", 120);
-        vadService.initSession(SESSION_ID, false);
+        vadService.initSession(SESSION_ID, false, ROLE_THRESHOLDS);
         assertThat(feed(0f).getStatus()).isEqualTo(VadStatus.SPEECH_START);
         assertThat(feed(0f).getStatus()).isEqualTo(VadStatus.SPEECH_CONTINUE);
 
@@ -294,7 +272,7 @@ class VadServiceTest {
     @Test
     void manualModeReachingTotalCeilingEndsAndIgnoresUntilFinishSegment() {
         ReflectionTestUtils.setField(vadService, "maxSpeechMs", 120);
-        vadService.initSession(SESSION_ID, false);
+        vadService.initSession(SESSION_ID, false, ROLE_THRESHOLDS);
         assertThat(feed(0f).getStatus()).isEqualTo(VadStatus.SPEECH_START);
         assertThat(feed(0f).getStatus()).isEqualTo(VadStatus.SPEECH_CONTINUE);
 
@@ -330,13 +308,6 @@ class VadServiceTest {
     private Object vadState() {
         Map<?, ?> states = (Map<?, ?>) ReflectionTestUtils.getField(vadService, "states");
         return states.get(SESSION_ID);
-    }
-
-    private static DeviceBO device() {
-        DeviceBO device = new DeviceBO();
-        device.setDeviceId("aa:bb:cc:11:22:33");
-        device.setRoleId(ROLE_ID);
-        return device;
     }
 
     private static RoleBO role(float speechThreshold, float silenceThreshold, int silenceMs) {

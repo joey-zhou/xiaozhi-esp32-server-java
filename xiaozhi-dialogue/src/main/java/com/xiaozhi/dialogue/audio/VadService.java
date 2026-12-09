@@ -1,13 +1,9 @@
 package com.xiaozhi.dialogue.audio;
 
-import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.RoleBO;
-import com.xiaozhi.communication.common.ChatSession;
-import com.xiaozhi.communication.common.SessionManager;
 import com.xiaozhi.dialogue.audio.vad.SileroVadModel;
 import com.xiaozhi.dialogue.audio.vad.VadModel.InferenceResult;
 import com.xiaozhi.dialogue.event.TtsPlaybackCompletedEvent;
-import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.utils.AudioUtils;
 import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.OpusProcessor;
@@ -59,21 +55,24 @@ public class VadService {
     private static final VadResult RESULT_NO_SPEECH = new VadResult(VadStatus.NO_SPEECH, null);
     private static final VadResult RESULT_ERROR = new VadResult(VadStatus.ERROR, null);
 
-    /** 一次会话内使用的角色 VAD 阈值，未配置项使用 RoleBO 默认值 */
-    private record RoleThresholds(float speech, float silence, float energy, int silenceMs) {
-        private static final RoleThresholds DEFAULTS = new RoleThresholds(
+    /** 断句阈值，按角色取，由调用方在开始聆听时给出 */
+    public record Thresholds(float speech, float silence, float energy, int silenceMs) {
+        public static final Thresholds DEFAULTS = new Thresholds(
                 RoleBO.DEFAULT_VAD_SPEECH_TH, RoleBO.DEFAULT_VAD_SILENCE_TH,
                 RoleBO.DEFAULT_VAD_ENERGY_TH, RoleBO.DEFAULT_VAD_SILENCE_MS);
+
+        /** 角色没配的项用默认值 */
+        public static Thresholds of(RoleBO role) {
+            return new Thresholds(
+                    Optional.ofNullable(role.getVadSpeechTh()).orElse(RoleBO.DEFAULT_VAD_SPEECH_TH),
+                    Optional.ofNullable(role.getVadSilenceTh()).orElse(RoleBO.DEFAULT_VAD_SILENCE_TH),
+                    Optional.ofNullable(role.getVadEnergyTh()).orElse(RoleBO.DEFAULT_VAD_ENERGY_TH),
+                    Optional.ofNullable(role.getVadSilenceMs()).orElse(RoleBO.DEFAULT_VAD_SILENCE_MS));
+        }
     }
 
     @Resource
     private SileroVadModel vadModel;
-
-    @Resource
-    private RoleService roleService;
-
-    @Resource
-    private SessionManager sessionManager;
 
     @Resource
     private AecService aecService;
@@ -85,7 +84,7 @@ public class VadService {
 
     private class VadState {
         private boolean autoSegment = true;
-        private RoleThresholds thresholds = RoleThresholds.DEFAULTS;
+        private Thresholds thresholds = Thresholds.DEFAULTS;
         private boolean speaking;
         /** 静音起点（单调时钟纳秒），0 表示未在静音中 */
         private long silenceTime;
@@ -222,15 +221,11 @@ public class VadService {
         }
     }
 
-    public void initSession(String sessionId) {
-        initSession(sessionId, true);
-    }
-
     /**
      * @param autoSegment 是否由服务端 VAD 断句。manual 传 false，仍做解码与 AEC，只是不跑断句状态机
+     * @param thresholds  当前角色的阈值，帧处理直接读这份快照
      */
-    public void initSession(String sessionId, boolean autoSegment) {
-        RoleThresholds thresholds = readRoleThresholds(sessionId);
+    public void initSession(String sessionId, boolean autoSegment, Thresholds thresholds) {
         VadState state = states.computeIfAbsent(sessionId, k -> new VadState());
         synchronized (state) {
             state.reset();
@@ -239,34 +234,14 @@ public class VadService {
         }
     }
 
-    private RoleThresholds readRoleThresholds(String sessionId) {
-        ChatSession chatSession = sessionManager.getSession(sessionId);
-        DeviceBO device = chatSession != null ? chatSession.getDevice() : null;
-        if (device == null || device.getRoleId() == null) {
-            return RoleThresholds.DEFAULTS;
-        }
-        RoleBO role = roleService.getBO(device.getRoleId());
-        if (role == null) {
-            return RoleThresholds.DEFAULTS;
-        }
-        return new RoleThresholds(
-                Optional.ofNullable(role.getVadSpeechTh()).orElse(RoleBO.DEFAULT_VAD_SPEECH_TH),
-                Optional.ofNullable(role.getVadSilenceTh()).orElse(RoleBO.DEFAULT_VAD_SILENCE_TH),
-                Optional.ofNullable(role.getVadEnergyTh()).orElse(RoleBO.DEFAULT_VAD_ENERGY_TH),
-                Optional.ofNullable(role.getVadSilenceMs()).orElse(RoleBO.DEFAULT_VAD_SILENCE_MS));
-    }
-
-    /** 重新读取指定会话的角色阈值快照，供角色变更广播调用 */
-    public void refreshRoleThresholds(String sessionId) {
+    /** 角色阈值变了：换掉正在用的快照，不用等下一次开始聆听。会话未初始化 VAD 时什么都不做 */
+    public void updateThresholds(String sessionId, Thresholds thresholds) {
         VadState state = states.get(sessionId);
         if (state == null) {
             return;
         }
-        RoleThresholds thresholds = readRoleThresholds(sessionId);
         synchronized (state) {
-            if (states.get(sessionId) == state) {
-                state.thresholds = thresholds;
-            }
+            state.thresholds = thresholds;
         }
     }
 

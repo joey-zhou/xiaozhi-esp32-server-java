@@ -5,6 +5,7 @@ import com.xiaozhi.communication.domain.AudioParams;
 import com.xiaozhi.communication.domain.iot.IotDescriptor;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.ai.tool.ToolsSessionHolder;
+import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpHolder;
 import com.xiaozhi.dialogue.runtime.DialogueContext;
 import com.xiaozhi.dialogue.playback.Player;
@@ -117,6 +118,10 @@ public abstract class ChatSession {
     @Getter
     private volatile int inactiveTimeoutSeconds = RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS;
 
+    /** 当前角色的断句阈值，开始聆听时交给 VAD */
+    @Getter
+    private volatile VadService.Thresholds vadThresholds = VadService.Thresholds.DEFAULTS;
+
     /** 防止高频扫描重复触发告别语和关闭流程。 */
     private final AtomicBoolean inactivityClosing = new AtomicBoolean(false);
 
@@ -160,6 +165,7 @@ public abstract class ChatSession {
     /** 按角色的会话策略只从这里写入；默认值由读路径补好 */
     public void applyRolePolicy(RoleBO role) {
         this.inactiveTimeoutSeconds = role.getInactiveTimeoutSeconds();
+        this.vadThresholds = VadService.Thresholds.of(role);
     }
 
     public boolean tryBeginInactiveClose() {

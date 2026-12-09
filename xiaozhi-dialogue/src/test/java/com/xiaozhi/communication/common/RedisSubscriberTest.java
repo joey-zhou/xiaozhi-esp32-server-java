@@ -106,15 +106,17 @@ class RedisSubscriberTest {
         when(roleService.getBO(7)).thenReturn(role);
 
         ChatSession matched = sessionWithRole("s-1", 7);
+        VadService.Thresholds thresholds = VadService.Thresholds.of(role);
+        when(matched.getVadThresholds()).thenReturn(thresholds);
         ChatSession other = sessionWithRole("s-2", 8);
         when(sessionManager.getAllSessions()).thenReturn(List.of(matched, other));
 
         subscriber.onRoleUpdated("7");
 
         verify(personaFactory).reloadRole(matched, role);
-        verify(vadService).refreshRoleThresholds("s-1");
+        verify(vadService).updateThresholds("s-1", thresholds);
         verify(personaFactory, never()).reloadRole(eq(other), any());
-        verify(vadService, never()).refreshRoleThresholds("s-2");
+        verify(vadService, never()).updateThresholds(eq("s-2"), any());
     }
 
     @Test

@@ -148,7 +148,7 @@ class DialogueServiceLifecycleTest {
         when(vadService.finishSegment(SESSION_ID)).thenReturn(true);
         dialogueService.startListening(session);
         assertThat(session.getDeviceState()).isEqualTo(DeviceState.LISTENING);
-        verify(vadService).initSession(SESSION_ID, false);
+        verify(vadService).initSession(eq(SESSION_ID), eq(false), any());
         verify(aecService).initSession(SESSION_ID);
 
         dialogueService.stopListening(session);
@@ -177,7 +177,7 @@ class DialogueServiceLifecycleTest {
         clearInvocations(aecService);
         dialogueService.startListening(bare);
         assertThat(bare.getDeviceState()).isEqualTo(DeviceState.LISTENING);
-        verify(vadService).initSession(SESSION_ID, true);
+        verify(vadService).initSession(eq(SESSION_ID), eq(true), any());
 
         clearInvocations(aecService);
         dialogueService.detectWakeWord(bare, "小智小智");

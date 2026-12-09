@@ -167,8 +167,8 @@ public class RedisSubscriber {
     }
 
     /**
-     * 角色属性变更（如音色、VAD 阈值）：本实例用着这个角色的会话摘下 Persona、刷新 VAD 阈值快照。
-     * VAD 阈值是 initSession 时取的快照，不在这里刷新就要等下一次 listen/start 才生效。
+     * 角色属性变更（如音色、VAD 阈值）：本实例用着这个角色的会话重新应用角色策略、摘下 Persona、换掉 VAD 阈值快照。
+     * VAD 阈值是开始聆听时给的快照，不在这里换就要等下一次 listen/start 才生效。
      */
     public void onRoleUpdated(String message) {
         try {
@@ -179,7 +179,7 @@ public class RedisSubscriber {
                 DeviceBO device = session.getDevice();
                 if (device != null && roleId.equals(device.getRoleId())) {
                     personaFactory.reloadRole(session, updatedRole);
-                    vadService.refreshRoleThresholds(session.getSessionId());
+                    vadService.updateThresholds(session.getSessionId(), session.getVadThresholds());
                     count++;
                 }
             }

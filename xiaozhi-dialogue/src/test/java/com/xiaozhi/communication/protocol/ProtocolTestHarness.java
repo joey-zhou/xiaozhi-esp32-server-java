@@ -664,10 +664,8 @@ class ProtocolTestHarness {
         private final List<Long> echoTimestamps = new CopyOnWriteArrayList<>();
         private final List<byte[]> processedFrames = new CopyOnWriteArrayList<>();
 
-        @Override public void initSession(String sessionId) { initSession(sessionId, true); }
-
         @Override
-        public void initSession(String sessionId, boolean autoSegmentEnabled) {
+        public void initSession(String sessionId, boolean autoSegmentEnabled, Thresholds thresholds) {
             autoSegment.put(sessionId, autoSegmentEnabled);
             speaking.put(sessionId, false);
             pcm.put(sessionId, new CopyOnWriteArrayList<>());

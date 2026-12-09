@@ -158,7 +158,7 @@ public class DialogueService {
         String sessionId = session.getSessionId();
         session.transitionTo(DeviceState.LISTENING);
         // manual 由客户端松手断句，服务端不做自动收句
-        vadService.initSession(sessionId, session.getMode() != ListenMode.MANUAL);
+        vadService.initSession(sessionId, session.getMode() != ListenMode.MANUAL, session.getVadThresholds());
         if (aecService != null) {
             aecService.initSession(sessionId);
         }

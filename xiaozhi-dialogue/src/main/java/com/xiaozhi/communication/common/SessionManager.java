@@ -54,13 +54,10 @@ public class SessionManager {
     @Resource
     private DeviceRegistry deviceRegistry;
 
-    // 音频服务反向依赖会话注册表，这里按需取代理避免构造期成环
     @Resource
-    @Lazy
     private VadService vadService;
 
     @Resource
-    @Lazy
     private AecService aecService;
 
     @Resource
