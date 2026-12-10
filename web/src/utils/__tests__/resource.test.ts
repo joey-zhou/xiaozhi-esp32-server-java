@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { getResourceUrl } from '../resource'
+import { getResourceUrl, storedPathOf } from '../resource'
 
 describe('getResourceUrl', () => {
   afterEach(() => {
@@ -28,5 +28,12 @@ describe('getResourceUrl', () => {
     vi.stubEnv('VITE_BACKEND_URL', '')
     expect(getResourceUrl('/uploads/a.png')).toBe('/uploads/a.png')
     expect(getResourceUrl('uploads/a.png')).toBe('/uploads/a.png')
+  })
+})
+
+describe('storedPathOf', () => {
+  it('优先取相对路径，云存储无相对路径时退回访问地址', () => {
+    expect(storedPathOf({ url: 'http://x/a.png', relativePath: 'uploads/a.png' })).toBe('uploads/a.png')
+    expect(storedPathOf({ url: 'http://x/a.png' })).toBe('http://x/a.png')
   })
 })

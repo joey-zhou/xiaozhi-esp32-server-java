@@ -1,6 +1,7 @@
 /**
  * 资源 URL 处理工具
  */
+import type { FileUploadResp } from '@/types/upload'
 
 /**
  * 把后端返回的资源路径拼成可访问的 URL
@@ -36,4 +37,12 @@ export function getResourceUrl(path?: string): string | undefined {
 
   // 未配置后端地址时走相对路径
   return `/${relativePath}`
+}
+
+/**
+ * 上传结果里入库用的路径：本地存储取相对路径，不把主机名写死进库；
+ * 云存储只有签名 URL，后端入库时剥签名、下发时重签
+ */
+export function storedPathOf(uploaded: FileUploadResp): string {
+  return uploaded.relativePath || uploaded.url
 }

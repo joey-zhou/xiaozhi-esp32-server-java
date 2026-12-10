@@ -2,7 +2,9 @@ import { ref } from 'vue'
 import { message, type UploadProps } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { fileValidators } from '@/utils/fileValidators'
+import { storedPathOf } from '@/utils/resource'
 import { uploadFile } from '@/services/upload'
+import { useRequest } from './useRequest'
 
 export interface UseAvatarUploadOptions {
   /**
@@ -20,6 +22,7 @@ export interface UseAvatarUploadOptions {
  */
 export function useAvatarUpload(options: UseAvatarUploadOptions) {
   const { t } = useI18n()
+  const { execute } = useRequest()
 
   const avatarLoading = ref(false)
 
@@ -30,15 +33,12 @@ export function useAvatarUpload(options: UseAvatarUploadOptions) {
       return false
     }
 
-    avatarLoading.value = true
-    uploadFile(file, 'avatar', { fullResponse: true })
-      .then(res => options.onUploaded(res.relativePath || res.url))
-      .catch(error => {
-        message.error(`${t('common.avatarUploadFailed')}: ${error}`)
-      })
-      .finally(() => {
-        avatarLoading.value = false
-      })
+    // loading 要等 onUploaded 跑完才熄灭，它可能还要调接口把头像存下来
+    void execute(() => uploadFile(file, 'avatar'), {
+      loadingRef: avatarLoading,
+      errorText: t('common.avatarUploadFailed'),
+      onSuccess: uploaded => options.onUploaded(storedPathOf(uploaded)),
+    })
 
     // a-upload 交给这里手动处理上传，返回 false 挡掉它自己的自动上传
     return false
