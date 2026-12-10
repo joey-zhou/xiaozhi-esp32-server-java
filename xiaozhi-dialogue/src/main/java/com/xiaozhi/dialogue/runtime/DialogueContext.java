@@ -199,10 +199,6 @@ public class DialogueContext {
         return farewell.compareAndSet(true, false);
     }
 
-    public synchronized boolean isFunctionCalled() {
-        return !toolCallDetails.isEmpty();
-    }
-
     public List<ToolCallback> getToolCallbacks() {
         return toolsSessionHolder.getAllFunction();
     }

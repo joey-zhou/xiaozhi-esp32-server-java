@@ -145,10 +145,6 @@ public abstract class ChatSession {
         dialogueContext.addToolCallDetail(turnId, name, args, result);
     }
 
-    public boolean isFunctionCalled() {
-        return dialogueContext.isFunctionCalled();
-    }
-
     @Getter
     private final DeviceMcpHolder deviceMcpHolder = new DeviceMcpHolder();
 
