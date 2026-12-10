@@ -41,7 +41,8 @@ public interface PersonaListener {
      * LLM 调用出错时回调。
      * 实现类负责记录 LLM 调用失败、日志等。
      *
-     * @param error 错误信息
+     * @param conversation 出错的那段对话，日志据此带上会话标识
+     * @param error        错误信息
      */
-    void onError(Throwable error);
+    void onError(Conversation conversation, Throwable error);
 }

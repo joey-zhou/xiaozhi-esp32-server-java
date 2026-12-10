@@ -43,6 +43,7 @@ import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
+import reactor.core.scheduler.Schedulers;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -372,7 +373,10 @@ public class DialogueService {
         AtomicBoolean bargeIn = turn.bargeIn();
         Consumer<String> onPartialText = partialText -> onSttPartialText(session, partialText, bargeIn);
         SttService sttService = persona.getSttService();
-        SttResult sttResult = sttService.stream(turnSink.asFlux(), onPartialText, persona.getSttHotwords());
+        // 识别服务在自己的线程上消费音频：送帧的一方持着音频流的锁，识别服务在它上面同步调 SDK 发送，
+        // 会卡住这条连接后面的所有帧
+        SttResult sttResult = sttService.stream(turnSink.asFlux().publishOn(Schedulers.boundedElastic()),
+                onPartialText, persona.getSttHotwords());
         if (sttResult != null && isRetryable(sttResult)
                 && (segment.isRotated() || session.getAudioSinks() == turnSink)) {
             sttResult = retryWithReplay(session, segment, sttService, sttResult, onPartialText, persona.getSttHotwords());

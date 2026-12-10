@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -252,27 +253,35 @@ class DialogueServiceAudioTest {
     }
 
     @Test
-    void rotatedSegmentsMergeAndReplayFailedSegmentPcm() {
+    void rotatedSegmentsMergeAndReplayFailedSegmentPcm() throws Exception {
         List<byte[]> seg1Pcm = List.of(frame(REPLAY_SEG), frame(REPLAY_SEG));
         when(vadService.getPcmData(SESSION_ID)).thenReturn(List.of(frame((byte) 0)));
         AtomicInteger calls = new AtomicInteger();
         List<List<byte[]>> received = new CopyOnWriteArrayList<>();
+        CountDownLatch subscribed = new CountDownLatch(1);
+        List<Thread> consumers = new CopyOnWriteArrayList<>();
         Map<Byte, SttResult> script = Map.of(
                 FIRST_SEG, SttResult.failure(SttResult.FAILURE_UPSTREAM_ERROR),
                 REPLAY_SEG, SttResult.textOnly("前半段，"),
                 SECOND_SEG, SttResult.textOnly("后半段。"));
         when(sttService.stream(any(), any(), any())).thenAnswer(inv -> {
             calls.incrementAndGet();
-            List<byte[]> frames = inv.<Flux<byte[]>>getArgument(0).collectList().block(AWAIT);
+            List<byte[]> frames = inv.<Flux<byte[]>>getArgument(0)
+                    .doOnSubscribe(s -> subscribed.countDown())
+                    .doOnNext(f -> consumers.add(Thread.currentThread()))
+                    .collectList().block(AWAIT);
             received.add(frames);
             byte marker = frames != null && !frames.isEmpty() ? frames.getFirst()[0] : 0;
             return script.getOrDefault(marker, SttResult.textOnly(""));
         });
         when(vadService.processAudio(eq(SESSION_ID), any(), anyLong()))
                 .thenReturn(new VadResult(VadStatus.SPEECH_START, frame(FIRST_SEG)),
+                        new VadResult(VadStatus.SPEECH_CONTINUE, frame(FIRST_SEG)),
                         new VadResult(VadStatus.SPEECH_ROTATE, frame(SECOND_SEG), seg1Pcm),
                         new VadResult(VadStatus.SPEECH_END, frame(SECOND_SEG)));
 
+        dialogueService.processAudioData(session, frame((byte) 0));
+        assertThat(subscribed.await(AWAIT.toSeconds(), TimeUnit.SECONDS)).isTrue();
         dialogueService.processAudioData(session, frame((byte) 0));
         dialogueService.processAudioData(session, frame((byte) 0));
         dialogueService.processAudioData(session, frame((byte) 0));
@@ -280,6 +289,7 @@ class DialogueServiceAudioTest {
         ArgumentCaptor<UserMessage> msg = ArgumentCaptor.forClass(UserMessage.class);
         verify(persona, timeout(3000).times(1)).chat(msg.capture(), eq(true), anyLong(), any());
         assertThat(calls).hasValue(3);
+        assertThat(consumers).isNotEmpty().doesNotContain(Thread.currentThread());
         assertThat(msg.getValue().getText()).isEqualTo("前半段，后半段。");
         InOrder order = inOrder(player);
         order.verify(player).sendStt("前半段，");

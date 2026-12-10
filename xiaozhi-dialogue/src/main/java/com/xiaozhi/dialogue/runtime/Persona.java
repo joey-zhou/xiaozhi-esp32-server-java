@@ -230,7 +230,7 @@ public class Persona {
             }
             chatFlux = chatFlux
                 .doOnError(error -> {
-                    listener.onError(error);
+                    listener.onError(conversation, error);
                     failTurn(turn);
                 });
             // 首 token 时刻即助手消息创建时间；录音器开文件时经本轮的 ReplyTag 取它
@@ -239,7 +239,7 @@ public class Persona {
         } catch (Exception e) {
             // 取工具表、记忆装配都在订阅时同步跑，抛到这里等于本轮只剩内存里的用户消息，
             // 必须自己收尾，否则聊天记录里这一轮彻底消失
-            listener.onError(e);
+            listener.onError(conversation, e);
             // 准备期就失败时先把阶段推到生成中，failTurn 的 CAS 才生效
             turn.phase.compareAndSet(Phase.PREPARING, Phase.GENERATING);
             failTurn(turn);

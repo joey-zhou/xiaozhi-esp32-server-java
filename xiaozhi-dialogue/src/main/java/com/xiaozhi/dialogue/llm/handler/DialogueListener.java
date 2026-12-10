@@ -58,12 +58,12 @@ public class DialogueListener implements PersonaListener {
     }
 
     @Override
-    public void onError(Throwable error) {
+    public void onError(Conversation conversation, Throwable error) {
         if (error instanceof WebClientResponseException webErr) {
-            log.error("LLM调用失败 status={} body={}",
-                    webErr.getStatusCode(), webErr.getResponseBodyAsString(), error);
+            log.error("模型调用失败，状态码: {}，响应: {} - SessionId: {}",
+                    webErr.getStatusCode(), webErr.getResponseBodyAsString(), conversation.getSessionId(), error);
         } else {
-            log.error("LLM调用失败", error);
+            log.error("模型调用失败 - SessionId: {}", conversation.getSessionId(), error);
         }
     }
 }

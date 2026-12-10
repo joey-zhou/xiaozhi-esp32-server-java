@@ -286,7 +286,7 @@ class PersonaInterruptTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.error(new IllegalStateException("LLM 挂了")));
         persona.chat(new UserMessage("你好"), false);
 
-        verify(listener).onError(any());
+        verify(listener).onError(any(), any());
         ArgumentCaptor<DialogueTurn> captor = ArgumentCaptor.forClass(DialogueTurn.class);
         verify(listener).onDialogueTurn(captor.capture());
         assertThat(captor.getValue().getAssistantMessage()).isNull();

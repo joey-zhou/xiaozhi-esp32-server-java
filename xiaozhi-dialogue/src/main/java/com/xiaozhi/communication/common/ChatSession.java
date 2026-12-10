@@ -209,7 +209,7 @@ public abstract class ChatSession {
     public void completeAudioStream() {
         synchronized (audioSinkLock) {
             if (audioSinks != null) {
-                audioSinks.tryEmitComplete();
+                checkCompleted(audioSinks.tryEmitComplete());
             }
         }
     }
@@ -220,8 +220,15 @@ public abstract class ChatSession {
             Sinks.Many<byte[]> sink = this.audioSinks;
             this.audioSinks = null;
             if (sink != null) {
-                sink.tryEmitComplete();
+                checkCompleted(sink.tryEmitComplete());
             }
+        }
+    }
+
+    /** 收句信号丢了，识别就一直等不到结束；已经结束过的不算 */
+    private void checkCompleted(Sinks.EmitResult result) {
+        if (result.isFailure() && result != Sinks.EmitResult.FAIL_TERMINATED) {
+            log.warn("音频流的结束信号没发出去，结果: {} - SessionId: {}", result, sessionId);
         }
     }
 

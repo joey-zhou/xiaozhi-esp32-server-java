@@ -169,7 +169,7 @@ class PersonaLifecycleTest {
         personaWith(s1).chat(new UserMessage("讲个故事"), false);
         assertThat(s1.finished.await(3, TimeUnit.SECONDS)).isTrue();
         assertThat(s1.texts).containsExactly("抱歉，我刚刚走神了");
-        verify(listener, timeout(1000)).onError(isA(TimeoutException.class));
+        verify(listener, timeout(1000)).onError(any(), isA(TimeoutException.class));
 
         // 2. 半途停吐直接收尾不道歉
         RecordingSynthesizer s2 = new RecordingSynthesizer(session);
