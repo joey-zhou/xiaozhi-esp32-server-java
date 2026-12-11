@@ -2,6 +2,7 @@ import { shallowRef, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { shouldIgnoreRequestError, takeOverFailure } from '@/services/request'
+import type { ApiResponse } from '@/types/api'
 
 /**
  * 卡片列表管理 Composable
@@ -10,9 +11,9 @@ import { shouldIgnoreRequestError, takeOverFailure } from '@/services/request'
 
 export interface UseCardListOptions<T extends object> {
   /**
-   * 获取数据的函数
+   * 取数：直接交 service 调用，业务码由这里判；返回列表或分页结果都行
    */
-  fetchData: () => Promise<T[]>
+  fetchData: () => Promise<ApiResponse<T[] | { list?: T[] | null } | null>>
   
   /**
    * 搜索字段（支持多字段搜索）
@@ -91,8 +92,14 @@ export function useCardList<T extends object>(options: UseCardListOptions<T>) {
   const loadData = async () => {
     loading.value = true
     try {
-      const data = await options.fetchData()
-      allItems.value = data
+      const res = await options.fetchData()
+      if (res.code !== 200) {
+        message.error(res.message || t('common.loadDataFailed'))
+        options.onError?.(new Error(res.message))
+        return
+      }
+      const data = res.data
+      allItems.value = Array.isArray(data) ? data : (data?.list ?? [])
     } catch (error) {
       // 切页/组件卸载导致的请求取消不是真错误，不弹提示
       if (shouldIgnoreRequestError(error)) {

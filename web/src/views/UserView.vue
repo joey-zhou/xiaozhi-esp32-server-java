@@ -34,6 +34,7 @@ const {
 const loadingStore = useLoadingStore()
 const authRoleOptions = ref<AuthRole[]>([])
 const { execute: executeAuthRoles } = useRequest()
+const { executeAllPages: executeExportPages } = useRequest()
 
 // 查询表单
 const queryForm = reactive({
@@ -159,25 +160,14 @@ async function loadAuthRoleOptions() {
 async function handleExport() {
   loadingStore.showLoading(t('common.exporting'))
   try {
-    const allData: User[] = []
-    let pageNo = 1
-    let total = 0
-
-    do {
-      const res = await queryUsers({ ...buildQueryParams(), pageNo, pageSize: EXPORT_PAGE_SIZE })
-      if (res.code !== 200 || !res.data?.list) {
-        break
-      }
-
-      allData.push(...res.data.list)
-      total = res.data.total ?? allData.length
-
-      if (res.data.list.length < EXPORT_PAGE_SIZE) {
-        break
-      }
-      pageNo += 1
-    } while (allData.length < total)
-
+    const allData = await executeExportPages(
+      pageNo => queryUsers({ ...buildQueryParams(), pageNo, pageSize: EXPORT_PAGE_SIZE }),
+      EXPORT_PAGE_SIZE,
+      { errorText: t('common.exportFailed') },
+    )
+    if (!allData) {
+      return
+    }
     if (allData.length === 0) {
       message.warning(t('export.noData'))
       return

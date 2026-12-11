@@ -4,9 +4,9 @@
  */
 
 import { computed, ref } from 'vue'
-import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { getDisabledTools, getSystemGlobalTools } from '@/services/role'
+import { useRequest } from '@/composables/useRequest'
 import type { McpToolItem } from '@/types/mcpTool'
 
 /** 系统工具描述兜底文案 key，工具名固定，不做动态拼接 */
@@ -20,6 +20,7 @@ const SYSTEM_TOOL_DESCRIPTION_KEYS: Record<string, string> = {
 
 export function useMcpToolSelection() {
   const { t } = useI18n()
+  const { executeAll } = useRequest()
 
   // 状态
   const allMcpTools = ref<McpToolItem[]>([])
@@ -36,18 +37,19 @@ export function useMcpToolSelection() {
    * @param roleId 角色 ID，不传（新建角色）时禁用列表只取全局部分
    */
   const loadTools = async (roleId?: number) => {
+    const isEdit = typeof roleId === 'number' && roleId > 0
     mcpToolsLoading.value = true
     try {
-      const isEdit = typeof roleId === 'number' && roleId > 0
-      const [systemRes, disabledRes] = await Promise.all([
-        getSystemGlobalTools(),
-        getDisabledTools(isEdit ? roleId : 0),
-      ])
+      // 两路各自成败，取到的照常显示，失败合成一条提示
+      const { data: [systemTools, disabled] } = await executeAll([
+        () => getSystemGlobalTools(),
+        () => getDisabledTools(isEdit ? roleId : 0),
+      ] as const, { errorText: t('role.mcpLoadToolsFailed') })
 
       const tools: McpToolItem[] = []
 
-      if (systemRes.code === 200 && Array.isArray(systemRes.data)) {
-        systemRes.data.forEach((tool) => {
+      if (Array.isArray(systemTools)) {
+        systemTools.forEach((tool) => {
           if (!tool.name) return
           tools.push({
             name: tool.name,
@@ -62,9 +64,9 @@ export function useMcpToolSelection() {
 
       allMcpTools.value = tools
 
-      if (disabledRes.code === 200 && disabledRes.data) {
-        globalDisabledTools.value = disabledRes.data.globalDisabled || []
-        const roleDisabled = isEdit ? (disabledRes.data.roleDisabled || []) : []
+      if (disabled) {
+        globalDisabledTools.value = disabled.globalDisabled || []
+        const roleDisabled = isEdit ? (disabled.roleDisabled || []) : []
         selectedToolNames.value = tools
           .filter(tool => !roleDisabled.includes(tool.name) && !globalDisabledTools.value.includes(tool.name))
           .map(tool => tool.name)
@@ -72,9 +74,6 @@ export function useMcpToolSelection() {
         globalDisabledTools.value = []
         selectedToolNames.value = tools.map(tool => tool.name)
       }
-    } catch (error) {
-      console.error('加载 MCP 工具失败:', error)
-      message.error(t('role.mcpLoadToolsFailed'))
     } finally {
       mcpToolsLoading.value = false
     }

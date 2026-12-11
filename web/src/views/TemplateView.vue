@@ -222,7 +222,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PlusOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
 import type { FormInstance, TableColumnsType } from 'ant-design-vue'
@@ -324,27 +324,13 @@ const {
   fetchData,
   onTableChange,
   debouncedSearch
-} = useTable<PromptTemplate>(async ({ pageNo, pageSize }) => {
-  const res = await queryTemplates({
-    ...searchForm,
-    pageNo,
-    pageSize
-  })
+} = useTable<PromptTemplate>(({ pageNo, pageSize }) => queryTemplates({ ...searchForm, pageNo, pageSize }))
 
-  // 更新自定义分类
-  if (res.data?.list) {
-    const categories = new Set<string>()
-    res.data.list.forEach((item: PromptTemplate) => {
-      if (item.category) {
-        categories.add(item.category)
-      }
-    })
-
-    const builtinValues = BUILTIN_CATEGORIES.map(item => item.value)
-    customCategories.value = [...categories].filter(c => c !== '' && !builtinValues.includes(c))
-  }
-
-  return res
+// 当前页里用到的自定义分类补进分类下拉
+watch(dataSource, rows => {
+  const builtinValues: string[] = BUILTIN_CATEGORIES.map(item => item.value)
+  const categories = new Set(rows.map(item => item.category).filter((c): c is string => !!c && !builtinValues.includes(c)))
+  customCategories.value = [...categories]
 })
 
 const { executeOk: executeSubmit } = useRequest()

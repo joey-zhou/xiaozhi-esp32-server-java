@@ -179,6 +179,20 @@ describe('useRequest', () => {
       expect(allOk).toEqual({ ok: true, failed: [], data: ['a', 2] })
       expect(loadingMock.store.showLoading).toHaveBeenCalledTimes(1)
       expect(loadingMock.store.hideLoading).toHaveBeenCalledTimes(1)
+
+      vi.clearAllMocks()
+      const { executeAllPages } = useRequest()
+      const fetchAll = vi.fn((pageNo: number) =>
+        Promise.resolve(ok({ list: pageNo === 1 ? [1, 2] : [3], total: 3 })))
+      expect(await executeAllPages(fetchAll, 2)).toEqual([1, 2, 3])
+      expect(fetchAll).toHaveBeenCalledTimes(2)
+
+      vi.clearAllMocks()
+      const fetchBroken = vi.fn((pageNo: number) =>
+        Promise.resolve(pageNo === 1 ? ok({ list: [1, 2], total: 4 }) : fail<{ list: number[]; total: number }>('第二页取不到')))
+      expect(await executeAllPages(fetchBroken, 2, { errorText: '导出失败' })).toBeUndefined()
+      expect(message.error).toHaveBeenCalledTimes(1)
+      expect(message.error).toHaveBeenCalledWith('第二页取不到')
     })
   })
 

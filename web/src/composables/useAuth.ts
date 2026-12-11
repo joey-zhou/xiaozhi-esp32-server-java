@@ -51,6 +51,7 @@ export function useAuth() {
   const { executeFull: executeTelLogin } = useRequest()
   const { executeOk: executeRegister } = useRequest()
   const { executeOk: executeResetPassword } = useRequest()
+  const { executeOk: executeLogout } = useRequest()
 
   // 只记住用户名，密码一律不落盘
   const rememberedUsername = useStorage(STORAGE_USERNAME, '', localStorage)
@@ -189,13 +190,8 @@ export function useAuth() {
   }
 
   const logout = async () => {
-    try {
-      // 先让服务端注销 Sa-Token 会话，否则旧 token 在服务端仍然有效
-      await logoutApi()
-    } catch (error) {
-      // 服务端注销失败也要把本地登录态清干净
-      console.error('logout failed:', error)
-    }
+    // 先让服务端注销 Sa-Token 会话，否则旧 token 在服务端仍然有效；注销失败也要把本地登录态清干净
+    await executeLogout(() => logoutApi(), { showError: false, networkErrorText: null })
 
     userStore.clearUserInfo()
     userStore.clearToken()

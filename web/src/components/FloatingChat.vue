@@ -8,6 +8,7 @@ import { useAvatar } from '@/composables/useAvatar'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { resolveWsUrl } from '@/services/websocket'
 import { useScroll } from '@/composables/useScroll'
+import { useRequest } from '@/composables/useRequest'
 import { queryRoles } from '@/services/role'
 import { updateDevice } from '@/services/device'
 import { getRelativeTime } from '@/utils/date'
@@ -15,6 +16,7 @@ import type { Role } from '@/types/role'
 import RobotAvatar from '@/components/RobotAvatar.vue'
 
 const { t } = useI18n()
+const { execute, executeOk } = useRequest()
 const userStore = useUserStore()
 const { getAvatarUrl } = useAvatar()
 
@@ -63,17 +65,15 @@ const wsConfig = computed(() => ({
 
 // 获取角色列表
 const fetchRoles = async () => {
-  try {
-    // 后端默认只返回 10 条，不给分页会让角色多时选不到
-    const res = await queryRoles({ pageNo: 1, pageSize: 1000 })
-    if (res.data?.list) {
-      roleList.value = res.data.list
-      // 设置默认选中的角色（第一个默认角色或第一个角色）
-      const defaultRole = roleList.value.find(r => r.isDefault === '1')
-      selectedRoleId.value = defaultRole?.roleId || roleList.value[0]?.roleId
-    }
-  } catch (error) {
-    console.error('load roles failed:', error)
+  // 后端默认只返回 10 条，不给分页会让角色多时选不到
+  const page = await execute(() => queryRoles({ pageNo: 1, pageSize: 1000 }), {
+    errorText: t('common.loadDataFailed'),
+  })
+  if (page?.list) {
+    roleList.value = page.list
+    // 设置默认选中的角色（第一个默认角色或第一个角色）
+    const defaultRole = roleList.value.find(r => r.isDefault === '1')
+    selectedRoleId.value = defaultRole?.roleId || roleList.value[0]?.roleId
   }
 }
 
@@ -84,22 +84,14 @@ const handleRoleChange = async (roleId: number) => {
     return
   }
 
-  try {
-    // 更新虚拟设备的角色ID
-    await updateDevice({
-      deviceId: virtualDeviceId.value,
-      roleId: roleId
-    })
-
-    AMessage.success(t('chat.floating.roleChanged'))
-
-    // 如果已连接，断开连接（下次发送消息时会自动重连，使用新角色）
-    if (isConnected.value) {
-      disconnect()
-    }
-  } catch (error) {
-    AMessage.error(t('chat.floating.roleChangeFailed'))
-    console.error('switch role failed:', error)
+  const changed = await executeOk(() => updateDevice({ deviceId: virtualDeviceId.value, roleId }), {
+    showSuccess: true,
+    successText: t('chat.floating.roleChanged'),
+    errorText: t('chat.floating.roleChangeFailed'),
+  })
+  // 已连接的断开，下次发消息时按新角色重连
+  if (changed && isConnected.value) {
+    disconnect()
   }
 }
 

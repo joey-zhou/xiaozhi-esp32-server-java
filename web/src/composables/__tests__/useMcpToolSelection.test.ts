@@ -67,7 +67,7 @@ describe('useMcpToolSelection', () => {
     expect(playMusic?.description).toBe('role.systemTool.playMusic')
   })
 
-  // 两路工具是一次 Promise.all，任一路挂了整批就没有结果，只弹一条失败提示
+  // 两路各自成败，失败合成一条提示
   it('某一路挂了时工具列表为空，只弹一条提示', async () => {
     roleServiceMock.getSystemGlobalTools.mockRejectedValue(new Error('boom'))
     const selection = useMcpToolSelection()
@@ -75,7 +75,7 @@ describe('useMcpToolSelection', () => {
 
     expect(selection.allMcpTools.value).toEqual([])
     expect(message.error).toHaveBeenCalledTimes(1)
-    expect(message.error).toHaveBeenCalledWith('role.mcpLoadToolsFailed')
+    expect(message.error).toHaveBeenCalledWith(expect.objectContaining({ content: 'role.mcpLoadToolsFailed' }))
     expect(selection.mcpToolsLoading.value).toBe(false)
   })
 

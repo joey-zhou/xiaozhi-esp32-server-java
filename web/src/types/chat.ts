@@ -78,3 +78,13 @@ export interface Conversation {
 export interface ConversationQueryParams extends PageQueryParams {
   roleId?: number
 }
+
+/** 打开网页聊天会话的结果 */
+export interface ChatSessionOpened {
+  sessionId: string
+}
+
+/** 关闭网页聊天会话的结果 */
+export interface ChatSessionClosed {
+  status: string
+}

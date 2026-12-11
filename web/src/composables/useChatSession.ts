@@ -6,7 +6,8 @@
 import { ref, onBeforeUnmount } from 'vue'
 import { message as antMessage } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { openChatSession, closeChatSession, chatStream } from '@/services/chat'
+import { openChatSession, closeChatSession, closeChatSessionOnUnload, chatStream } from '@/services/chat'
+import { useRequest } from '@/composables/useRequest'
 import { queryMessages } from '@/services/message'
 import { getResourceUrl } from '@/utils/resource'
 import {
@@ -24,6 +25,7 @@ function errorText(e: unknown): string {
 
 export function useChatSession() {
   const { t } = useI18n()
+  const { execute, executeOk } = useRequest()
 
   // 会话状态
   const sessionId = ref<string>('')
@@ -52,17 +54,12 @@ export function useChatSession() {
   }
 
   async function loadConversations() {
-    loadingConversations.value = true
-    try {
-      const res = await queryConversations({ pageNo: 1, pageSize: 50 })
-      if (res.code !== 200) {
-        throw new Error(res.message)
-      }
-      conversations.value = res.data.list
-    } catch (e: unknown) {
-      antMessage.error(t('chat.loadConversationsFailed', { error: errorText(e) }))
-    } finally {
-      loadingConversations.value = false
+    const page = await execute(() => queryConversations({ pageNo: 1, pageSize: 50 }), {
+      loadingRef: loadingConversations,
+      errorText: t('chat.loadConversationsFailed'),
+    })
+    if (page) {
+      conversations.value = page.list
     }
   }
 
@@ -88,49 +85,40 @@ export function useChatSession() {
     sessionId.value = conv.sessionId
     messages.value = []
 
-    // 加载该会话的历史消息
-    try {
-      const res = await queryMessages({
-        pageNo: 1,
-        pageSize: 100,
-        sessionId: conv.sessionId,
-        messageType: 'NORMAL',
-      })
-
-      // 接口返回是倒序的(ORDER BY createTime DESC)，我们需要正序显示
-      const historyMsgs: ChatMessage[] = res.data.list.reverse().map((m: Message) => ({
-        id: ++messageIdCounter.value,
-        role: m.sender === 'user' ? 'user' : 'assistant',
-        content: m.message,
-        attachments: m.attachments?.map((a) => ({ ...a, url: getResourceUrl(a.url) ?? '' })),
-        timestamp: m.createTime ? new Date(m.createTime) : new Date(),
-      }))
-
-      messages.value = historyMsgs
-      onAfterLoad?.()
-      return true
-    } catch (e: unknown) {
-      antMessage.error(t('chat.loadMessagesFailed', { error: errorText(e) }))
+    // 加载该会话的历史消息；只取正文，工具调用的中间消息不是给人看的
+    const page = await execute(() => queryMessages({
+      pageNo: 1,
+      pageSize: 100,
+      sessionId: conv.sessionId,
+      messageType: 'NORMAL',
+    }), { errorText: t('chat.loadMessagesFailed') })
+    if (!page) {
       return false
     }
+
+    // 接口返回是倒序的(ORDER BY createTime DESC)，我们需要正序显示
+    messages.value = page.list.reverse().map((m: Message) => ({
+      id: ++messageIdCounter.value,
+      role: m.sender === 'user' ? 'user' : 'assistant',
+      content: m.message,
+      attachments: m.attachments?.map((a) => ({ ...a, url: getResourceUrl(a.url) ?? '' })),
+      timestamp: m.createTime ? new Date(m.createTime) : new Date(),
+    }))
+    onAfterLoad?.()
+    return true
   }
 
   /**
    * 重命名会话，服务端接受后直接改列表里的这一项
    */
   async function renameConversation(conv: Conversation, title: string): Promise<boolean> {
-    try {
-      const res = await renameConversationApi(conv.sessionId, title)
-      if (res.code !== 200) {
-        antMessage.error(res.message || t('common.updateFailed'))
-        return false
-      }
+    const renamed = await executeOk(() => renameConversationApi(conv.sessionId, title), {
+      errorText: t('chat.renameFailed'),
+    })
+    if (renamed) {
       conv.title = title
-      return true
-    } catch (e: unknown) {
-      antMessage.error(t('chat.renameFailed', { error: errorText(e) }))
-      return false
     }
+    return renamed
   }
 
   /**
@@ -141,14 +129,10 @@ export function useChatSession() {
       antMessage.warning(t('chat.chatInProgress'))
       return false
     }
-    try {
-      const res = await deleteConversationsApi(sessionIds)
-      if (res.code !== 200) {
-        antMessage.error(res.message || t('common.deleteFailed'))
-        return false
-      }
-    } catch (e: unknown) {
-      antMessage.error(t('chat.deleteConversationsFailed', { error: errorText(e) }))
+    const deleted = await executeOk(() => deleteConversationsApi(sessionIds), {
+      errorText: t('chat.deleteConversationsFailed'),
+    })
+    if (!deleted) {
       return false
     }
 
@@ -187,11 +171,9 @@ export function useChatSession() {
 
   async function closeActiveSessionQuietly() {
     if (activeSessionId.value) {
-      try {
-        await closeChatSession(activeSessionId.value)
-      } catch {
-        // 忽略关闭错误
-      }
+      const closing = activeSessionId.value
+      // 关不掉也不妨碍开下一个，服务端空闲回收会兜底
+      await execute(() => closeChatSession(closing), { showError: false, networkErrorText: null })
       activeSessionId.value = ''
     }
   }
@@ -215,18 +197,16 @@ export function useChatSession() {
     // 若无活跃会话，则打开一次：sessionId 已有值（浏览历史后续聊）→ 传给后端续接；否则创建新会话
     let openedNow = false
     if (!activeSessionId.value) {
-      connecting.value = true
-      try {
-        const resp = await openChatSession(roleId, sessionId.value || undefined)
-        sessionId.value = resp.sessionId
-        activeSessionId.value = resp.sessionId
-        openedNow = true
-      } catch (e: unknown) {
-        antMessage.error(t('chat.openSessionFailed', { error: errorText(e) }))
-        connecting.value = false
+      const opened = await execute(() => openChatSession(roleId, sessionId.value || undefined), {
+        loadingRef: connecting,
+        errorText: t('chat.openSessionFailed'),
+      })
+      if (!opened) {
         return { openedNow: false, success: false }
       }
-      connecting.value = false
+      sessionId.value = opened.sessionId
+      activeSessionId.value = opened.sessionId
+      openedNow = true
     }
 
     // 添加用户消息
@@ -365,21 +345,23 @@ export function useChatSession() {
     return { openedNow, success: !streamFailed }
   }
 
-  function releaseActiveSession() {
+  function releaseActiveSession(close: (sessionId: string) => void) {
     if (activeSessionId.value) {
-      closeChatSession(activeSessionId.value).catch(() => {})
+      close(activeSessionId.value)
       activeSessionId.value = ''
     }
   }
 
-  // 关标签页/刷新/前进后退时兜底释放服务端会话，仅靠 onBeforeUnmount 覆盖不到这些路径
-  window.addEventListener('pagehide', releaseActiveSession)
+  // 关标签页/刷新/前进后退时兜底释放服务端会话，仅靠 onBeforeUnmount 覆盖不到这些路径；
+  // 这时浏览器会掐掉普通请求，要走 keepalive 的那个
+  const releaseOnPagehide = () => releaseActiveSession(closeChatSessionOnUnload)
+  window.addEventListener('pagehide', releaseOnPagehide)
 
   // 组件卸载时清理
   onBeforeUnmount(() => {
-    window.removeEventListener('pagehide', releaseActiveSession)
+    window.removeEventListener('pagehide', releaseOnPagehide)
     abortCurrentStream()
-    releaseActiveSession()
+    releaseActiveSession(id => void execute(() => closeChatSession(id), { showError: false, networkErrorText: null }))
   })
 
   return {

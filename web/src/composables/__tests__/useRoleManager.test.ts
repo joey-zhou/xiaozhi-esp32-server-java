@@ -105,7 +105,7 @@ describe('useRoleManager', () => {
     serviceMock.queryConfigs.mockRejectedValueOnce(new Error('network'))
     await manager.loadSttOptions()
     expect(manager.sttOptions.value).toBe(prevStt)
-    expect(message.error).toHaveBeenCalledWith('role.loadSttFailed')
+    expect(message.error).toHaveBeenCalledWith(expect.objectContaining({ content: 'role.loadSttFailed' }))
 
     expect(manager.formatProviderName('edge')).toBe('微软Edge')
     expect(manager.formatProviderName('aliyun-nls')).toBe('阿里云NLS')

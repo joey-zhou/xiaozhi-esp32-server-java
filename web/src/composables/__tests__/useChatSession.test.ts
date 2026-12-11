@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const chatMock = vi.hoisted(() => ({
   openChatSession: vi.fn(),
   closeChatSession: vi.fn(),
+  closeChatSessionOnUnload: vi.fn(),
   chatStream: vi.fn(),
 }))
 const messageServiceMock = vi.hoisted(() => ({ queryMessages: vi.fn() }))
@@ -20,7 +21,11 @@ const antMessageMock = vi.hoisted(() => ({
   info: vi.fn(),
 }))
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+// t 不展开参数，断言只看 key；createI18n 要给，useRequest 经 store/loading 会拉进 locales
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string) => key }),
+  createI18n: () => ({ global: { t: (key: string) => key, locale: { value: 'zh-CN' }, setLocaleMessage: vi.fn() } }),
+}))
 vi.mock('ant-design-vue', () => ({ message: antMessageMock }))
 vi.mock('@/services/chat', () => chatMock)
 vi.mock('@/services/message', () => messageServiceMock)
@@ -76,8 +81,8 @@ function stubRaf() {
 describe('useChatSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    chatMock.openChatSession.mockResolvedValue({ sessionId: 's-1' })
-    chatMock.closeChatSession.mockResolvedValue({ status: 'ok' })
+    chatMock.openChatSession.mockResolvedValue({ code: 200, message: '', data: { sessionId: 's-1' } })
+    chatMock.closeChatSession.mockResolvedValue({ code: 200, message: '', data: { status: 'ok' } })
   })
 
   afterEach(() => {
@@ -109,10 +114,10 @@ describe('useChatSession', () => {
     expect((await session.sendMessage('停', 1)).success).toBe(true)
     expect(session.messages.value[5]?.content).toBe('半截')
 
-    chatMock.openChatSession.mockRejectedValueOnce(new Error('nope'))
+    chatMock.openChatSession.mockResolvedValueOnce({ code: 403, message: '无权使用该角色', data: null })
     const denied = mountSession()
     expect(await denied.sendMessage('hi', 1)).toEqual({ openedNow: false, success: false })
-    expect(antMessageMock.error).toHaveBeenCalledWith('chat.openSessionFailed')
+    expect(antMessageMock.error).toHaveBeenCalledWith('无权使用该角色')
     expect(denied.connecting.value).toBe(false)
   })
 
@@ -135,14 +140,16 @@ describe('useChatSession', () => {
     await pending
 
     window.dispatchEvent(new Event('pagehide'))
-    expect(chatMock.closeChatSession).toHaveBeenCalledWith('s-1')
+    // 关页时普通请求会被浏览器掐掉，走 keepalive 的那个
+    expect(chatMock.closeChatSessionOnUnload).toHaveBeenCalledWith('s-1')
+    expect(chatMock.closeChatSession).not.toHaveBeenCalled()
     expect(session.activeSessionId.value).toBe('')
 
     wrappers.forEach((w) => w.unmount())
     wrappers = []
-    chatMock.closeChatSession.mockClear()
+    chatMock.closeChatSessionOnUnload.mockClear()
     window.dispatchEvent(new Event('pagehide'))
-    expect(chatMock.closeChatSession).not.toHaveBeenCalled()
+    expect(chatMock.closeChatSessionOnUnload).not.toHaveBeenCalled()
   })
 
   it('历史会话加载与管理：按时间还原附件，支持重命名，删除当前会话清空视图且拒删时保留列表', async () => {

@@ -4,15 +4,14 @@
  */
 
 import { ref } from 'vue'
-import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { queryConfigs } from '@/services/config'
 import { queryAgents } from '@/services/agent'
 import { querySherpaVoices, queryLocalStt } from '@/services/role'
+import { useRequest } from '@/composables/useRequest'
 import type { ModelOption, VoiceOption, SttOption, VoiceProvider } from '@/types/role'
 import type { Config } from '@/types/config'
 import type { Agent } from '@/types/agent'
-import type { PageResponse } from '@/types/api'
 
 /**
  * 音色提供商总表：静态清单路径、下拉显示名、标签色
@@ -100,21 +99,12 @@ function loadVoiceJson(provider: VoiceProvider): Promise<VoiceOption[]> {
   return task
 }
 
-/** 取分页结果里的 list：请求失败或非 200 一律当空列表，不让一个来源挂掉整个下拉 */
-function settledList<T>(result: PromiseSettledResult<PageResponse<T>>, source: string): T[] {
-  if (result.status === 'rejected') {
-    console.error(`加载${source}列表失败:`, result.reason)
-    return []
-  }
-  if (result.value.code !== 200) {
-    console.error(`加载${source}列表失败:`, result.value.message)
-    return []
-  }
-  return result.value.data?.list ?? []
-}
+/** 取不到也不打扰用户的附属数据 */
+const QUIETLY = { showError: false, networkErrorText: null } as const
 
 export function useRoleManager() {
   const { t } = useI18n()
+  const { execute, executeAll } = useRequest()
 
   // 加载状态
   const modelLoading = ref(false)
@@ -141,22 +131,21 @@ export function useRoleManager() {
   async function loadAllModels() {
     modelLoading.value = true
     try {
-      const [llmResults, agentResults] = await Promise.all([
-        Promise.allSettled([queryConfigs({ configType: 'llm', pageNo: 1, pageSize: 1000 })]),
-        Promise.allSettled(
-          AGENT_PROVIDERS.map(({ provider }) => queryAgents({ provider, pageNo: 1, pageSize: 1000 }))
-        ),
-      ])
-
       // 部分来源失败时照常展示已拿到的模型，只补一条提示
-      const anyFailed = [llmResults[0]!, ...agentResults].some(
-        result => result.status === 'rejected' || result.value.code !== 200
-      )
+      const [{ data: [llmPage] }, { data: agentPages }] = await Promise.all([
+        executeAll([() => queryConfigs({ configType: 'llm', pageNo: 1, pageSize: 1000 })] as const, {
+          errorText: t('role.loadModelFailed'),
+        }),
+        executeAll(AGENT_PROVIDERS.map(({ provider }) => () => queryAgents({ provider, pageNo: 1, pageSize: 1000 })), {
+          errorText: t('role.loadModelFailed'),
+        }),
+      ])
 
       const models: ModelOption[] = []
 
       // 处理LLM配置（只加载对话模型）
-      settledList(llmResults[0]!, 'llm').forEach((config: Config) => {
+      const llmConfigs: Config[] = llmPage?.list ?? []
+      llmConfigs.forEach((config) => {
         if (config.modelType !== 'chat') return
         models.push({
           label: config.configName,
@@ -171,7 +160,7 @@ export function useRoleManager() {
 
       // 处理各家智能体
       AGENT_PROVIDERS.forEach(({ provider, label }, index) => {
-        settledList(agentResults[index]!, provider).forEach((agent: Agent) => {
+        (agentPages[index]?.list ?? []).forEach((agent: Agent) => {
           models.push({
             label: t('role.agentOptionLabel', { name: agent.agentName, provider: label }),
             value: agent.configId,
@@ -185,12 +174,6 @@ export function useRoleManager() {
       })
 
       allModels.value = models
-      if (anyFailed) {
-        message.error(t('role.loadModelFailed'))
-      }
-    } catch (error) {
-      console.error('加载模型列表失败:', error)
-      message.error(t('role.loadModelFailed'))
     } finally {
       modelLoading.value = false
     }
@@ -203,10 +186,17 @@ export function useRoleManager() {
   async function loadAllVoices() {
     voiceLoading.value = true
     try {
-      // 1. 加载TTS配置。不走 useRequest.execute：没配 TTS（非200）要静默退化成空列表继续往下拼音色，
-      // 而请求本身挂了（throw）要中断并保留上一次的清单，execute 会把这两条路都变成返回 undefined
-      const ttsRes = await queryConfigs({ configType: 'tts', pageNo: 1, pageSize: 1000 })
-      const ttsConfigs: Config[] = ttsRes.code === 200 ? (ttsRes.data?.list ?? []) : []
+      // 1. 加载TTS配置：业务码失败（没配 TTS）静默退化成空列表继续往下拼音色；
+      // 请求本身挂了就中断，保留上一次的清单
+      let degraded = false
+      const ttsPage = await execute(() => queryConfigs({ configType: 'tts', pageNo: 1, pageSize: 1000 }), {
+        onFailure: () => (degraded = true),
+        networkErrorText: t('role.loadVoiceFailed'),
+      })
+      if (!ttsPage && !degraded) {
+        return
+      }
+      const ttsConfigs: Config[] = ttsPage?.list ?? []
       const configOf = (provider: string) => ttsConfigs.find(c => c.provider === provider)
 
       // 2. 并行加载需要的语音JSON文件和 sherpa-onnx 动态音色
@@ -216,7 +206,7 @@ export function useRoleManager() {
       const sherpaConfig = configOf('sherpa-onnx')
       const [jsonVoices, sherpaRes] = await Promise.all([
         Promise.all(jsonProviders.map(async provider => ({ provider, list: await loadVoiceJson(provider) }))),
-        sherpaConfig ? querySherpaVoices().catch(() => ({ data: [] })) : Promise.resolve({ data: [] })
+        sherpaConfig ? execute(() => querySherpaVoices(), QUIETLY) : Promise.resolve(undefined)
       ])
 
       // 3. 合并所有语音，并关联TTS配置
@@ -230,7 +220,7 @@ export function useRoleManager() {
 
       // sherpa-onnx 动态音色
       if (sherpaConfig) {
-        const items = (sherpaRes as { data?: Record<string, string>[] }).data ?? []
+        const items = (sherpaRes ?? []) as Record<string, string>[]
         items.forEach((item: Record<string, string>) => {
           voices.push({
             label: item.label,
@@ -244,9 +234,6 @@ export function useRoleManager() {
       }
 
       allVoices.value = voices
-    } catch (error) {
-      console.error('加载语音列表失败:', error)
-      message.error(t('role.loadVoiceFailed'))
     } finally {
       voiceLoading.value = false
     }
@@ -258,13 +245,20 @@ export function useRoleManager() {
   async function loadSttOptions() {
     sttLoading.value = true
     try {
-      // 同 loadAllVoices：没配 STT 时静默只留本地识别，请求挂了要中断并保留上一次的清单，不能用 useRequest.execute
-      const [res, localRes] = await Promise.all([
-        queryConfigs({ configType: 'stt', pageNo: 1, pageSize: 1000 }),
+      // 同 loadAllVoices：没配 STT 时静默只留本地识别，请求挂了要中断并保留上一次的清单
+      let degraded = false
+      const [page, local] = await Promise.all([
+        execute(() => queryConfigs({ configType: 'stt', pageNo: 1, pageSize: 1000 }), {
+          onFailure: () => (degraded = true),
+          networkErrorText: t('role.loadSttFailed'),
+        }),
         // 本地模型状态取不到时按"未安装"显示，不影响第三方清单
-        queryLocalStt().catch(() => null),
+        execute(() => queryLocalStt(), QUIETLY),
       ])
-      const localProvider = localRes?.code === 200 ? localRes.data?.provider : null
+      if (!page && !degraded) {
+        return
+      }
+      const localProvider = local?.provider ?? null
       localSttAvailable.value = !!localProvider
       localSttLabel.value = localSttLabelOf(localProvider)
       const options: SttOption[] = []
@@ -276,8 +270,8 @@ export function useRoleManager() {
         })
       }
 
-      if (res.code === 200 && res.data?.list) {
-        res.data.list.forEach((config: Config) => {
+      if (page?.list) {
+        page.list.forEach((config: Config) => {
           options.push({
             label: config.configName,
             value: Number(config.configId),
@@ -288,9 +282,6 @@ export function useRoleManager() {
       }
 
       sttOptions.value = options
-    } catch (error) {
-      console.error('加载语音识别配置失败:', error)
-      message.error(t('role.loadSttFailed'))
     } finally {
       sttLoading.value = false
     }

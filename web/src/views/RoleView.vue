@@ -178,6 +178,7 @@ const selectedProvider = ref<string>('')
 const { executeOk: executeDeleteRole } = useRequest()
 const { executeOk: executeSetDefaultRole } = useRequest()
 const { executeFull: executeSaveRole } = useRequest()
+const { executeOk: executeSaveTools } = useRequest()
 
 // 折叠面板展开状态
 const modelAdvancedVisible = ref<string[]>([])
@@ -392,13 +393,11 @@ const handleSubmit = async () => {
     const savedRoleId = editingRoleId.value ?? data?.roleId
 
     // 2. 保存工具选择（使用 exclude 方式）
+    // 工具选择没存上不挡角色保存的结果，失败单独提示
     if (savedRoleId && allMcpTools.value.length > 0) {
-      try {
-        await updateToolsStatus(savedRoleId, buildExcludeTools())
-      } catch (error) {
-        console.error('保存工具选择失败:', error)
-        message.warning(t('role.mcpSaveFailed'))
-      }
+      await executeSaveTools(() => updateToolsStatus(savedRoleId, buildExcludeTools()), {
+        errorText: t('role.mcpSaveFailed'),
+      })
     }
 
     message.success(editingRoleId.value ? t('role.updateRoleSuccess') : t('role.createRoleSuccess'))

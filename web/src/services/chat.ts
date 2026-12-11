@@ -2,39 +2,25 @@ import { API_BASE_URL, handleAuthExpired, http } from './request'
 import api from './api'
 import { CHAT_STREAM_IDLE_TIMEOUT_MS } from '@/constants/api'
 import { useUserStore } from '@/store/user'
-import type { ChatAttachment, ChatToken } from '@/types/chat'
+import type { ChatAttachment, ChatSessionClosed, ChatSessionOpened, ChatToken } from '@/types/chat'
 
 export type { ChatToken }
-
-export interface ChatSessionOpened {
-  sessionId: string
-}
-
-export interface ChatSessionClosed {
-  status: string
-}
 
 /**
  * 开启 Web 聊天会话。
  * 不传 sessionId 时创建新会话；传入已有 sessionId 时尝试续接（后端会校验归属）。
  */
-export function openChatSession(roleId: number, sessionId?: string): Promise<ChatSessionOpened> {
-  return http
-    .post<ChatSessionOpened>(api.chat.open, null, {
-      params: sessionId ? { roleId, sessionId } : { roleId },
-    })
-    .then((resp) => resp.data)
+export function openChatSession(roleId: number, sessionId?: string) {
+  return http.post<ChatSessionOpened>(api.chat.open, null, {
+    params: sessionId ? { roleId, sessionId } : { roleId },
+  })
 }
 
 /**
  * 关闭 Web 聊天会话
  */
-export function closeChatSession(sessionId: string): Promise<ChatSessionClosed> {
-  return http
-    .post<ChatSessionClosed>(api.chat.close, null, {
-      params: { sessionId },
-    })
-    .then((resp) => resp.data)
+export function closeChatSession(sessionId: string) {
+  return http.post<ChatSessionClosed>(api.chat.close, null, { params: { sessionId } })
 }
 
 /**

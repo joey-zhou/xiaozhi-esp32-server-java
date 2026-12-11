@@ -7,7 +7,7 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useLoadingStore } from '@/store/loading'
 import { shouldIgnoreRequestError, takeOverFailure } from '@/services/request'
-import type { ApiResponse } from '@/types/api'
+import type { ApiResponse, PageData } from '@/types/api'
 
 export interface RequestOptions<T = unknown> {
   /** 是否显示全局 loading 遮罩 */
@@ -250,6 +250,29 @@ export function useRequest() {
   }
 
   /**
+   * 分页接口拉全量（导出这类）：逐页取到取完或取够 total；任一页失败就整体按失败处理，只提示一次
+   * @returns 全部行，失败返回 undefined
+   */
+  const executeAllPages = async <T>(
+    fetchPage: (pageNo: number) => Promise<ApiResponse<PageData<T>>>,
+    pageSize: number,
+    options: RequestOptions<PageData<T>> = {}
+  ): Promise<T[] | undefined> => {
+    const rows: T[] = []
+    for (let pageNo = 1; ; pageNo++) {
+      const { ok, data } = await run(() => fetchPage(pageNo), options)
+      if (!ok) {
+        return undefined
+      }
+      const list = data?.list ?? []
+      rows.push(...list)
+      if (list.length < pageSize || rows.length >= (data?.total ?? rows.length)) {
+        return rows
+      }
+    }
+  }
+
+  /**
    * 创建防抖请求函数：连续调用只发最后一次，参数透传给 requestFn
    * 返回的函数带 cancel()，所在作用域销毁时也会自动取消
    */
@@ -294,6 +317,7 @@ export function useRequest() {
     executeOk,
     executeFull,
     executeAll,
+    executeAllPages,
     createDebouncedRequest,
   }
 }
