@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
+import { authStateOf, resolveAuthNavigation } from '@/router/authNavigation'
 import type { MenuItem, MenuMeta } from '@/types/menu'
 
 /**
@@ -107,6 +108,12 @@ export function useMenu() {
     return [route.path]
   })
 
+  /** 菜单项能不能进，和路由守卫同一份判定 */
+  function canEnter(item: MenuItem): boolean {
+    const target = { path: item.path, fullPath: item.path, meta: item.meta }
+    return resolveAuthNavigation(target, authStateOf(userStore)).action === 'allow'
+  }
+
   /**
    * 根据权限过滤菜单
    */
@@ -122,13 +129,7 @@ export function useMenu() {
         return result
       }
 
-      if (item.meta.isAdmin && !userStore.isAdmin) {
-        return result
-      }
-      if (item.meta.permission && !userStore.hasPermission(item.meta.permission)) {
-        return result
-      }
-      if (item.meta.permissions?.length && !userStore.hasAnyPermission(item.meta.permissions)) {
+      if (!canEnter(item)) {
         return result
       }
 

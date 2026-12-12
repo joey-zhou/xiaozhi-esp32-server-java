@@ -3,7 +3,7 @@ import type { RouteLocationNormalized, Router } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { useUserStore } from '@/store/user'
 import { ROUTES, defaultRouteFor } from '@/router/routes'
-import { resolveAuthNavigation } from '@/router/authNavigation'
+import { authStateOf, resolveAuthNavigation } from '@/router/authNavigation'
 import { cancelPendingRequests, isRequestCanceledError } from '@/services/request'
 import { checkToken } from '@/services/user'
 import { i18n } from '@/locales'
@@ -72,19 +72,11 @@ export function setupRouterGuards(router: Router) {
     applyDocumentTitle(to)
 
     const userStore = useUserStore()
-    const hasToken = !!userStore.token
+    const authState = authStateOf(userStore)
 
     // 权限判断统一走 resolveAuthNavigation，登录后落地页计算（useAuth）与这里共用同一份逻辑，
     // 避免两处各写一份、后续改一处漏改一处导致放行结果不一致
-    const decision = resolveAuthNavigation(
-      { path: to.path, fullPath: to.fullPath, meta: to.meta },
-      {
-        hasToken,
-        isAdmin: userStore.isAdmin,
-        hasPermission: userStore.hasPermission,
-        hasAnyPermission: userStore.hasAnyPermission,
-      },
-    )
+    const decision = resolveAuthNavigation({ path: to.path, fullPath: to.fullPath, meta: to.meta }, authState)
 
     if (decision.action === 'redirect') {
       if (decision.reason === 'forbidden') {
@@ -95,7 +87,7 @@ export function setupRouterGuards(router: Router) {
       return
     }
 
-    if (!hasToken) {
+    if (!authState.hasToken) {
       // 未登录但命中白名单（登录/注册/找回密码），直接放行
       next()
       return

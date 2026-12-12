@@ -7,16 +7,26 @@ const routerMock = vi.hoisted(() => ({
   currentRoute: { value: { query: {} as Record<string, string> } },
 }))
 
-const userStoreMock = vi.hoisted(() => ({
-  setUserInfo: vi.fn(),
-  setPermissions: vi.fn(),
-  setAuthRole: vi.fn(),
-  setToken: vi.fn(),
-  clearUserInfo: vi.fn(),
-  clearToken: vi.fn(),
-  hasPermission: vi.fn(() => false),
-  hasAnyPermission: vi.fn(() => false),
-}))
+/** 照 store 的语义：写入用户信息后 isAdmin 跟着变，落地页据此计算 */
+const userStoreMock = vi.hoisted(() => {
+  const store = {
+    isAdmin: false,
+    token: '',
+    setUserInfo: vi.fn((user: { isAdmin?: string } | null) => {
+      store.isAdmin = user?.isAdmin === '1'
+    }),
+    setPermissions: vi.fn(),
+    setAuthRole: vi.fn(),
+    setToken: vi.fn((token: string) => {
+      store.token = token
+    }),
+    clearUserInfo: vi.fn(),
+    clearToken: vi.fn(),
+    hasPermission: vi.fn(() => false),
+    hasAnyPermission: vi.fn(() => false),
+  }
+  return store
+})
 
 const userApiMock = vi.hoisted(() => ({
   login: vi.fn(),

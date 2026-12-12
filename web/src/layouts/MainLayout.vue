@@ -1,28 +1,21 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useUserStore } from '@/store/user'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 import AppFooter from './AppFooter.vue'
-import { ROUTES } from '@/router/routes'
 import FloatingChat from '@/components/FloatingChat.vue'
 
-const router = useRouter()
 const route = useRoute()
 
 // 悬浮聊天是给非对话页准备的快捷入口，对话页本身已有完整会话界面，再浮一个是重复
 const showFloatingChat = computed(() => route.name !== 'chat')
-const userStore = useUserStore()
 
 // 侧边栏宽度控制。宽度由折叠态推导，手动点折叠按钮时占位块才会跟着变
 const SIDEBAR_WIDTH = 200
 const SIDEBAR_COLLAPSED_WIDTH = 80
 const isCollapsed = ref(false)
 const sidebarWidth = computed(() => (isCollapsed.value ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH))
-
-// 用户信息
-const userInfo = computed(() => userStore.userInfo)
 
 // 供内容区固定定位元素避开侧边栏
 const contentOffset = computed(() => `${sidebarWidth.value}px`)
@@ -33,13 +26,6 @@ const contentOffset = computed(() => `${sidebarWidth.value}px`)
 function handleBreakpoint(broken: boolean) {
   isCollapsed.value = broken
 }
-
-onMounted(() => {
-  // 检查登录状态
-  if (!userInfo.value) {
-    router.push(ROUTES.LOGIN)
-  }
-})
 </script>
 
 <template>

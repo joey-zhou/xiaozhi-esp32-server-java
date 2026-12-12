@@ -19,6 +19,21 @@ export interface AuthNavigationState {
   hasAnyPermission: (permissionKeys: string[]) => boolean
 }
 
+/** 从 user store 取当前登录与权限状态，守卫、登录落地页、菜单三处共用 */
+export function authStateOf(userStore: {
+  token: string | null | undefined
+  isAdmin: boolean
+  hasPermission: (permissionKey: string) => boolean
+  hasAnyPermission: (permissionKeys: string[]) => boolean
+}): AuthNavigationState {
+  return {
+    hasToken: !!userStore.token,
+    isAdmin: userStore.isAdmin,
+    hasPermission: userStore.hasPermission,
+    hasAnyPermission: userStore.hasAnyPermission,
+  }
+}
+
 export type AuthNavigationDecision =
   | { action: 'allow' }
   | { action: 'redirect'; to: string; reason: 'unauthenticated' | 'forbidden' }
