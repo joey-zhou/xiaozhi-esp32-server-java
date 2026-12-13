@@ -330,7 +330,6 @@ export default {
     sendStage: '播放',
     refreshMessageQueue: '刷新消息队列',
     emptyMessageQueue: '当前没有待处理消息',
-    deviceCannotSendMessage: '当前设备无法发送消息',
     messageSent: '消息发送请求已提交',
     sendMessageFailed: '发送消息失败',
     pausedPlay: '已暂停播放',

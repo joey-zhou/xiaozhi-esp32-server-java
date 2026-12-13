@@ -1,7 +1,6 @@
 import { shallowRef, computed } from 'vue'
-import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { shouldIgnoreRequestError, takeOverFailure } from '@/services/request'
+import { useRequest } from '@/composables/useRequest'
 import type { ApiResponse } from '@/types/api'
 
 /**
@@ -11,7 +10,7 @@ import type { ApiResponse } from '@/types/api'
 
 export interface UseCardListOptions<T extends object> {
   /**
-   * 取数：直接交 service 调用，业务码由这里判；返回列表或分页结果都行
+   * 取数：直接交 service 调用，业务码由执行器判；返回列表或分页结果都行
    */
   fetchData: () => Promise<ApiResponse<T[] | { list?: T[] | null } | null>>
   
@@ -24,20 +23,12 @@ export interface UseCardListOptions<T extends object> {
    * 默认骨架屏数量
    */
   defaultSkeletonCount?: number
-  
-  /**
-   * 是否在初始化时自动加载数据
-   */
-  immediate?: boolean
-  
-  /**
-   * 错误处理
-   */
-  onError?: (error: Error) => void
 }
 
+/** 构造时不取数，由页面在 onMounted 里调 loadData */
 export function useCardList<T extends object>(options: UseCardListOptions<T>) {
   const { t } = useI18n()
+  const { executeFull } = useRequest()
   
   // 加载状态
   const loading = shallowRef(false)
@@ -90,42 +81,13 @@ export function useCardList<T extends object>(options: UseCardListOptions<T>) {
    * 加载数据
    */
   const loadData = async () => {
-    loading.value = true
-    try {
-      const res = await options.fetchData()
-      if (res.code !== 200) {
-        message.error(res.message || t('common.loadDataFailed'))
-        options.onError?.(new Error(res.message))
-        return
-      }
-      const data = res.data
+    const { ok, data } = await executeFull(() => options.fetchData(), {
+      loadingRef: loading,
+      errorText: t('common.loadDataFailed'),
+    })
+    if (ok) {
       allItems.value = Array.isArray(data) ? data : (data?.list ?? [])
-    } catch (error) {
-      // 切页/组件卸载导致的请求取消不是真错误，不弹提示
-      if (shouldIgnoreRequestError(error)) {
-        if (error instanceof Error) {
-          options.onError?.(error)
-        }
-        return
-      }
-      console.error('加载数据失败:', error)
-      // 后端写给用户的原文照原样给；传输层错误的 message 是 axios 的英文原文，换成本地化文案
-      const errorMessage = takeOverFailure(error)?.message ?? t('common.loadDataFailed')
-      // 传输层错误由 request.ts 的拦截器统一弹提示，这里用同一个 key 覆盖，不叠第二条
-      message.error({ content: errorMessage, key: 'request-error' })
-
-      // 触发错误回调
-      if (error instanceof Error) {
-        options.onError?.(error)
-      }
-    } finally {
-      loading.value = false
     }
-  }
-  
-  // 如果设置了立即加载，则自动加载数据
-  if (options.immediate !== false) {
-    loadData()
   }
 
   return {

@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 import AppFooter from './AppFooter.vue'
-import FloatingChat from '@/components/FloatingChat.vue'
+import FloatingChat from '@/components/chat/FloatingChat.vue'
 
 const route = useRoute()
 

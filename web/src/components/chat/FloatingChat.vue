@@ -352,9 +352,6 @@ const connectionStatusDot = computed(() => {
                     <span v-if="message.emotion" class="message-emotion">{{ emotionEmoji(message.emotion) }}</span>
                     <div class="message-text">{{ message.content }}</div>
                   </div>
-                  <div v-if="message.isLoading" class="loading-indicator">
-                    <a-spin size="small" />
-                  </div>
                 </div>
               </div>
             </div>
@@ -701,14 +698,6 @@ const connectionStatusDot = computed(() => {
 .message-text {
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-.loading-indicator {
-  align-self: flex-start;
-}
-
-.user-message .loading-indicator {
-  align-self: flex-end;
 }
 
 // 输入区域

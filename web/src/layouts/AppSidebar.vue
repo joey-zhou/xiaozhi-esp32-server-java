@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useMenu } from '@/composables/useMenu'
-import { resolveMenuIcon } from './menuIcons'
+import { resolveMenuIcon } from '@/utils/menuIcons'
 
 const { t } = useI18n()
 

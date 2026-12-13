@@ -45,19 +45,6 @@ export interface WebSocketMessage {
   [key: string]: unknown
 }
 
-export interface ChatMessage {
-  id: string
-  content: string
-  type: 'text' | 'audio' | 'stt' | 'tts' | 'system'
-  isUser: boolean
-  timestamp: Date
-  isLoading?: boolean
-  duration?: string
-  audioData?: ArrayBuffer | Blob
-  /** 服务端下发的情绪标签，随本句 AI 回复一起展示 */
-  emotion?: string
-}
-
 /**
  * 连接状态码。这里刻意不放中文文案：
  * 状态既要显示给用户，也参与 connectToServer 的成败判定与 stopAutoReconnect 的分支，
@@ -121,12 +108,6 @@ const CONNECT_TIMEOUT = 5000
 let heartbeatTimer: number | null = null
 const HEARTBEAT_INTERVAL = 30000
 
-// 打字机效果相关
-let typewriterTimer: number | null = null
-let typewriterQueue: string[] = [] // 待打字的文本队列
-let isTyping = false // 是否正在打字
-const TYPING_SPEED = 50 // 每个字的显示间隔（毫秒）
-
 // 连接状态
 const connectionStatus: ConnectionStatus = {
   isConnected: false,
@@ -135,16 +116,6 @@ const connectionStatus: ConnectionStatus = {
   connectionTime: null,
   sessionId: null
 }
-
-import { reactive } from 'vue'
-
-// 消息列表 - 使用响应式数组
-export const messages: ChatMessage[] = reactive([])
-
-// 当前正在构建的AI回复消息
-let currentAIMessage: ChatMessage | null = null
-// 情绪消息早于 sentence_start 到达，先暂存，等消息创建时再挂上去
-let pendingEmotion: string | null = null
 
 // 回调函数
 type MessageHandler = (data: WebSocketMessage) => void
@@ -233,42 +204,6 @@ export function setLogLevel(level: LogLevel): boolean {
     return true
   }
   return false
-}
-
-// =============================
-// 消息管理
-// =============================
-
-export function addMessage(message: Partial<ChatMessage>): ChatMessage | null {
-  if (!message.content) return null
-
-  const newMessage: ChatMessage = {
-    id: message.id || `msg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-    content: String(message.content).trim(),
-    type: message.type || 'text',
-    isUser: !!message.isUser,
-    timestamp: message.timestamp || new Date(),
-    isLoading: !!message.isLoading
-  }
-
-  messages.push(newMessage)
-
-  log(
-    `添加${newMessage.isUser ? '用户' : 'AI'}消息: ${newMessage.content.substring(0, 50)}${
-      newMessage.content.length > 50 ? '...' : ''
-    }`,
-    'debug'
-  )
-
-  return newMessage
-}
-
-export function clearMessages(): boolean {
-  messages.splice(0, messages.length)
-  currentAIMessage = null // 重置当前AI消息
-  pendingEmotion = null
-  log('清空所有消息', 'info')
-  return true
 }
 
 // =============================
@@ -576,26 +511,7 @@ function handleWebSocketMessage(event: MessageEvent): void {
       notifyStatusChange()
     }
 
-    // 根据消息类型处理
-    switch (data.type) {
-      case 'stt':
-        handleSTTMessage(data)
-        break
-      case 'tts':
-        handleTTSMessage(data)
-        break
-      case 'llm':
-        handleEmotionMessage(data)
-        break
-      case 'iot':
-        // 网页端没有可控 IoT 设备，指令消息直接忽略
-        log('忽略 iot 指令消息', 'debug')
-        break
-      default:
-        log(`收到未处理类型的消息: ${data.type}`, 'debug')
-    }
-
-    // 调用所有注册的消息处理函数
+    // 报文的含义由注册方解释：消息列表与打字机在 useWebSocket，这里只管分发
     messageHandlers.forEach(handler => {
       try {
         handler(data)
@@ -605,144 +521,6 @@ function handleWebSocketMessage(event: MessageEvent): void {
     })
   } catch (error) {
     log(`处理WebSocket消息出错: ${error}`, 'error')
-  }
-}
-
-// 处理STT消息（语音识别）
-function handleSTTMessage(data: WebSocketMessage): void {
-  if (data.text) {
-    addMessage({
-      content: data.text,
-      type: 'stt',
-      isUser: true
-    })
-    log(`语音识别结果: ${data.text}`, 'info')
-  }
-}
-
-// 处理情绪消息（每句 TTS 前下发一条）
-function handleEmotionMessage(data: WebSocketMessage): void {
-  if (!data.emotion) return
-  if (currentAIMessage) {
-    currentAIMessage.emotion = data.emotion
-  } else {
-    pendingEmotion = data.emotion
-  }
-}
-
-// 打字机效果：逐字显示文本
-function startTypewriter(text: string): void {
-  // 将文本添加到队列
-  typewriterQueue.push(text)
-  
-  // 如果没有在打字，启动打字机
-  if (!isTyping) {
-    processTypewriterQueue()
-  }
-}
-
-// 处理打字机队列
-function processTypewriterQueue(): void {
-  if (typewriterQueue.length === 0) {
-    isTyping = false
-    return
-  }
-  
-  isTyping = true
-  const text = typewriterQueue.shift()!
-  const chars = Array.from(text) // 支持 emoji 和多字节字符
-  let currentIndex = 0
-  
-  // 如果是第一次打字，创建消息
-  if (!currentAIMessage) {
-    messages.push({
-      id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-      content: '',
-      type: 'tts',
-      isUser: false,
-      timestamp: new Date(),
-      isLoading: false,
-      emotion: pendingEmotion ?? undefined
-    })
-    pendingEmotion = null
-    // 必须回读 messages 里的响应式代理：直接留着原始对象改 content 不会触发视图更新
-    currentAIMessage = messages[messages.length - 1]!
-    log(`📝 创建新的AI回复消息 (ID: ${currentAIMessage.id})`, 'info')
-  }
-  
-  // 逐字添加
-  const typeNextChar = () => {
-    if (currentIndex < chars.length) {
-      currentAIMessage!.content += chars[currentIndex]
-      currentIndex++
-      typewriterTimer = window.setTimeout(typeNextChar, TYPING_SPEED)
-    } else {
-      // 当前文本打完，处理下一个
-      log(`✅ 完成打字: "${text}"`, 'debug')
-      processTypewriterQueue()
-    }
-  }
-  
-  typeNextChar()
-}
-
-// 停止打字机效果
-function stopTypewriter(): void {
-  if (typewriterTimer) {
-    clearTimeout(typewriterTimer)
-    typewriterTimer = null
-  }
-  isTyping = false
-  typewriterQueue = []
-}
-
-/**
- * TTS 状态回调。音频流的开始/结束只由 tts 的 start/stop 表达，
- * 服务端不会下发空音频帧，注册方需据此复位缓冲与结束播放。
- */
-type TtsStateHandler = (state: 'start' | 'stop') => void
-
-let ttsStateHandler: TtsStateHandler | null = null
-
-export function registerTtsStateHandler(handler: TtsStateHandler | null): void {
-  ttsStateHandler = handler
-}
-
-// 处理TTS消息（文本转语音）
-function handleTTSMessage(data: WebSocketMessage): void {
-  if (data.state === 'start') {
-    log('🎵 TTS开始，准备接收音频', 'info')
-    
-    // 重置打字机和当前AI消息
-    stopTypewriter()
-    currentAIMessage = null
-    pendingEmotion = null
-
-    ttsStateHandler?.('start')
-  } else if (data.state === 'sentence_start' && data.text) {
-    // 将新句子加入打字机队列
-    log(`📥 收到新句子: "${data.text}"`, 'info')
-    startTypewriter(data.text)
-  } else if (data.state === 'stop') {
-    log('🛑 TTS结束，音频流结束', 'info')
-    
-    // 等待打字机完成后再清理（最多等待10秒）
-    let waitCount = 0
-    const maxWait = 100 // 100 * 100ms = 10s
-    const waitForTyping = () => {
-      if (!isTyping && typewriterQueue.length === 0 || waitCount >= maxWait) {
-        if (currentAIMessage) {
-          log(`✅ AI回复完成，最终内容: "${currentAIMessage.content}"`, 'info')
-          currentAIMessage = null
-        }
-      } else {
-        waitCount++
-        setTimeout(waitForTyping, 100)
-      }
-    }
-    waitForTyping()
-
-    ttsStateHandler?.('stop')
   }
 }
 
@@ -893,11 +671,6 @@ export function disconnectFromServer(): boolean {
   }
 
   stopHeartbeat()
-  
-  // 停止打字机效果
-  stopTypewriter()
-  currentAIMessage = null
-  pendingEmotion = null
 
   if (!webSocket) {
     connectionStatus.sessionId = null

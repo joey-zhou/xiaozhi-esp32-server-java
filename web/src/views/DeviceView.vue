@@ -9,7 +9,7 @@ import { useRequest } from '@/composables/useRequest'
 import { useMemoryView } from '@/composables/useMemoryView'
 import { queryDevices, addDevice, updateDevice, deleteDevice, clearDeviceMemory, batchUpdateDeviceRole } from '@/services/device'
 import { queryRoles } from '@/services/role'
-import DeviceEditDialog from '@/components/DeviceEditDialog.vue'
+import DeviceEditDialog from '@/components/device/DeviceEditDialog.vue'
 import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
 import type { Device, DeviceQueryParams } from '@/types/device'
@@ -609,11 +609,10 @@ fetchData()
 
     <!-- 设备详情弹窗 -->
     <DeviceEditDialog
-      :visible="editVisible"
+      v-model:open="editVisible"
       :current="currentDevice"
       :role-items="roleItems"
       :clear-memory-loading="clearingMemory"
-      @close="editVisible = false"
       @submit="handleUpdate"
       @clear-memory="handleClearMemory"
     />

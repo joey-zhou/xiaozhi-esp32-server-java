@@ -77,9 +77,6 @@ declare global {
   interface Window {
     Module?: OpusModule
     ModuleInstance?: OpusDecoderModule
-    audioContext?: AudioContext
-    streamingContext?: StreamingContext
-    enableAudio?: () => Promise<boolean>
   }
 }
 
@@ -163,7 +160,6 @@ async function initAudioContext(): Promise<AudioContext | null> {
       sampleRate: defaultConfig.sampleRate,
       latencyHint: 'interactive'
     })
-    window.audioContext = audioContext
 
     if (audioContext.state === 'suspended') {
       log('新创建的音频上下文处于暂停状态。需要用户交互才能启动。', 'warning')
@@ -541,7 +537,6 @@ export function markStreamEnd(): boolean {
     if (!streamingContext.playing && streamingContext.queuedSamples === 0 && audioBufferQueue.length === 0) {
       isAudioPlaying = false
       streamingContext = null
-      window.streamingContext = undefined
     }
     return true
   }
@@ -761,7 +756,6 @@ async function playBufferedAudio(): Promise<boolean> {
               log('🏁 音频播放完成（流结束）', 'info')
               isAudioPlaying = false
               streamingContext = null
-              window.streamingContext = undefined
             }
             // 等待更多数据（不设置超时，持续等待）
             else {
@@ -775,7 +769,6 @@ async function playBufferedAudio(): Promise<boolean> {
         }
       }
 
-      window.streamingContext = streamingContext
     }
 
     if (pendingStreamEnd) {
@@ -792,7 +785,6 @@ async function playBufferedAudio(): Promise<boolean> {
     log(`播放已缓冲的音频出错:` + error, 'error')
     isAudioPlaying = false
     streamingContext = null
-    window.streamingContext = undefined
 
     return false
   }
@@ -824,7 +816,6 @@ export function stopAudioPlayback(): boolean {
     audioBufferQueue = []
     streamingContext = null
 
-    window.streamingContext = undefined
 
     log('音频播放已停止', 'info')
     return true
@@ -842,48 +833,9 @@ export async function initAudio(): Promise<boolean> {
   try {
     await initAudioContext()
 
-    window.enableAudio = async function () {
-      try {
-        if (audioContext && audioContext.state === 'suspended') {
-          await audioContext.resume()
-          log('音频上下文已恢复', 'success')
-        }
-
-        let opusLoaded = false
-        for (let i = 0; i < 3; i++) {
-          try {
-            opusLoaded = await loadOpusLibrary()
-            if (opusLoaded) {
-              log(`Opus库加载成功 (尝试 ${i + 1}/3)`, 'success')
-              break
-            }
-          } catch {
-            log(`尝试 ${i + 1}/3 加载libopus.js失败，将重试`, 'warning')
-          }
-        }
-
-        if (!opusLoaded) {
-          log('所有Opus库加载尝试均失败，音频播放功能将不可用', 'error')
-          return false
-        }
-
-        try {
-          await initOpusDecoder()
-          log('Opus解码器初始化成功', 'success')
-          return true
-        } catch (err) {
-          log(`Opus解码器初始化失败: ${err}，音频播放功能将不可用`, 'error')
-          return false
-        }
-      } catch (error) {
-        log('启用音频失败:' + error, 'error')
-        return false
-      }
-    }
-
     await loadOpusLibrary()
 
-    log('音频系统已初始化。请通过用户交互启用音频功能。', 'info')
+    log('音频系统已初始化', 'info')
 
     return true
   } catch (error) {

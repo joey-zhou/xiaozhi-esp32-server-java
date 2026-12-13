@@ -6,7 +6,7 @@ import type { TableColumnsType } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { queryAuthRoles, getAuthRolePermissionConfig, updateAuthRolePermissions } from '@/services/authRole'
 import { useRequest } from '@/composables/useRequest'
-import { resolveMenuIcon } from '@/layouts/menuIcons'
+import { resolveMenuIcon } from '@/utils/menuIcons'
 import type { AuthRole, AuthRolePermissionConfig, PermissionTreeNode } from '@/types/authRole'
 
 type PermissionTableItem = PermissionTreeNode & {

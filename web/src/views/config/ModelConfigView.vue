@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ConfigManager from '@/components/ConfigManager.vue'
+import ConfigManager from '@/components/config/ConfigManager.vue'
 </script>
 
 <template>

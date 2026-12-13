@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Device } from '@/types/device'
@@ -7,7 +7,6 @@ import type { Role } from '@/types/role'
 const { t } = useI18n()
 
 interface Props {
-  visible: boolean
   current: Device | null
   roleItems: Role[]
   clearMemoryLoading?: boolean
@@ -17,8 +16,9 @@ const props = withDefaults(defineProps<Props>(), {
   clearMemoryLoading: false,
 })
 
+const open = defineModel<boolean>('open', { required: true })
+
 const emit = defineEmits<{
-  close: []
   submit: [device: Device]
   clearMemory: [device: Device]
 }>()
@@ -30,10 +30,6 @@ const formData = ref<Device>({
   state: '0',
 })
 
-function handleClose() {
-  emit('close')
-}
-
 function handleOk() {
   emit('submit', formData.value)
 }
@@ -43,9 +39,9 @@ function handleClearMemory() {
 }
 
 watch(
-  () => props.visible,
-  (visible) => {
-    if (visible && props.current) {
+  open,
+  (isOpen) => {
+    if (isOpen && props.current) {
       formData.value = { ...props.current }
     }
   },
@@ -54,12 +50,12 @@ watch(
 
 <template>
   <a-modal
-    :open="visible"
+    :open="open"
     :title="t('device.deviceDetails')"
     width="var(--modal-width-wide)"
     :mask-closable="false"
     @ok="handleOk"
-    @cancel="handleClose"
+    @cancel="open = false"
   >
     <a-form :label-col="{ span: 6 }" :wrapper-col="{ span: 16 }">
       <a-form-item :label="t('device.deviceName')">
@@ -91,7 +87,7 @@ watch(
           {{ t('device.clearMemory') }}
         </a-button>
       </a-popconfirm>
-      <a-button key="back" @click="handleClose">{{ t('common.cancel') }}</a-button>
+      <a-button key="back" @click="open = false">{{ t('common.cancel') }}</a-button>
       <a-button v-permission="'system:device:update'" key="submit" type="primary" @click="handleOk">{{ t('common.confirm') }}</a-button>
     </template>
   </a-modal>

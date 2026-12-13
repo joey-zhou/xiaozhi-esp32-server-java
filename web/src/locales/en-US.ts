@@ -330,7 +330,6 @@ export default {
     sendStage: 'Playback',
     refreshMessageQueue: 'Refresh Message Queue',
     emptyMessageQueue: 'No pending messages',
-    deviceCannotSendMessage: 'This device cannot receive messages now',
     messageSent: 'Message request submitted',
     sendMessageFailed: 'Failed to send message',
     pausedPlay: 'Playback paused',
