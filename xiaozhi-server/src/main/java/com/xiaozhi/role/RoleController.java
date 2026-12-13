@@ -5,6 +5,7 @@ import com.xiaozhi.server.web.BaseController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import com.xiaozhi.common.annotation.AuditLog;
 import com.xiaozhi.common.annotation.CheckOwner;
 import com.xiaozhi.common.model.req.RoleCreateReq;
@@ -86,6 +87,7 @@ public class RoleController extends BaseController {
     @CheckOwner(resource = "config", id = "#param.ttsId != null && #param.ttsId > 0 ? #param.ttsId : null")
     @Operation(summary = "更新角色信息", description = "更新语音助手角色配置")
     public ApiResponse<RoleResp> update(@PathVariable Integer roleId, @Valid @RequestBody RoleUpdateReq param) {
+        checkToolPermission(param.getExcludeTools());
         return ApiResponse.success(roleAppService.update(roleId, param));
     }
 
@@ -103,7 +105,15 @@ public class RoleController extends BaseController {
     @CheckOwner(resource = "config", id = "#param.ttsId != null && #param.ttsId > 0 ? #param.ttsId : null")
     @Operation(summary = "添加角色信息", description = "添加新的语音助手角色")
     public ApiResponse<RoleResp> create(@Valid @RequestBody RoleCreateReq param) {
+        checkToolPermission(param.getExcludeTools());
         return ApiResponse.success(roleAppService.create(param, CurrentUser.id()));
+    }
+
+    /** 带了工具选择才要工具设置权限，与单独改工具的接口同一个键 */
+    private static void checkToolPermission(List<String> excludeTools) {
+        if (excludeTools != null) {
+            StpUtil.checkPermission("system:role:mcp-tools:api:update");
+        }
     }
 
     /**

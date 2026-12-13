@@ -1,6 +1,6 @@
 import { http } from './request'
 import api from './api'
-import type { Role, RoleDefaults, RoleQueryParams, RoleFormData, TestVoiceParams, TestVoiceResult, LocalStt } from '@/types/role'
+import type { Role, RoleDefaults, RoleQueryParams, RoleSubmitData, TestVoiceParams, TestVoiceResult, LocalStt } from '@/types/role'
 import type { SystemGlobalToolSummary } from '@/types/mcpTool'
 
 /**
@@ -27,11 +27,6 @@ export function queryRoles(params: Partial<RoleQueryParams>) {
 export function getRoleDefaults() {
   return http.get<RoleDefaults>(`${api.role.root}/defaults`)
 }
-
-/**
- * 角色提交数据
- */
-export type RoleSubmitData = Partial<RoleFormData> & { avatar?: string }
 
 /**
  * 添加角色
@@ -84,14 +79,6 @@ export function getDisabledTools(roleId: number) {
   return http.get<{ roleDisabled: string[]; globalDisabled: string[] }>(
     `${api.mcpTool.disabledTools}/${roleId}/disabled-tools`
   )
-}
-
-/**
- * 批量更新工具禁用状态
- */
-export function updateToolsStatus(roleId: number, excludeTools: string[]) {
-  assertRoleId(roleId)
-  return http.post(`${api.mcpTool.batchExclude}/${roleId}/exclude-tools`, { roleId, excludeTools })
 }
 
 /** 服务端本地语音识别当前加载的是哪个模型，角色页的"本地识别"选项据此显示 */

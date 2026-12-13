@@ -21,11 +21,11 @@ import { useRequest } from '@/composables/useRequest'
 import { useUserStore } from '@/store/user'
 import { ROUTES } from '@/router/routes'
 import { shouldIgnoreRequestError } from '@/services/request'
-import { queryRoles, addRole, updateRole, deleteRole, updateToolsStatus, getRoleDefaults } from '@/services/role'
+import { queryRoles, addRole, updateRole, deleteRole, getRoleDefaults } from '@/services/role'
 import { queryTemplates } from '@/services/template'
 import { useAvatar } from '@/composables/useAvatar'
 import { useAvatarUpload } from '@/composables/useAvatarUpload'
-import type { ModelOption, PromptTemplate, Role, RoleDefaults, RoleFormData } from '@/types/role'
+import type { ModelOption, PromptTemplate, Role, RoleDefaults, RoleFormData, RoleSubmitData } from '@/types/role'
 import type { TableColumnsType } from 'ant-design-vue'
 import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
@@ -68,6 +68,7 @@ const {
   loadAllVoices,
   loadSttOptions,
   sttSupportsHotwords,
+  ttsIdOf,
   getModelInfo,
   formatProviderName,
 } = useRoleManager()
@@ -177,8 +178,7 @@ const selectedProvider = ref<string>('')
 // 行内操作与表单提交：每个请求一个实例，失败文案互不干扰
 const { executeOk: executeDeleteRole } = useRequest()
 const { executeOk: executeSetDefaultRole } = useRequest()
-const { executeFull: executeSaveRole } = useRequest()
-const { executeOk: executeSaveTools } = useRequest()
+const { executeOk: executeSaveRole } = useRequest()
 
 // 折叠面板展开状态
 const modelAdvancedVisible = ref<string[]>([])
@@ -187,9 +187,8 @@ const ttsAdvancedVisible = ref<string[]>([])
 
 // MCP 工具
 const {
-  allMcpTools,
   availableTools,
-  buildExcludeTools,
+  excludeToolsForSave,
   filterToolOption,
   formatToolName,
   loadTools,
@@ -357,18 +356,16 @@ const handleSubmit = async () => {
   try {
     await formRef.value?.validate()
 
-    // 统一处理：从所有可用音色中查找
-    const voiceInfo = allVoices.value.find(v => v.value === formData.voiceName)
-    const ttsId = voiceInfo?.ttsId || -1
-    
-    const submitData: Partial<RoleFormData> & { avatar?: string } = {
+    const submitData: RoleSubmitData = {
       ...formData,
       avatar: avatarUrl.value || '',
       // 将 isDefault 布尔值转换为字符串 '1' 或 '0'
       isDefault: formData.isDefault ? '1' : '0',
-      ttsId: ttsId,
+      ttsId: ttsIdOf(formData.voiceName),
       // 识别服务不支持热词时不提交该字段，后端按「本次没改」处理，已配的热词原样保留
       sttHotwords: sttSupportsHotwords(formData.sttId) ? (formData.sttHotwords || '') : undefined,
+      // 工具选择随角色一起存
+      excludeTools: excludeToolsForSave(),
     }
     for (const field of TUNED_FIELDS) {
       if (formData[field] === tunedBaseline.value[field]) {
@@ -380,24 +377,12 @@ const handleSubmit = async () => {
       submitData.roleId = editingRoleId.value
     }
 
-    // 1. 保存角色信息
-    const { ok, data } = await executeSaveRole(
+    const saved = await executeSaveRole(
       () => (editingRoleId.value ? updateRole(submitData) : addRole(submitData)),
       { loadingRef: submitLoading },
     )
-
-    if (!ok) {
+    if (!saved) {
       return
-    }
-
-    const savedRoleId = editingRoleId.value ?? data?.roleId
-
-    // 2. 保存工具选择（使用 exclude 方式）
-    // 工具选择没存上不挡角色保存的结果，失败单独提示
-    if (savedRoleId && allMcpTools.value.length > 0) {
-      await executeSaveTools(() => updateToolsStatus(savedRoleId, buildExcludeTools()), {
-        errorText: t('role.mcpSaveFailed'),
-      })
     }
 
     message.success(editingRoleId.value ? t('role.updateRoleSuccess') : t('role.createRoleSuccess'))

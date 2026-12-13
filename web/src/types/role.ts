@@ -136,3 +136,12 @@ export interface RoleDefaults {
   ttsPitch: number
   ttsSpeed: number
 }
+
+/**
+ * 角色新增、修改的提交体，对应后端 RoleCreateReq / RoleUpdateReq：
+ * 工具选择随角色一起存，不带表示这次不改
+ */
+export type RoleSubmitData = Partial<RoleFormData> & {
+  avatar?: string
+  excludeTools?: string[]
+}

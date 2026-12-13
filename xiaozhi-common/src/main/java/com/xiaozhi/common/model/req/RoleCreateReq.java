@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Schema(description = "创建角色")
 public class RoleCreateReq {
@@ -93,5 +95,8 @@ public class RoleCreateReq {
 
     @Schema(description = "是否默认角色(1是 0否)")
     private String isDefault;
+
+    @Schema(description = "这个角色禁用的全部工具，整份替换；不传表示这次不改")
+    private List<String> excludeTools;
 
 }

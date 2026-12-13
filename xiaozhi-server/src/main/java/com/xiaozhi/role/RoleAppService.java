@@ -8,6 +8,7 @@ import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.resp.RoleResp;
 import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.device.service.DeviceService;
+import com.xiaozhi.mcptoolexclude.service.McpToolExcludeService;
 import com.xiaozhi.message.service.ConversationService;
 import com.xiaozhi.role.convert.RoleConvert;
 import com.xiaozhi.role.domain.Role;
@@ -20,6 +21,8 @@ import com.xiaozhi.summary.service.SummaryService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * 角色领域应用服务。
@@ -51,6 +54,9 @@ public class RoleAppService {
     @Resource
     private ConversationService conversationService;
 
+    @Resource
+    private McpToolExcludeService mcpToolExcludeService;
+
     public PageResult<RoleResp> page(RolePageReq req, Integer userId) {
         RolePageReq r = req == null ? new RolePageReq() : req;
         return roleService.page(r.getPageNo(), r.getPageSize(),
@@ -67,6 +73,7 @@ public class RoleAppService {
                 "1".equals(req.getIsDefault()),
                 req.getInactiveTimeoutSeconds());
         roleRepository.save(role);
+        replaceExcludedTools(role.getRoleId(), req.getExcludeTools());
 
         return roleConvert.toResp(role);
     }
@@ -89,8 +96,16 @@ public class RoleAppService {
             role.disable();
         }
         roleRepository.save(role);
+        replaceExcludedTools(roleId, req.getExcludeTools());
 
         return roleConvert.toResp(role);
+    }
+
+    /** 工具选择随角色一起存，一次提交要么都成要么都不成；null 表示这次没改 */
+    private void replaceExcludedTools(Integer roleId, List<String> excludeTools) {
+        if (excludeTools != null) {
+            mcpToolExcludeService.batchSetRoleExcludeTools(roleId, excludeTools, null);
+        }
     }
 
 

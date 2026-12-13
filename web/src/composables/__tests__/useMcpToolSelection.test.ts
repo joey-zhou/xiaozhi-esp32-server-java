@@ -10,6 +10,9 @@ const roleServiceMock = vi.hoisted(() => ({
 // 局部 mock 少一个 createI18n 就会在求值阶段炸
 vi.mock('@/services/role', () => roleServiceMock)
 
+const permissions = vi.hoisted(() => new Set<string>(['system:role:mcp-tools:api:update']))
+vi.mock('@/store/user', () => ({ useUserStore: () => ({ hasPermission: (key: string) => permissions.has(key) }) }))
+
 import { message } from 'ant-design-vue'
 
 import { useMcpToolSelection } from '../useMcpToolSelection'
@@ -49,6 +52,18 @@ describe('useMcpToolSelection', () => {
     selection.selectedToolNames.value = ['func_changeRole']
 
     expect(selection.buildExcludeTools()).toEqual(['func_exitSession'])
+  })
+
+  it('随角色提交的工具排除：没有工具设置权限或工具没加载出来时不带', async () => {
+    const selection = useMcpToolSelection()
+    expect(selection.excludeToolsForSave()).toBeUndefined()
+
+    await selection.loadTools(7)
+    expect(selection.excludeToolsForSave()).toEqual(selection.buildExcludeTools())
+
+    permissions.delete('system:role:mcp-tools:api:update')
+    expect(selection.excludeToolsForSave()).toBeUndefined()
+    permissions.add('system:role:mcp-tools:api:update')
   })
 
   it('新建角色时禁用列表只取全局部分', async () => {

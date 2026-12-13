@@ -6,6 +6,7 @@ import com.xiaozhi.common.model.req.RoleCreateReq;
 import com.xiaozhi.common.model.req.RoleUpdateReq;
 import com.xiaozhi.common.model.resp.RoleResp;
 import com.xiaozhi.device.service.DeviceService;
+import com.xiaozhi.mcptoolexclude.service.McpToolExcludeService;
 import com.xiaozhi.message.service.ConversationService;
 import com.xiaozhi.role.convert.RoleConvert;
 import org.mapstruct.factory.Mappers;
@@ -64,6 +65,9 @@ class RoleAppServiceTest {
     @Mock
     private ConversationService conversationService;
 
+    @Mock
+    private McpToolExcludeService mcpToolExcludeService;
+
     private RoleAppService roleAppService;
 
     @BeforeEach
@@ -75,6 +79,29 @@ class RoleAppServiceTest {
         ReflectionTestUtils.setField(roleAppService, "deviceService", deviceService);
         ReflectionTestUtils.setField(roleAppService, "summaryService", summaryService);
         ReflectionTestUtils.setField(roleAppService, "conversationService", conversationService);
+        ReflectionTestUtils.setField(roleAppService, "mcpToolExcludeService", mcpToolExcludeService);
+    }
+
+    /** 工具选择随角色一起存：带了就整份替换，没带就不碰 */
+    @Test
+    void createAndUpdateReplaceToolExclusionsOnlyWhenTheRequestCarriesThem() {
+        assignIdOnSave();
+        RoleCreateReq created = new RoleCreateReq();
+        created.setRoleName("小智");
+        created.setModelId(5);
+        created.setExcludeTools(List.of("func_playMusic"));
+        roleAppService.create(created, 7);
+        verify(mcpToolExcludeService).batchSetRoleExcludeTools(ROLE_ID, List.of("func_playMusic"), null);
+
+        when(roleRepository.findById(ROLE_ID)).thenReturn(Optional.of(storedRole()));
+        RoleUpdateReq withTools = new RoleUpdateReq();
+        withTools.setExcludeTools(List.of("func_changeRole"));
+        roleAppService.update(ROLE_ID, withTools);
+        verify(mcpToolExcludeService).batchSetRoleExcludeTools(ROLE_ID, List.of("func_changeRole"), null);
+
+        // 不带 excludeTools 时不覆盖原有工具选择
+        roleAppService.update(ROLE_ID, new RoleUpdateReq());
+        verify(mcpToolExcludeService, never()).batchSetRoleExcludeTools(ROLE_ID, null, null);
     }
 
     @Test
@@ -244,7 +271,10 @@ class RoleAppServiceTest {
     /** 模拟仓储 save()：insert 后回填自增主键 */
     private void assignIdOnSave() {
         doAnswer(invocation -> {
-            invocation.getArgument(0, Role.class).assignId(ROLE_ID);
+            Role role = invocation.getArgument(0, Role.class);
+            if (role.getRoleId() == null) {
+                role.assignId(ROLE_ID);
+            }
             return null;
         }).when(roleRepository).save(any(Role.class));
     }

@@ -75,6 +75,9 @@ describe('useRoleManager', () => {
       { label: 'Xiaoxiao (zh-CN)', value: 'zh-CN-XiaoxiaoNeural', gender: 'female', provider: 'edge', ttsId: -1 },
       { label: '知厨', value: 'zhichu', gender: 'male', provider: 'aliyun', ttsId: 9 },
     ])
+    expect(first.ttsIdOf('zh-CN-XiaoxiaoNeural')).toBe(-1)
+    expect(first.ttsIdOf('zhichu')).toBe(9)
+    expect(first.ttsIdOf('non-existent')).toBeUndefined()
 
     const second = useRoleManager()
     await second.loadAllVoices()

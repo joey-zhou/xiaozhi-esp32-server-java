@@ -314,9 +314,14 @@ export function useRoleManager() {
    * 根据语音名称获取语音信息
    * @param voiceName 语音名称/ID
    */
-  function getVoiceInfo(voiceName?: string) {
+  function getVoiceInfo(voiceName?: string): VoiceOption | null {
     if (!voiceName) return null
     return allVoices.value.find(v => v.value === voiceName) || null
+  }
+
+  /** 选中音色用哪个语音合成配置（edge 为 -1）；找不到返回 undefined，后端按这次没改处理 */
+  function ttsIdOf(voiceName?: string): number | undefined {
+    return getVoiceInfo(voiceName)?.ttsId
   }
 
   /**
@@ -351,6 +356,7 @@ export function useRoleManager() {
     loadAllVoices,
     loadSttOptions,
     sttSupportsHotwords,
+    ttsIdOf,
     getModelInfo,
     getVoiceInfo,
     formatProviderName,

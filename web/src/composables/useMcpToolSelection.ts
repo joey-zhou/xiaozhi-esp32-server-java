@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getDisabledTools, getSystemGlobalTools } from '@/services/role'
 import { useRequest } from '@/composables/useRequest'
+import { useUserStore } from '@/store/user'
 import type { McpToolItem } from '@/types/mcpTool'
 
 /** 系统工具描述兜底文案 key，工具名固定，不做动态拼接 */
@@ -18,8 +19,12 @@ const SYSTEM_TOOL_DESCRIPTION_KEYS: Record<string, string> = {
   func_exitSession: 'role.systemTool.exitSession',
 }
 
+/** 与后端单独改工具的接口同一个键，角色保存带工具选择时也要它 */
+const TOOL_UPDATE_PERMISSION = 'system:role:mcp-tools:api:update'
+
 export function useMcpToolSelection() {
   const { t } = useI18n()
+  const userStore = useUserStore()
   const { executeAll } = useRequest()
 
   // 状态
@@ -98,6 +103,14 @@ export function useMcpToolSelection() {
       .map(tool => tool.name)
   }
 
+  /** 随角色一起提交的工具排除：工具没加载出来或没有工具设置权限时不带，后端按这次没改处理 */
+  const excludeToolsForSave = (): string[] | undefined => {
+    if (!allMcpTools.value.length || !userStore.hasPermission(TOOL_UPDATE_PERMISSION)) {
+      return undefined
+    }
+    return buildExcludeTools()
+  }
+
   /** 可选工具，全局禁用的不出现在下拉里 */
   const availableTools = computed<McpToolItem[]>(() =>
     allMcpTools.value.filter(tool => !globalDisabledTools.value.includes(tool.name)))
@@ -124,6 +137,7 @@ export function useMcpToolSelection() {
     availableTools,
     availableToolGroups,
     buildExcludeTools,
+    excludeToolsForSave,
     filterToolOption,
     formatToolName,
     globalDisabledTools,
