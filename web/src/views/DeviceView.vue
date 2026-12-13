@@ -359,12 +359,10 @@ function handleRoleChange(value: number, key: string) {
 }
 
 /**
- * 获取角色名称
+ * 角色名用列表自带的，角色已被删掉时给出编号
  */
-function getRoleName(roleId?: number) {
-  if (!roleId) return ''
-  const role = roleItems.value.find((r) => r.roleId === roleId)
-  return role ? role.roleName : t('device.unknownRole', { id: roleId })
+function roleNameOf(record: Device) {
+  return record.roleName || t('device.unknownRole', { id: record.roleId })
 }
 
 /**
@@ -519,11 +517,11 @@ fetchData()
               v-else-if="editingKey === ''"
             >
               <a-tooltip
-                :title="getRoleDesc(record.roleId) || getRoleName(record.roleId)"
+                :title="getRoleDesc(record.roleId) || roleNameOf(record)"
                 :mouse-enter-delay="0.5"
                 placement="top"
               >
-                <span v-if="record.roleId" class="ellipsis-text">{{ getRoleName(record.roleId) }}</span>
+                <span v-if="record.roleId" class="ellipsis-text">{{ roleNameOf(record) }}</span>
                 <span v-else>-</span>
               </a-tooltip>
             </span>
