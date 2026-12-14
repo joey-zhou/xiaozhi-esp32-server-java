@@ -29,8 +29,10 @@ export interface PlatformConfig {
   ak?: string
   sk?: string
   apiUrl?: string
-  state?: string
-  isDefault?: string
+  /** 1 启用 0 禁用 */
+  state?: '0' | '1'
+  /** 1 默认 0 非默认 */
+  isDefault?: '0' | '1'
   agentName?: string
   botId?: string
   agentDesc?: string

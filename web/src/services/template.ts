@@ -20,7 +20,7 @@ export function deleteTemplate(templateId: number) {
 
 export function setDefaultTemplate(templateId: number) {
   return http.put(`${api.template}/${templateId}`, {
-    isDefault: 1
+    isDefault: '1'
   })
 }
 

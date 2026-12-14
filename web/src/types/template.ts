@@ -1,11 +1,14 @@
+/** 对应后端 TemplateResp */
 export interface PromptTemplate {
   templateId?: number
   templateName: string
   category: string
   templateDesc?: string
   templateContent: string
-  isDefault: number | string
-  state?: number | string
+  /** 1 默认 0 非默认 */
+  isDefault: '0' | '1'
+  /** 1 启用 0 禁用 */
+  state?: '0' | '1'
   createTime?: string
   updateTime?: string
 }

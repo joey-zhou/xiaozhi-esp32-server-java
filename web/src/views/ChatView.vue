@@ -62,7 +62,7 @@ const selectedRoleId = ref<number | undefined>(undefined)
 // 自动选择默认角色
 watch(roles, (newRoles) => {
   if (!selectedRoleId.value && newRoles && newRoles.length > 0) {
-    const defaultRole = newRoles.find((r: Role) => String(r.isDefault) === '1' || String(r.isDefault) === 'true')
+    const defaultRole = newRoles.find((r: Role) => r.isDefault === '1')
     if (defaultRole) {
       selectedRoleId.value = defaultRole.roleId
     } else if (newRoles[0]) {

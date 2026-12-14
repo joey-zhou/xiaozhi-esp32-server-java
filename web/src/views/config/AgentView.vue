@@ -457,7 +457,7 @@ fetchData()
 
           <!-- 默认状态 -->
           <template v-else-if="column.dataIndex === 'isDefault'">
-            <a-tag v-if="record.isDefault == 1" color="green">{{ t('common.default') }}</a-tag>
+            <a-tag v-if="record.isDefault === '1'" color="green">{{ t('common.default') }}</a-tag>
             <span v-else>-</span>
           </template>
 
@@ -467,7 +467,7 @@ fetchData()
               :record="record"
               permission-prefix="system:config:agent"
               show-set-default
-              :is-default="record.isDefault == 1"
+              :is-default="record.isDefault === '1'"
               @set-default="() => handleSetDefault(record)"
             />
           </template>

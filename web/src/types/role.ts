@@ -9,19 +9,17 @@ export type VoiceProvider = 'edge' | 'aliyun' | 'aliyun-nls' | 'volcengine' | 'x
 // 语音性别
 export type VoiceGender = '' | 'male' | 'female'
 
-// 角色数据
+/** 对应后端 RoleResp */
 export interface Role {
   createTime?: string
   updateTime?: string
-  userId?: number
-  startTime?: string
-  endTime?: string
   roleId: number
   avatar?: string
   roleName: string
   roleDesc?: string
   voiceName?: string
-  state?: string
+  /** 1 启用 0 禁用 */
+  state?: '0' | '1'
   ttsId?: number
   modelId?: number
   modelName?: string
@@ -36,7 +34,7 @@ export interface Role {
   inactiveTimeoutSeconds?: number
   modelProvider?: string
   ttsProvider?: string
-  isDefault?: string | number // 服务器返回字符串 '1' 或 '0'，前端可能转为数字
+  isDefault?: '0' | '1'
   totalDevice?: number
   ttsPitch?: number
   ttsSpeed?: number
@@ -87,8 +85,7 @@ export interface RoleFormData {
   roleName: string
   roleDesc?: string
   avatar?: string
-  isDefault: boolean | number | string // 支持布尔值、数字和字符串（提交时转为 '1' 或 '0'）
-  state?: string
+  isDefault: boolean
   modelType: RoleModelType
   modelId?: number
   temperature?: number
@@ -141,7 +138,27 @@ export interface RoleDefaults {
  * 角色新增、修改的提交体，对应后端 RoleCreateReq / RoleUpdateReq：
  * 工具选择随角色一起存，不带表示这次不改
  */
-export type RoleSubmitData = Partial<RoleFormData> & {
+export interface RoleSubmitData {
+  /** 只用来拼更新路径，不进请求体 */
+  roleId?: number
+  roleName?: string
+  roleDesc?: string
   avatar?: string
+  voiceName?: string
+  ttsPitch?: number
+  ttsSpeed?: number
+  state?: '0' | '1'
+  ttsId?: number
+  modelId?: number
+  sttId?: number
+  sttHotwords?: string
+  temperature?: number
+  topP?: number
+  vadEnergyTh?: number
+  vadSpeechTh?: number
+  vadSilenceTh?: number
+  vadSilenceMs?: number
+  inactiveTimeoutSeconds?: number
+  isDefault?: '0' | '1'
   excludeTools?: string[]
 }

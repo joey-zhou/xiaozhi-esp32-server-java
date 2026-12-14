@@ -29,6 +29,15 @@ export default defineConfigWithVueTs(
   skipFormatting,
 
   {
+    // 比较一律严格相等，让 vue-tsc 对联合类型之外的字面量报错；判空可用 == null
+    name: 'app/strict-equality',
+    rules: {
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'vue/eqeqeq': ['error', 'always', { null: 'ignore' }],
+    },
+  },
+
+  {
     // 异常页按 HTTP 状态码命名是路由约定，改成多词反而对不上 /403 /404
     name: 'app/exception-pages',
     files: ['src/views/exception/*.vue'],

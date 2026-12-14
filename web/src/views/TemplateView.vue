@@ -62,7 +62,7 @@
           </template>
 
           <template v-else-if="column.key === 'isDefault'">
-            <a-tag v-if="record.isDefault == 1" color="green">{{ t('common.default') }}</a-tag>
+            <a-tag v-if="record.isDefault === '1'" color="green">{{ t('common.default') }}</a-tag>
             <span v-else>-</span>
           </template>
 
@@ -74,7 +74,7 @@
               show-view
               show-set-default
               show-delete
-              :is-default="record.isDefault == 1"
+              :is-default="record.isDefault === '1'"
               :delete-title="t('template.confirmDelete')"
               @edit="() => handleEdit(record)"
               @view="() => handlePreview(record)"
@@ -200,7 +200,7 @@
         <a-typography-paragraph>
           <a-space>
             <a-tag color="blue">{{ previewTemplate.category }}</a-tag>
-            <a-tag v-if="previewTemplate.isDefault == 1" color="green">{{ t('template.defaultTemplate') }}</a-tag>
+            <a-tag v-if="previewTemplate.isDefault === '1'" color="green">{{ t('template.defaultTemplate') }}</a-tag>
           </a-space>
         </a-typography-paragraph>
         
@@ -376,7 +376,7 @@ const modal = useModal<PromptTemplate>({
         customCategory: isCustomCategory ? template.category : '',
         templateDesc: template.templateDesc || '',
         templateContent: template.templateContent,
-        isDefault: template.isDefault == 1
+        isDefault: template.isDefault === '1'
       })
     } else {
       showCustomCategory.value = false
@@ -468,8 +468,8 @@ const buildTemplatePayload = (): PromptTemplate => ({
     : formData.category,
   templateDesc: formData.templateDesc || '',
   templateContent: formData.templateContent,
-  isDefault: formData.isDefault ? 1 : 0,
-  state: 1
+  isDefault: formData.isDefault ? '1' : '0',
+  state: '1'
 })
 
 const handleSubmit = async () => {

@@ -7,17 +7,17 @@ export type ConfigType = 'llm' | 'stt' | 'tts' | 'agent' | 'oss'
 export type ConfigModelType = 'chat' | 'vision' | 'intent' | 'embedding'
 
 /**
- * 配置信息接口
+ * 配置的具名字段，列表出参与编辑表单共用
  */
-export interface Config {
+interface ConfigFields {
   configId?: number
   configType: ConfigType
   provider: string
   configName: string
   configDesc?: string
   modelType?: ConfigModelType
-  isDefault?: string | boolean // 1-默认 0-非默认，表单中使用boolean
-  state?: string
+  /** 1 启用 0 禁用 */
+  state?: '0' | '1'
   createTime?: string
   // API相关字段
   appId?: string
@@ -35,6 +35,17 @@ export interface Config {
   // 表单字段由 config/providerConfig.ts 的 ConfigField.name 驱动，动态下标取值靠这条索引签名。
   // 类型是上面全部具名字段的并集，TS 要求具名属性必须可赋给索引签名
   [key: string]: string | number | boolean | undefined
+}
+
+/** 对应后端 ConfigResp，也是提交体 */
+export interface Config extends ConfigFields {
+  /** 1 默认 0 非默认 */
+  isDefault?: '0' | '1'
+}
+
+/** 配置编辑表单：是否默认用开关，提交时转成 '0'/'1' */
+export interface ConfigFormData extends Partial<ConfigFields> {
+  isDefault: boolean
 }
 
 /**

@@ -9,7 +9,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useRequest } from '@/composables/useRequest'
 import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
-import type { ConfigType, Config, ConfigField, LLMModel, LlmModelOption } from '@/types/config'
+import type { ConfigType, Config, ConfigField, ConfigFormData, LLMModel, LlmModelOption } from '@/types/config'
 import { addConfig, updateConfig, testConfig } from '@/services/config'
 import { CODE_CONFIRM_REQUIRED } from '@/constants/api'
 import { acceptsImageInput } from '@/config/providerConfig'
@@ -84,7 +84,7 @@ const currentConfigNameOptions = computed(() => {
 
 // 表单
 const formRef = ref<FormInstance>()
-const formData = ref<Partial<Config>>({
+const formData = ref<ConfigFormData>({
   provider: undefined,
   configName: undefined,
   configDesc: undefined,
@@ -246,7 +246,7 @@ function handleEdit(record: Config) {
     ...record,
     // modelType 仅 llm 使用；非 llm 一律清空，避免把历史脏值再次提交
     modelType: props.configType === 'llm' ? (record.modelType || 'chat') : undefined,
-    isDefault: props.configType != 'tts' ? record.isDefault === '1' : false,
+    isDefault: props.configType !== 'tts' && record.isDefault === '1',
     enableThinking: !!record.enableThinking,
   }
 
@@ -262,6 +262,16 @@ const testing = ref(false)
 // 表单提交中
 const submitLoading = ref(false)
 
+/** 表单转提交体：是否默认从开关转成 '0'/'1' */
+function buildSubmitData(): Partial<Config> {
+  return {
+    ...formData.value,
+    configId: editingConfigId.value,
+    configType: props.configType,
+    isDefault: formData.value.isDefault ? '1' : '0',
+  }
+}
+
 /**
  * 测试配置（使用当前表单值，无需先保存）
  */
@@ -271,12 +281,7 @@ async function handleTest() {
   try {
     await formRef.value.validate()
 
-    const submitData: Partial<Config> = {
-      ...formData.value,
-      configId: editingConfigId.value,
-      configType: props.configType,
-    }
-    submitData.isDefault = formData.value.isDefault == '1' ? '1' : '0'
+    const submitData = buildSubmitData()
 
     // 测试结果无论成败都要把后端原文摊给用户看，所以走 Modal 展示、不弹 toast
     await executeTestConfig(() => testConfig(submitData), {
@@ -310,15 +315,7 @@ async function handleSubmit() {
   try {
     await formRef.value.validate()
     
-    // 准备提交数据
-    const submitData: Partial<Config> = {
-      ...formData.value,
-      configId: editingConfigId.value,
-      configType: props.configType,
-    }
-
-    // 处理 isDefault：将 boolean 转换为后端需要的 string enum ('0'/'1')
-    submitData.isDefault = formData.value.isDefault == '1' ? '1' : '0'
+    const submitData = buildSubmitData()
 
     // LLM 特殊验证
     if (props.configType === 'llm') {

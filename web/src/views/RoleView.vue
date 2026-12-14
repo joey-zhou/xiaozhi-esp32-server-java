@@ -357,9 +357,21 @@ const handleSubmit = async () => {
     await formRef.value?.validate()
 
     const submitData: RoleSubmitData = {
-      ...formData,
+      roleName: formData.roleName,
+      roleDesc: formData.roleDesc,
+      voiceName: formData.voiceName,
+      modelId: formData.modelId,
+      sttId: formData.sttId,
+      temperature: formData.temperature,
+      topP: formData.topP,
+      vadSpeechTh: formData.vadSpeechTh,
+      vadSilenceTh: formData.vadSilenceTh,
+      vadEnergyTh: formData.vadEnergyTh,
+      vadSilenceMs: formData.vadSilenceMs,
+      inactiveTimeoutSeconds: formData.inactiveTimeoutSeconds,
+      ttsPitch: formData.ttsPitch,
+      ttsSpeed: formData.ttsSpeed,
       avatar: avatarUrl.value || '',
-      // 将 isDefault 布尔值转换为字符串 '1' 或 '0'
       isDefault: formData.isDefault ? '1' : '0',
       ttsId: ttsIdOf(formData.voiceName),
       // 识别服务不支持热词时不提交该字段，后端按「本次没改」处理，已配的热词原样保留
@@ -414,7 +426,7 @@ const resetForm = () => {
 
   // 新建时使用模板模式并应用默认模板
   promptEditorMode.value = 'template'
-  const defaultTemplate = promptTemplates.value.find(t => t.isDefault == 1)
+  const defaultTemplate = promptTemplates.value.find(t => t.isDefault === '1')
   if (defaultTemplate) {
     selectedTemplateId.value = defaultTemplate.templateId
     formData.roleDesc = defaultTemplate.templateContent
@@ -500,7 +512,7 @@ const handlePromptModeChange = () => {
   if (promptEditorMode.value === 'template') {
     // 切换到模板模式时，如果没有选中模板，则选择默认模板
     if (!selectedTemplateId.value) {
-      const defaultTemplate = promptTemplates.value.find(t => t.isDefault == 1)
+      const defaultTemplate = promptTemplates.value.find(t => t.isDefault === '1')
       if (defaultTemplate) {
         selectedTemplateId.value = defaultTemplate.templateId
         formData.roleDesc = defaultTemplate.templateContent
@@ -738,7 +750,7 @@ Promise.all([
 
               <!-- 默认状态 -->
               <template v-else-if="column.dataIndex === 'isDefault'">
-                <a-tag v-if="record.isDefault == 1" color="green">{{ t('common.default') }}</a-tag>
+                <a-tag v-if="record.isDefault === '1'" color="green">{{ t('common.default') }}</a-tag>
                 <span v-else>-</span>
               </template>
 
@@ -750,7 +762,7 @@ Promise.all([
                   show-edit
                   show-set-default
                   show-delete
-                  :is-default="record.isDefault == 1"
+                  :is-default="record.isDefault === '1'"
                   :delete-title="t('role.confirmDeleteRole')"
                   @edit="() => handleEdit(record)"
                   @set-default="() => handleSetDefault(record.roleId)"
@@ -1312,7 +1324,7 @@ Promise.all([
                         :value="template.templateId"
                       >
                         {{ template.templateName }}
-                        <a-tag v-if="template.isDefault == 1" color="green" size="small">
+                        <a-tag v-if="template.isDefault === '1'" color="green" size="small">
                           {{ t('common.default') }}
                         </a-tag>
                       </a-select-option>
