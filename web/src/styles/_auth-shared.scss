@@ -4,6 +4,16 @@
 // 注意：这里用 @use 而不是 @import，Sass 会在各个 SFC 的 <style scoped> 编译时把内容分别展开，
 // 出来的 CSS 依旧各自带自己的 data-v- 作用域，不会互相污染，也不会因为是共享文件就失去 scoped 隔离。
 
+// 这套皮肤的固定配色，不跟随明暗主题；三页只从这里取，不另写色值
+$auth-text: #ffffff;
+$auth-label: #cccccc;
+$auth-accent: #4285f4;
+$auth-accent-hover: #3367d6;
+// 第三方登录按钮悬浮时用各家品牌色
+$auth-brand-wechat: #09bb07;
+$auth-brand-qq: #12b7f5;
+$auth-phone: #ff8c00;
+
 @mixin auth-background {
   position: fixed;
   top: 0;
@@ -50,7 +60,7 @@
 
 @mixin auth-title {
   text-align: center;
-  color: #ffffff;
+  color: $auth-text;
   font-size: 28px;
   font-weight: 600;
   margin-bottom: 32px;
@@ -81,7 +91,7 @@
 
   :deep(input) {
     background: transparent !important;
-    color: #ffffff !important;
+    color: $auth-text !important;
     border: none !important;
     box-shadow: none !important;
 
@@ -119,7 +129,7 @@
 
 // 这三页压在一张固定的深色背景图上，标签色不跟随明暗主题，保持浅灰即可
 @mixin auth-form-label {
-  color: #cccccc !important;
+  color: $auth-label !important;
   font-weight: 500;
 }
 
@@ -131,18 +141,18 @@
   }
 
   :deep(.ant-checkbox-checked .ant-checkbox-inner) {
-    background-color: #4285f4 !important;
-    border-color: #4285f4 !important;
+    background-color: $auth-accent !important;
+    border-color: $auth-accent !important;
   }
 }
 
 // 蓝色文字链接，悬浮变深
 @mixin auth-link {
-  color: #4285f4;
+  color: $auth-accent;
   text-decoration: none;
 
   &:hover {
-    color: #3367d6;
+    color: $auth-accent-hover;
   }
 }
 
@@ -159,7 +169,7 @@
   border: none;
   padding: 0;
   font: inherit;
-  color: #4285f4;
+  color: $auth-accent;
   font-size: 12px;
   cursor: pointer;
   user-select: none;
@@ -167,7 +177,7 @@
   transition: color 0.3s ease;
 
   &:hover:not(.disabled) {
-    color: #3367d6;
+    color: $auth-accent-hover;
   }
 
   &:disabled {

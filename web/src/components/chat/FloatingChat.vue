@@ -271,7 +271,7 @@ const connectionStatusDot = computed(() => {
         <div class="chat-header">
           <div class="header-info">
             <!-- AI头像 -->
-            <RobotAvatar :size="36" fill="#ffffff" background="rgba(255, 255, 255, 0.2)" />
+            <RobotAvatar :size="36" fill="var(--ant-color-white)" background="rgba(255, 255, 255, 0.2)" />
             <div class="header-text">
               <div class="header-title">{{ t('chat.defaultAssistant') }}</div>
               <div class="header-status">
@@ -665,14 +665,14 @@ const connectionStatusDot = computed(() => {
 }
 
 .user-message .message-bubble {
-  background: #95ec69;
-  color: #000;
-  
+  background: var(--ant-color-primary);
+  color: var(--ant-color-white);
+
   // 右侧小三角
   &::before {
     right: -8px;
     border-width: 6px 0 6px 8px;
-    border-color: transparent transparent transparent #95ec69;
+    border-color: transparent transparent transparent var(--ant-color-primary);
   }
 }
 

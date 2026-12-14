@@ -31,12 +31,12 @@ const label = computed(() => {
   -webkit-text-fill-color: transparent;
   background: linear-gradient(
     90deg,
-    #a1a1a1 0%,
-    #a1a1a1 30%,
-    rgba(161, 161, 161, 0.45) 45%,
-    rgba(161, 161, 161, 0.45) 55%,
-    #a1a1a1 70%,
-    #a1a1a1 100%
+    var(--ant-color-text-tertiary) 0%,
+    var(--ant-color-text-tertiary) 30%,
+    color-mix(in srgb, var(--ant-color-text-tertiary) 45%, transparent) 45%,
+    color-mix(in srgb, var(--ant-color-text-tertiary) 45%, transparent) 55%,
+    var(--ant-color-text-tertiary) 70%,
+    var(--ant-color-text-tertiary) 100%
   );
   background-size: 300% 100%;
   -webkit-background-clip: text;

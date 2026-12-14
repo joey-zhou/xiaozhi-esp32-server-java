@@ -52,7 +52,7 @@ const lightTheme: ThemeConfig = {
 
 /**
  * 将主题 token 注入到 CSS 变量中
- * 这是为了兼容项目中使用的 var(--ant-xxx) 样式
+ * 这是为了兼容项目中使用的 var(--ant-*) 样式
  * 注意：Ant Design Vue 不像 React 版本会自动生成 CSS 变量，需要手动注入
  */
 function injectCssVariables(isDark: boolean) {
@@ -71,8 +71,14 @@ function injectCssVariables(isDark: boolean) {
   // 额外添加一些常用的派生变量
   root.style.setProperty('--ant-color-primary-hover', isDark ? '#40a9ff' : '#40a9ff')
   root.style.setProperty('--ant-color-primary-bg', isDark ? '#111d2c' : '#e6f7ff')
+  root.style.setProperty('--ant-color-primary-bg-hover', isDark ? '#112a45' : '#bae7ff')
+  root.style.setProperty('--ant-color-primary-border', isDark ? '#15395b' : '#91d5ff')
+  root.style.setProperty('--ant-color-success-hover', '#73d13d')
   root.style.setProperty('--ant-color-success-bg', isDark ? '#162312' : '#f6ffed')
+  root.style.setProperty('--ant-color-success-bg-hover', isDark ? '#1d3712' : '#d9f7be')
+  root.style.setProperty('--ant-color-success-border', isDark ? '#274916' : '#b7eb8f')
   root.style.setProperty('--ant-color-error-bg', isDark ? '#2c1618' : '#fff1f0')
+  root.style.setProperty('--ant-color-error-bg-hover', isDark ? '#431418' : '#ffe7e6')
   root.style.setProperty('--ant-color-warning-bg', isDark ? '#2b2111' : '#fffbe6')
   root.style.setProperty('--ant-color-text-inverse', '#ffffff')
   root.style.setProperty('--ant-color-white', '#ffffff')
@@ -83,6 +89,7 @@ function injectCssVariables(isDark: boolean) {
     : '0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 9px 28px 8px rgba(0, 0, 0, 0.05)'
   )
   root.style.setProperty('--ant-color-border-secondary', isDark ? '#303030' : '#f0f0f0')
+  root.style.setProperty('--ant-font-family-code', "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace")
 }
 
 /**

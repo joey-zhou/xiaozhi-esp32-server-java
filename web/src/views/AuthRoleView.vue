@@ -640,7 +640,7 @@ function toPermissionTableData(nodes: PermissionTreeNode[]): PermissionTableItem
 }
 
 :deep(.permission-table .ant-table-thead > tr > th) {
-  background: #f7f9fc;
+  background: var(--ant-color-fill-quaternary);
   color: var(--ant-color-text-secondary);
   font-weight: 600;
 }

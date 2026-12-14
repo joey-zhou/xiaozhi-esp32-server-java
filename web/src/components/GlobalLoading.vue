@@ -40,7 +40,7 @@ const loadingStore = useLoadingStore()
 }
 
 .loading-text {
-  color: #ffffff;
+  color: var(--ant-color-white);
   font-size: 16px;
   font-weight: 500;
 }

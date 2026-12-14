@@ -273,10 +273,10 @@ onMounted(() => {
   // 这里不能用 auth-link：它是「忘记密码」路由链接，原来就没设 text-decoration:none，
   // 一直保留浏览器默认下划线，和其余几个纯文字链接不是同一种效果
   a {
-    color: #4285f4;
+    color: $auth-accent;
 
     &:hover {
-      color: #3367d6;
+      color: $auth-accent-hover;
     }
   }
 }
@@ -321,7 +321,7 @@ onMounted(() => {
 .social-button {
   background: rgba(255, 255, 255, 0.1) !important;
   border: none !important;
-  color: #ffffff !important;
+  color: $auth-text !important;
   transition: all 0.3s ease;
   box-shadow: none;
 
@@ -331,17 +331,17 @@ onMounted(() => {
 
   &.wechat:hover {
     background: rgba(9, 187, 7, 0.2) !important;
-    color: #09bb07 !important;
+    color: $auth-brand-wechat !important;
   }
 
   &.qq:hover {
     background: rgba(18, 183, 245, 0.2) !important;
-    color: #12b7f5 !important;
+    color: $auth-brand-qq !important;
   }
 
   &.mobile:hover {
     background: rgba(255, 140, 0, 0.2) !important;
-    color: #ff8c00 !important;
+    color: $auth-phone !important;
   }
 }
 
@@ -375,12 +375,12 @@ onMounted(() => {
 
 // 切换登录方式链接
 .switch-login-type {
-  color: #4285f4;
+  color: $auth-accent;
   cursor: pointer;
   font-size: 14px;
 
   &:hover {
-    color: #3367d6;
+    color: $auth-accent-hover;
   }
 }
 </style>

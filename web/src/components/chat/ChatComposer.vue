@@ -323,7 +323,7 @@ defineExpose({ focus })
   flex-direction: column;
   gap: 12px;
   padding: 8px 10px 10px;
-  background: #ffffff;
+  background: var(--ant-color-bg-container);
   border: 0.5px solid transparent;
   border-radius: 12px;
   box-shadow:
@@ -333,7 +333,7 @@ defineExpose({ focus })
 }
 
 .frame.is-disabled {
-  background: #fafafa;
+  background: var(--ant-color-fill-quaternary);
 }
 
 .editor-wrap {
@@ -395,7 +395,7 @@ defineExpose({ focus })
   margin: 0;
   outline: 0;
   background: transparent;
-  color: #1a1a1a;
+  color: var(--ant-color-text);
   font: inherit;
   font-size: 12px;
   line-height: 18px;
@@ -418,7 +418,7 @@ defineExpose({ focus })
   position: absolute;
   top: 0;
   left: 0;
-  color: #1a1a1a;
+  color: var(--ant-color-text);
   opacity: 0.5;
   pointer-events: none;
 }
@@ -451,7 +451,7 @@ defineExpose({ focus })
   padding: 0;
   border: 0;
   background: transparent;
-  color: #1a1a1a;
+  color: var(--ant-color-text);
   cursor: pointer;
 }
 
@@ -507,15 +507,15 @@ defineExpose({ focus })
 }
 
 .send-active {
-  color: #ffffff;
+  color: var(--ant-color-bg-container);
 }
 
 .send-active::before {
-  background: #0b0d12;
+  background: var(--ant-color-text);
 }
 
 .send-active:hover::before {
-  background: #2a2f3a;
+  background: var(--ant-color-text-secondary);
 }
 
 .menu {
@@ -525,8 +525,8 @@ defineExpose({ focus })
   z-index: 20;
   width: 180px;
   padding: 3px;
-  background: #ffffff;
-  border: 0.5px solid #e6e8ec;
+  background: var(--ant-color-bg-container);
+  border: 0.5px solid var(--ant-color-border-secondary);
   border-radius: 10px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.02),
@@ -545,7 +545,7 @@ defineExpose({ focus })
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #1a1a1a;
+  color: var(--ant-color-text);
   font-size: 11px;
   font-weight: 425;
   line-height: 12px;
@@ -580,7 +580,7 @@ defineExpose({ focus })
 
 .menu-check,
 .menu-brand {
-  color: #1a1a1a;
+  color: var(--ant-color-text);
 }
 
 .menu-icon :deep(svg),
@@ -612,8 +612,8 @@ defineExpose({ focus })
   left: calc(100% + 6px);
   width: 168px;
   padding: 3px;
-  background: #ffffff;
-  border: 0.5px solid #e6e8ec;
+  background: var(--ant-color-bg-container);
+  border: 0.5px solid var(--ant-color-border-secondary);
   border-radius: 10px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.02),
@@ -636,8 +636,8 @@ defineExpose({ focus })
   z-index: 30;
   width: 200px;
   padding: 10px 12px;
-  background: #ffffff;
-  border: 0.5px solid #e6e8ec;
+  background: var(--ant-color-bg-container);
+  border: 0.5px solid var(--ant-color-border-secondary);
   border-radius: 10px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.02),
@@ -649,7 +649,7 @@ defineExpose({ focus })
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
-  color: #1a1a1a;
+  color: var(--ant-color-text);
 }
 
 .popover-desc {
@@ -669,7 +669,7 @@ defineExpose({ focus })
 .menu-divider {
   height: 0.5px;
   margin: 4px -3px;
-  background: #e6e8ec;
+  background: var(--ant-color-border-secondary);
 }
 
 .menu-label {

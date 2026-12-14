@@ -42,7 +42,7 @@ onBeforeUnmount(() => window.clearTimeout(idleTimer))
   margin: 0;
   font-size: 14px;
   line-height: 19px;
-  color: #1a1a1a;
+  color: var(--ant-color-text);
   white-space: pre-wrap;
 }
 
@@ -51,7 +51,7 @@ onBeforeUnmount(() => window.clearTimeout(idleTimer))
   width: 8px;
   height: 1.05em;
   margin-left: 2px;
-  background: #0b0d12;
+  background: var(--ant-color-text);
   vertical-align: text-bottom;
   animation: caret-blink 1s step-end infinite;
 }

@@ -93,7 +93,7 @@ const showTop = computed(() => (scrollable.value ? fade.top : capped.value))
 const showBottom = computed(() => (scrollable.value ? fade.bottom : capped.value))
 const mask = computed(() =>
   capped.value
-    ? `linear-gradient(to bottom, transparent 0, #000 ${showTop.value ? FADE : 0}px, #000 calc(100% - ${showBottom.value ? FADE : 0}px), transparent 100%)`
+    ? `linear-gradient(to bottom, transparent 0, black ${showTop.value ? FADE : 0}px, black calc(100% - ${showBottom.value ? FADE : 0}px), transparent 100%)`
     : 'none'
 )
 // 展开后按内容自然高度撑开、只限制最大高度，长句不被裁掉；流式滚动时才按每句固定高度算版面
@@ -208,7 +208,7 @@ function onScroll() {
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  color: color-mix(in srgb, #a1a1a1 68%, transparent);
+  color: color-mix(in srgb, var(--ant-color-text-tertiary) 68%, transparent);
   letter-spacing: -0.005em;
 }
 

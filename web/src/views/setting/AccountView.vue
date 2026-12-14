@@ -58,7 +58,7 @@ const passwordLevel = computed(() => {
 const passwordLevelVisible = ref(false)
 
 const levelNames = computed(() => [t('account.passwordLevel.low'), t('account.passwordLevel.low'), t('account.passwordLevel.medium'), t('account.passwordLevel.strong')])
-const levelColors = ['#ff0000', '#ff0000', '#ff7e05', '#52c41a']
+const levelColors = ['var(--ant-color-error)', 'var(--ant-color-error)', 'var(--ant-color-warning)', 'var(--ant-color-success)']
 const passwordLevelName = computed(() => levelNames.value[passwordLevel.value])
 const passwordLevelColor = computed(() => levelColors[passwordLevel.value])
 const passwordPercent = computed(() => {
@@ -356,7 +356,7 @@ const updateUserAvatar = async (avatarPath: string) => {
       border-radius: 50%;
       opacity: 0;
       transition: opacity 0.3s;
-      color: #fff;
+      color: var(--ant-color-white);
     }
   }
 

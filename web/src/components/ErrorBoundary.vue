@@ -79,13 +79,13 @@ provide('resetError', resetError)
           >
             <path
               d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z"
-              fill="#ff4d4f"
+              fill="currentColor"
             />
             <path
               d="M512 288c-22.1 0-40 17.9-40 40v264c0 22.1 17.9 40 40 40s40-17.9 40-40V328c0-22.1-17.9-40-40-40z"
-              fill="#ff4d4f"
+              fill="currentColor"
             />
-            <circle cx="512" cy="728" r="40" fill="#ff4d4f" />
+            <circle cx="512" cy="728" r="40" fill="currentColor" />
           </svg>
         </div>
 
@@ -140,7 +140,8 @@ provide('resetError', resetError)
 
 .error-icon {
   margin-bottom: 24px;
-  
+  color: var(--ant-color-error);
+
   svg {
     display: inline-block;
     animation: shake 0.5s ease-in-out;
@@ -173,7 +174,7 @@ provide('resetError', resetError)
   text-align: left;
 
   details {
-    background: #f5f5f5;
+    background: var(--ant-color-fill-tertiary);
     padding: 16px;
     border-radius: 4px;
     cursor: pointer;

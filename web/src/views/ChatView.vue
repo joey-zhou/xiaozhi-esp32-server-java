@@ -314,7 +314,7 @@ async function sendMessage() {
                 :class="{ active: selectedRoleId === role.roleId }"
                 @click="selectRole(role)"
               >
-                <a-avatar :size="36" :src="role.avatar" :style="{ flexShrink: 0, background: '#722ed1' }">
+                <a-avatar :size="36" :src="role.avatar" :style="{ flexShrink: 0, background: 'var(--ant-color-primary)' }">
                   {{ role.roleName?.charAt(0) }}
                 </a-avatar>
                 <div class="role-card-info">
@@ -417,7 +417,7 @@ async function sendMessage() {
             <a-timeline-item
               v-for="conv in conversations"
               :key="conv.sessionId"
-              :color="sessionId === conv.sessionId ? '#1677ff' : 'gray'"
+              :color="sessionId === conv.sessionId ? 'blue' : 'gray'"
             >
               <div class="history-row">
                 <a-checkbox

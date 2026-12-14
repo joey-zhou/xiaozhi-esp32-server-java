@@ -231,7 +231,7 @@ const handleSubmit = async () => {
   }
 
   &.loading {
-    color: #4285f4;
+    color: $auth-accent;
     cursor: default;
 
     .anticon {

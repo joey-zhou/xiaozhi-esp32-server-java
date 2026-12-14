@@ -26,7 +26,7 @@ const { t } = useI18n()
 
 <template>
   <div class="message-row" :class="msg.role">
-    <a-avatar v-if="msg.role === 'user'" :size="36" :style="{ background: '#1677ff', flexShrink: 0 }">
+    <a-avatar v-if="msg.role === 'user'" :size="36" :style="{ background: 'var(--ant-color-primary)', flexShrink: 0 }">
       <template #icon><UserOutlined /></template>
     </a-avatar>
     <a-avatar v-else-if="roleAvatar" :size="36" :src="roleAvatar" :style="{ flexShrink: 0 }" />
