@@ -1,6 +1,7 @@
 package com.xiaozhi.role;
 
 import com.xiaozhi.common.model.resp.RoleDefaultsResp;
+import com.xiaozhi.common.model.resp.RoleOptionResp;
 import com.xiaozhi.server.web.BaseController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -60,6 +61,14 @@ public class RoleController extends BaseController {
     @Operation(summary = "根据条件查询角色信息", description = "返回角色信息列表")
     public ApiResponse<PageResult<RoleResp>> list(@Valid RolePageReq req) {
         return ApiResponse.success(roleAppService.page(req, CurrentUser.id()));
+    }
+
+    @GetMapping("/options")
+    @ResponseBody
+    @SaCheckPermission("system:role:api:list")
+    @Operation(summary = "角色选项", description = "下拉与名称回显用，只给名称等几个字段")
+    public ApiResponse<List<RoleOptionResp>> options() {
+        return ApiResponse.success(roleAppService.options(CurrentUser.id()));
     }
 
     @GetMapping("/defaults")

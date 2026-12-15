@@ -1,5 +1,6 @@
 package com.xiaozhi.authrole;
 
+import com.xiaozhi.common.model.resp.AuthRoleOptionResp;
 import com.xiaozhi.server.web.BaseController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -37,6 +38,14 @@ public class AuthRoleController extends BaseController {
     @Operation(summary = "根据条件查询后台权限角色", description = "返回后台权限角色列表")
     public ApiResponse<PageResult<AuthRoleResp>> list(@Valid AuthRolePageReq req) {
         return ApiResponse.success(authRoleAppService.page(req));
+    }
+
+    @GetMapping("/options")
+    @ResponseBody
+    @SaCheckPermission("system:auth-role:api:list")
+    @Operation(summary = "后台权限角色选项", description = "用户筛选与权限配置页的角色列表用")
+    public ApiResponse<List<AuthRoleOptionResp>> options() {
+        return ApiResponse.success(authRoleAppService.options());
     }
 
     @GetMapping("/{authRoleId}/permissions")

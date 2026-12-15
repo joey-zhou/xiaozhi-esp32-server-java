@@ -5,14 +5,12 @@
 
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { queryConfigs } from '@/services/config'
-import { queryAgents } from '@/services/agent'
+import { queryConfigOptions } from '@/services/config'
+import { queryAgentOptions } from '@/services/agent'
 import { querySherpaVoices, queryLocalStt } from '@/services/role'
 import { useRequest } from '@/composables/useRequest'
 import type { ModelOption, VoiceOption, SttOption, VoiceProvider } from '@/types/role'
-import type { Config } from '@/types/config'
-import type { Agent } from '@/types/agent'
-import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
+import type { ConfigOption } from '@/types/config'
 
 /**
  * 音色提供商总表：静态清单路径、下拉显示名、标签色
@@ -133,21 +131,20 @@ export function useRoleManager() {
     modelLoading.value = true
     try {
       // 部分来源失败时照常展示已拿到的模型，只补一条提示
-      const [{ data: [llmPage] }, { data: agentPages }] = await Promise.all([
-        executeAll([() => queryConfigs({ configType: 'llm', pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE })] as const, {
+      const [{ data: [llmConfigs] }, { data: agentLists }] = await Promise.all([
+        executeAll([() => queryConfigOptions({ configType: 'llm', modelType: 'chat' })] as const, {
           errorText: t('role.loadModelFailed'),
         }),
-        executeAll(AGENT_PROVIDERS.map(({ provider }) => () => queryAgents({ provider, pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE })), {
+        executeAll(AGENT_PROVIDERS.map(({ provider }) => () => queryAgentOptions(provider)), {
           errorText: t('role.loadModelFailed'),
         }),
       ])
 
       const models: ModelOption[] = []
 
-      // 处理LLM配置（只加载对话模型）
-      const llmConfigs: Config[] = llmPage?.list ?? []
-      llmConfigs.forEach((config) => {
-        if (config.modelType !== 'chat') return
+      // 对话模型
+      const chatModels = llmConfigs ?? []
+      chatModels.forEach((config) => {
         models.push({
           label: config.configName,
           value: Number(config.configId),
@@ -161,7 +158,7 @@ export function useRoleManager() {
 
       // 处理各家智能体
       AGENT_PROVIDERS.forEach(({ provider, label }, index) => {
-        (agentPages[index]?.list ?? []).forEach((agent: Agent) => {
+        (agentLists[index] ?? []).forEach((agent) => {
           models.push({
             label: t('role.agentOptionLabel', { name: agent.agentName, provider: label }),
             value: agent.configId,
@@ -190,14 +187,14 @@ export function useRoleManager() {
       // 1. 加载TTS配置：业务码失败（没配 TTS）静默退化成空列表继续往下拼音色；
       // 请求本身挂了就中断，保留上一次的清单
       let degraded = false
-      const ttsPage = await execute(() => queryConfigs({ configType: 'tts', pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
+      const ttsList = await execute(() => queryConfigOptions({ configType: 'tts' }), {
         onFailure: () => (degraded = true),
         networkErrorText: t('role.loadVoiceFailed'),
       })
-      if (!ttsPage && !degraded) {
+      if (!ttsList && !degraded) {
         return
       }
-      const ttsConfigs: Config[] = ttsPage?.list ?? []
+      const ttsConfigs: ConfigOption[] = ttsList ?? []
       const configOf = (provider: string) => ttsConfigs.find(c => c.provider === provider)
 
       // 2. 并行加载需要的语音JSON文件和 sherpa-onnx 动态音色
@@ -248,15 +245,15 @@ export function useRoleManager() {
     try {
       // 同 loadAllVoices：没配 STT 时静默只留本地识别，请求挂了要中断并保留上一次的清单
       let degraded = false
-      const [page, local] = await Promise.all([
-        execute(() => queryConfigs({ configType: 'stt', pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
+      const [sttConfigs, local] = await Promise.all([
+        execute(() => queryConfigOptions({ configType: 'stt' }), {
           onFailure: () => (degraded = true),
           networkErrorText: t('role.loadSttFailed'),
         }),
         // 本地模型状态取不到时按"未安装"显示，不影响第三方清单
         execute(() => queryLocalStt(), QUIETLY),
       ])
-      if (!page && !degraded) {
+      if (!sttConfigs && !degraded) {
         return
       }
       const localProvider = local?.provider ?? null
@@ -271,8 +268,8 @@ export function useRoleManager() {
         })
       }
 
-      if (page?.list) {
-        page.list.forEach((config: Config) => {
+      if (sttConfigs) {
+        sttConfigs.forEach((config) => {
           options.push({
             label: config.configName,
             value: Number(config.configId),

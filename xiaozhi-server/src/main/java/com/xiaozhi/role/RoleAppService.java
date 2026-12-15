@@ -1,10 +1,12 @@
 package com.xiaozhi.role;
 
 import com.xiaozhi.common.model.bo.RoleBO;
+import com.xiaozhi.common.model.req.BasePageReq;
 import com.xiaozhi.common.model.req.RoleCreateReq;
 import com.xiaozhi.common.model.req.RolePageReq;
 import com.xiaozhi.common.model.req.RoleUpdateReq;
 import com.xiaozhi.common.model.PageResult;
+import com.xiaozhi.common.model.resp.RoleOptionResp;
 import com.xiaozhi.common.model.resp.RoleResp;
 import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.device.service.DeviceService;
@@ -62,6 +64,12 @@ public class RoleAppService {
         return roleService.page(r.getPageNo(), r.getPageSize(),
                 r.getRoleId(), r.getRoleName(), r.getIsDefault(), r.getState(), userId)
             .map(roleConvert::toResp);
+    }
+
+    /** 选项与分页同一个查询、同样按用户过滤，一次最多取一页的上限 */
+    public List<RoleOptionResp> options(Integer userId) {
+        return roleService.page(1, BasePageReq.MAX_PAGE_SIZE, null, null, null, null, userId)
+            .getList().stream().map(roleConvert::toOptionResp).toList();
     }
 
     @Transactional

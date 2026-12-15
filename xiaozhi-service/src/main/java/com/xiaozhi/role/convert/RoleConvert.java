@@ -1,6 +1,7 @@
 package com.xiaozhi.role.convert;
 
 import com.xiaozhi.common.model.bo.RoleBO;
+import com.xiaozhi.common.model.resp.RoleOptionResp;
 import com.xiaozhi.common.model.resp.RoleResp;
 import com.xiaozhi.role.dal.mysql.dataobject.RoleDO;
 import com.xiaozhi.role.domain.Role;
@@ -12,6 +13,8 @@ import org.mapstruct.Mapping;
 public interface RoleConvert {
 
     RoleResp toResp(RoleProjection projection);
+
+    RoleOptionResp toOptionResp(RoleProjection projection);
 
     /**
      * 读路径的 DO → BO：该列为 NULL 的历史行补默认值。

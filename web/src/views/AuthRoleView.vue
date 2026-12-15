@@ -4,11 +4,10 @@ import type { Component } from 'vue'
 import { message } from 'ant-design-vue'
 import type { TableColumnsType } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { queryAuthRoles, getAuthRolePermissionConfig, updateAuthRolePermissions } from '@/services/authRole'
+import { queryAuthRoleOptions, getAuthRolePermissionConfig, updateAuthRolePermissions } from '@/services/authRole'
 import { useRequest } from '@/composables/useRequest'
 import { resolveMenuIcon } from '@/utils/menuIcons'
-import type { AuthRole, AuthRolePermissionConfig, PermissionTreeNode } from '@/types/authRole'
-import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
+import type { AuthRoleOption, AuthRolePermissionConfig, PermissionTreeNode } from '@/types/authRole'
 
 type PermissionTableItem = PermissionTreeNode & {
   children?: PermissionTableItem[]
@@ -17,7 +16,7 @@ type PermissionTableItem = PermissionTreeNode & {
 
 const { t } = useI18n()
 
-const authRoles = ref<AuthRole[]>([])
+const authRoles = ref<AuthRoleOption[]>([])
 const permissionConfig = ref<AuthRolePermissionConfig | null>(null)
 const selectedAuthRoleId = ref<number>()
 const checkedPermissionIds = ref<number[]>([])
@@ -151,14 +150,14 @@ onMounted(() => {
 async function loadAuthRoles() {
   roleLoading.value = true
   try {
-    const page = await executeAuthRoles(() => queryAuthRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
+    const roles = await executeAuthRoles(() => queryAuthRoleOptions(), {
       errorText: t('authRole.loadRolesFailed'),
     })
-    if (!page?.list) {
+    if (!roles) {
       return
     }
 
-    authRoles.value = page.list
+    authRoles.value = roles
     if (!authRoles.value.length) {
       selectedAuthRoleId.value = undefined
       permissionConfig.value = null

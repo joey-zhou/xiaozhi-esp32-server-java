@@ -35,10 +35,10 @@ export const DEFAULT_PAGE_SIZE = 10
 export const PAGE_SIZE_OPTIONS = ['10', '30', '50', '100', '1000']
 
 /**
- * 下拉框、名称回显这类要拉全量的列表，一页按后端上限取
+ * 分页接口一页最多取多少条，只给导出这类逐页累加的场景用；下拉与回显走各资源的 options 接口
  * 真源 BasePageReq.java MAX_PAGE_SIZE
  */
-export const FULL_LIST_PAGE_SIZE = 1000
+export const MAX_PAGE_SIZE = 1000
 
 /**
  * 文件上传等长请求的超时（毫秒）；后端没有对应上限，按大文件实测耗时定

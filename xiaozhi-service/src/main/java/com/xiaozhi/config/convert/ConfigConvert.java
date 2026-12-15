@@ -4,6 +4,7 @@ import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.req.ConfigCreateReq;
 import com.xiaozhi.common.model.req.ConfigTestReq;
 import com.xiaozhi.common.model.req.ConfigUpdateReq;
+import com.xiaozhi.common.model.resp.ConfigOptionResp;
 import com.xiaozhi.common.model.resp.ConfigResp;
 import com.xiaozhi.config.dal.mysql.dataobject.ConfigDO;
 import com.xiaozhi.config.domain.AiConfig;
@@ -40,6 +41,8 @@ public interface ConfigConvert {
     ConfigBO toBO(ConfigUpdateReq req);
 
     ConfigResp toResp(ConfigBO configBO);
+
+    ConfigOptionResp toOptionResp(ConfigBO configBO);
 
     /**
      * 写路径出参：字段全部取自刚落库的聚合根，时间戳由 Repository 在写完后回填。

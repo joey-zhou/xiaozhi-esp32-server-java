@@ -1,6 +1,6 @@
 import { http } from './request'
 import api from './api'
-import type { Config, ConfigQueryParams } from '@/types/config'
+import type { Config, ConfigOption, ConfigOptionQuery, ConfigQueryParams } from '@/types/config'
 import type { PlatformConfig } from '@/types/agent'
 
 /**
@@ -8,6 +8,13 @@ import type { PlatformConfig } from '@/types/agent'
  */
 export function queryConfigs<T = Config>(params: Partial<ConfigQueryParams>) {
   return http.getPage<T>(api.config.root, params)
+}
+
+/**
+ * 配置选项，选模型、选合成与识别服务一次取全
+ */
+export function queryConfigOptions(params: ConfigOptionQuery) {
+  return http.getList<ConfigOption>(`${api.config.root}/options`, { ...params })
 }
 
 /**

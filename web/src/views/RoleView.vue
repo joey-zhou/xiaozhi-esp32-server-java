@@ -22,14 +22,15 @@ import { useUserStore } from '@/store/user'
 import { ROUTES } from '@/router/routes'
 import { shouldIgnoreRequestError } from '@/services/request'
 import { queryRoles, addRole, updateRole, deleteRole, getRoleDefaults } from '@/services/role'
-import { queryTemplates } from '@/services/template'
+import { queryTemplateOptions } from '@/services/template'
 import { useAvatar } from '@/composables/useAvatar'
 import { useAvatarUpload } from '@/composables/useAvatarUpload'
-import type { ModelOption, PromptTemplate, Role, RoleDefaults, RoleFormData, RoleSubmitData } from '@/types/role'
+import type { ModelOption, Role, RoleDefaults, RoleFormData, RoleSubmitData } from '@/types/role'
+import type { TemplateOption } from '@/types/template'
 import type { TableColumnsType } from 'ant-design-vue'
 import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
-import { VOICE_PREVIEW_PERMISSIONS, FULL_LIST_PAGE_SIZE } from '@/constants/api'
+import { VOICE_PREVIEW_PERMISSIONS } from '@/constants/api'
 
 const { t } = useI18n()
 const { getAvatarUrl } = useAvatar()
@@ -170,7 +171,7 @@ const voiceCacheKey = (voiceName: string) =>
 // 提示词模板
 const promptEditorMode = ref<'custom' | 'template'>('custom')
 const selectedTemplateId = ref<number>()
-const promptTemplates = ref<PromptTemplate[]>([])
+const promptTemplates = ref<TemplateOption[]>([])
 const { loading: templatesLoading, execute: executeTemplates } = useRequest()
 
 const selectedProvider = ref<string>('')
@@ -567,11 +568,11 @@ const notifyLoadFailed = (error: unknown, messageKey: string) => {
 
 // 加载提示词模板
 const loadTemplates = async () => {
-  await executeTemplates(() => queryTemplates({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
+  await executeTemplates(() => queryTemplateOptions(), {
     showError: false,
     // data 为空时保留原列表，不能让 undefined 盖掉
     onSuccess: (data) => {
-      promptTemplates.value = data?.list ?? promptTemplates.value
+      promptTemplates.value = data ?? promptTemplates.value
     },
     onError: (error) => notifyLoadFailed(error, 'role.loadTemplateFailed'),
   })

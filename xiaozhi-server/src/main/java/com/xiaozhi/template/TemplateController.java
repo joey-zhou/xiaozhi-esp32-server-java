@@ -1,5 +1,7 @@
 package com.xiaozhi.template;
 
+import com.xiaozhi.common.model.req.BasePageReq;
+import com.xiaozhi.common.model.resp.TemplateOptionResp;
 import com.xiaozhi.server.web.BaseController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -19,6 +21,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -46,6 +49,16 @@ public class TemplateController extends BaseController {
         return ApiResponse.success(templateService
             .page(req.getPageNo(), req.getPageSize(), req.getTemplateName(), req.getCategory(), CurrentUser.id())
             .map(templateConvert::toResp));
+    }
+
+    @GetMapping("/options")
+    @ResponseBody
+    @SaCheckPermission("system:prompt-template:api:list")
+    @Operation(summary = "模板选项", description = "角色选模板用，带模板内容")
+    public ApiResponse<List<TemplateOptionResp>> options() {
+        return ApiResponse.success(templateService
+            .page(1, BasePageReq.MAX_PAGE_SIZE, null, null, CurrentUser.id())
+            .getList().stream().map(templateConvert::toOptionResp).toList());
     }
 
     /**

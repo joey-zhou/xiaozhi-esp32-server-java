@@ -2,8 +2,10 @@ package com.xiaozhi.role;
 
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.common.model.PageResult;
+import com.xiaozhi.common.model.req.BasePageReq;
 import com.xiaozhi.common.model.req.RoleCreateReq;
 import com.xiaozhi.common.model.req.RoleUpdateReq;
+import com.xiaozhi.common.model.resp.RoleOptionResp;
 import com.xiaozhi.common.model.resp.RoleResp;
 import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.mcptoolexclude.service.McpToolExcludeService;
@@ -15,6 +17,7 @@ import com.xiaozhi.role.domain.repository.RoleRepository;
 import com.xiaozhi.role.domain.vo.AudioConfig;
 import com.xiaozhi.role.domain.vo.LlmConfig;
 import com.xiaozhi.role.domain.vo.VoiceConfig;
+import com.xiaozhi.role.model.RoleProjection;
 import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.summary.service.SummaryService;
 import org.junit.jupiter.api.BeforeEach;
@@ -266,6 +269,23 @@ class RoleAppServiceTest {
         assertThat(resp.getTtsPitch()).isEqualTo(1.0d);
         assertThat(resp.getTtsSpeed()).isEqualTo(1.0d);
         assertThat(resp.getInactiveTimeoutSeconds()).isEqualTo(60);
+    }
+
+    /** 选项与分页同一个查询、同样按用户过滤，只给名称等几个字段 */
+    @Test
+    void optionsComeFromTheUserScopedQuery() {
+        RoleProjection projection = new RoleProjection();
+        projection.setRoleId(ROLE_ID);
+        projection.setRoleName("小智");
+        projection.setRoleDesc("语音助手");
+        projection.setAvatar("avatar/role.png");
+        projection.setIsDefault("1");
+        projection.setModelName("qwen-plus");
+        when(roleService.page(1, BasePageReq.MAX_PAGE_SIZE, null, null, null, null, 7))
+            .thenReturn(new PageResult<>(List.of(projection), 1L, 1, BasePageReq.MAX_PAGE_SIZE));
+
+        assertThat(roleAppService.options(7))
+            .containsExactly(new RoleOptionResp(ROLE_ID, "小智", "语音助手", "avatar/role.png", "1"));
     }
 
     /** 模拟仓储 save()：insert 后回填自增主键 */

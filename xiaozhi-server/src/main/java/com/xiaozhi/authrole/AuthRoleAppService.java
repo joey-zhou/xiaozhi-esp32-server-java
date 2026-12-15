@@ -6,6 +6,8 @@ import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.bo.AuthRoleBO;
 import com.xiaozhi.common.model.req.AuthRolePageReq;
+import com.xiaozhi.common.model.req.BasePageReq;
+import com.xiaozhi.common.model.resp.AuthRoleOptionResp;
 import com.xiaozhi.common.model.resp.AuthRolePermissionConfigResp;
 import com.xiaozhi.common.model.resp.AuthRoleResp;
 import com.xiaozhi.permission.convert.PermissionConvert;
@@ -37,6 +39,12 @@ public class AuthRoleAppService {
         AuthRolePageReq r = req == null ? new AuthRolePageReq() : req;
         return authRoleService.page(r.getPageNo(), r.getPageSize(), r.getAuthRoleName(), r.getRoleKey(), r.getStatus())
             .map(authRoleConvert::toResp);
+    }
+
+    /** 与分页同一个查询，一次最多取一页的上限 */
+    public List<AuthRoleOptionResp> options() {
+        return authRoleService.page(1, BasePageReq.MAX_PAGE_SIZE, null, null, null)
+            .getList().stream().map(authRoleConvert::toOptionResp).toList();
     }
 
     public AuthRolePermissionConfigResp getPermissionConfig(Integer authRoleId) {

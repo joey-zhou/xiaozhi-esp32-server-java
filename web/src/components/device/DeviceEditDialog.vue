@@ -2,13 +2,13 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Device } from '@/types/device'
-import type { Role } from '@/types/role'
+import type { RoleOption } from '@/types/role'
 
 const { t } = useI18n()
 
 interface Props {
   current: Device | null
-  roleItems: Role[]
+  roleItems: RoleOption[]
   clearMemoryLoading?: boolean
 }
 

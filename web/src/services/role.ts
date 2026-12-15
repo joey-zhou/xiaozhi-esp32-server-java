@@ -1,6 +1,6 @@
 import { http } from './request'
 import api from './api'
-import type { Role, RoleDefaults, RoleQueryParams, RoleSubmitData, TestVoiceParams, TestVoiceResult, LocalStt } from '@/types/role'
+import type { Role, RoleDefaults, RoleOption, RoleQueryParams, RoleSubmitData, TestVoiceParams, TestVoiceResult, LocalStt } from '@/types/role'
 import type { SystemGlobalToolSummary } from '@/types/mcpTool'
 
 /**
@@ -19,6 +19,13 @@ function assertRoleId(roleId: number): void {
  */
 export function queryRoles(params: Partial<RoleQueryParams>) {
   return http.getPage<Role>(api.role.root, params)
+}
+
+/**
+ * 角色选项，下拉与名称回显一次取全
+ */
+export function queryRoleOptions() {
+  return http.getList<RoleOption>(`${api.role.root}/options`)
 }
 
 /**

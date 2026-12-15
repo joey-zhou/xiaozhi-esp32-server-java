@@ -1,8 +1,5 @@
 import type { PageQueryParams } from './api'
 
-// 角色编辑页用到的模板类型只在模板领域文件里定义一份
-export type { PromptTemplate } from './template'
-
 export type RoleModelType = 'llm' | 'agent'
 export type VoiceProvider = 'edge' | 'aliyun' | 'aliyun-nls' | 'volcengine' | 'xfyun' | 'minimax' | 'tencent' | 'sherpa-onnx'
 
@@ -161,4 +158,14 @@ export interface RoleSubmitData {
   inactiveTimeoutSeconds?: number
   isDefault?: '0' | '1'
   excludeTools?: string[]
+}
+
+/** 角色选项，下拉与名称回显用，对应后端 RoleOptionResp */
+export interface RoleOption {
+  roleId: number
+  roleName: string
+  roleDesc?: string
+  avatar?: string
+  /** 1 默认 0 非默认 */
+  isDefault: '0' | '1'
 }

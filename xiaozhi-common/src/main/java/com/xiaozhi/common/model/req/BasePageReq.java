@@ -11,7 +11,7 @@ import java.io.Serializable;
 @Schema(description = "分页请求基类")
 public abstract class BasePageReq implements Serializable {
 
-    /** 一页最多取多少条，前端拉全量的下拉数据按这个取 */
+    /** 一页最多取多少条；选项接口一次最多也只返回这么多 */
     public static final int MAX_PAGE_SIZE = 1000;
 
     @Schema(description = "页码", example = "1")

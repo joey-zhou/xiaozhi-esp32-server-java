@@ -2,9 +2,12 @@ package com.xiaozhi.config;
 
 import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.common.model.bo.ConfigBO;
+import com.xiaozhi.common.model.req.BasePageReq;
 import com.xiaozhi.common.model.req.ConfigCreateReq;
+import com.xiaozhi.common.model.req.ConfigOptionReq;
 import com.xiaozhi.common.model.req.ConfigPageReq;
 import com.xiaozhi.common.model.req.ConfigUpdateReq;
+import com.xiaozhi.common.model.resp.ConfigOptionResp;
 import com.xiaozhi.common.model.resp.ConfigResp;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.config.convert.ConfigConvert;
@@ -12,6 +15,7 @@ import com.xiaozhi.config.domain.AiConfig;
 import com.xiaozhi.config.domain.repository.ConfigRepository;
 import com.xiaozhi.config.service.ConfigService;
 import jakarta.annotation.Resource;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +44,13 @@ public class ConfigAppService {
             r.getConfigType(), r.getConfigName(), r.getModelType(),
             r.getProvider(), r.getIsDefault(), r.getState(), userId)
             .map(configConvert::toResp);
+    }
+
+    /** 选项与分页同一个查询、同样按用户过滤，一次最多取一页的上限 */
+    public List<ConfigOptionResp> options(ConfigOptionReq req, Integer userId) {
+        return configService.page(1, BasePageReq.MAX_PAGE_SIZE,
+            req.getConfigType(), null, req.getModelType(), null, null, null, userId)
+            .getList().stream().map(configConvert::toOptionResp).toList();
     }
 
     @Transactional

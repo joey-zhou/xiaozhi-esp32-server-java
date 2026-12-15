@@ -1,101 +1,66 @@
-import { shallowRef, computed } from 'vue'
+import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRequest } from '@/composables/useRequest'
-import type { ApiResponse } from '@/types/api'
+import type { ApiResponse, PageData } from '@/types/api'
 
 /**
- * 卡片列表管理 Composable
- * 用于管理卡片式列表的搜索、加载、骨架屏等功能
+ * 卡片列表：服务端分页、页码与首屏骨架状态
  */
-
-export interface UseCardListOptions<T extends object> {
-  /**
-   * 取数：直接交 service 调用，业务码由执行器判；返回列表或分页结果都行
-   */
-  fetchData: () => Promise<ApiResponse<T[] | { list?: T[] | null } | null>>
-  
-  /**
-   * 搜索字段（支持多字段搜索）
-   */
-  searchFields: (keyof T)[]
-  
-  /**
-   * 默认骨架屏数量
-   */
-  defaultSkeletonCount?: number
+export interface UseCardListOptions<T> {
+  /** 按页取数：直接交 service 调用，业务码由执行器判 */
+  fetchPage: (pageNo: number, pageSize: number) => Promise<ApiResponse<PageData<T>>>
+  /** 一页几张卡片 */
+  pageSize: number
+  /** 取数失败且后端没给原文时的提示，默认「加载数据失败」 */
+  errorText?: string
 }
 
 /** 构造时不取数，由页面在 onMounted 里调 loadData */
-export function useCardList<T extends object>(options: UseCardListOptions<T>) {
+export function useCardList<T>(options: UseCardListOptions<T>) {
   const { t } = useI18n()
   const { executeFull } = useRequest()
-  
-  // 加载状态
+
   const loading = shallowRef(false)
-  
-  // 搜索关键词
-  const searchQuery = shallowRef('')
-  
-  // 所有数据（使用 shallowRef 避免深层响应式）
-  const allItems = shallowRef<T[]>([])
-  
-  // 过滤后的数据
-  const filteredItems = computed(() => {
-    if (!searchQuery.value.trim()) {
-      return allItems.value
-    }
-    
-    const query = searchQuery.value.toLowerCase()
-    return allItems.value.filter(item => {
-      return options.searchFields.some(field => {
-        const value = item[field as keyof T]
-        if (value === null || value === undefined) {
-          return false
-        }
-        return String(value).toLowerCase().includes(query)
-      })
-    })
-  })
-  
-  // 骨架屏数量（动态计算）
-  const skeletonCount = computed(() => {
-    // 如果正在加载且没有数据，显示默认数量
-    if (loading.value && allItems.value.length === 0) {
-      return options.defaultSkeletonCount || 6
-    }
-    // 如果有数据，根据实际数量显示（最多6个）
-    return Math.max(1, Math.min(allItems.value.length, 6))
-  })
-  
-  // 是否为空
-  const isEmpty = computed(() => {
-    return !loading.value && filteredItems.value.length === 0
-  })
-  
-  // 是否有数据
-  const hasData = computed(() => {
-    return filteredItems.value.length > 0
-  })
-  
-  /**
-   * 加载数据
-   */
+  const items = shallowRef<T[]>([])
+  const total = shallowRef(0)
+  const currentPage = shallowRef(1)
+  /** 取过一次数（成败都算），之前显示骨架屏 */
+  const loaded = shallowRef(false)
+
   const loadData = async () => {
-    const { ok, data } = await executeFull(() => options.fetchData(), {
+    const { ok, data } = await executeFull(() => options.fetchPage(currentPage.value, options.pageSize), {
       loadingRef: loading,
-      errorText: t('common.loadDataFailed'),
+      errorText: options.errorText ?? t('common.loadDataFailed'),
     })
-    if (ok) {
-      allItems.value = Array.isArray(data) ? data : (data?.list ?? [])
+    if (ok && data) {
+      items.value = data.list ?? []
+      total.value = data.total
     }
+    loaded.value = true
+  }
+
+  const changePage = (page: number) => {
+    currentPage.value = page
+    return loadData()
+  }
+
+  /** 删掉的是当前页最后一张时退回上一页再拉 */
+  const reloadAfterRemoval = () => {
+    if (items.value.length === 1 && currentPage.value > 1) {
+      currentPage.value -= 1
+    }
+    return loadData()
   }
 
   return {
     loading,
-    filteredItems,
-    skeletonCount,
-    isEmpty,
-    hasData,
-    loadData
+    items,
+    total,
+    currentPage,
+    pageSize: options.pageSize,
+    loaded,
+    loadData,
+    changePage,
+    reloadAfterRemoval,
   }
 }

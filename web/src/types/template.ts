@@ -33,3 +33,12 @@ export interface CategoryOption {
   label: string
   value: string
 }
+
+/** 提示词模板选项，选中后把内容填进角色描述，对应后端 TemplateOptionResp */
+export interface TemplateOption {
+  templateId: number
+  templateName: string
+  templateContent: string
+  /** 1 默认 0 非默认 */
+  isDefault: '0' | '1'
+}

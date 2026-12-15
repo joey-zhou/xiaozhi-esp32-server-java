@@ -115,3 +115,18 @@ export interface LLMFactory {
   rank?: string
   status?: string
 }
+
+/** 配置选项，选模型、选合成与识别服务用，对应后端 ConfigOptionResp */
+export interface ConfigOption {
+  configId: number
+  configName: string
+  configDesc?: string
+  provider: string
+  modelType?: ConfigModelType
+}
+
+/** 配置选项的查询条件，对应后端 ConfigOptionReq */
+export interface ConfigOptionQuery {
+  configType: ConfigType
+  modelType?: ConfigModelType
+}

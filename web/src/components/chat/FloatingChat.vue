@@ -9,12 +9,12 @@ import { useWebSocket } from '@/composables/useWebSocket'
 import { resolveWsUrl } from '@/services/websocket'
 import { useScroll } from '@/composables/useScroll'
 import { useRequest } from '@/composables/useRequest'
-import { queryRoles } from '@/services/role'
+import { queryRoleOptions } from '@/services/role'
 import { updateDevice } from '@/services/device'
 import { getRelativeTime } from '@/utils/date'
-import type { Role } from '@/types/role'
+import type { RoleOption } from '@/types/role'
 import RobotAvatar from '@/components/RobotAvatar.vue'
-import { FULL_LIST_PAGE_SIZE, WEB_CHAT_DEVICE_PREFIX } from '@/constants/api'
+import { WEB_CHAT_DEVICE_PREFIX } from '@/constants/api'
 
 const { t } = useI18n()
 const { execute, executeOk } = useRequest()
@@ -47,7 +47,7 @@ const { containerRef: chatContentRef, scrollToBottom, isAtBottom } = useScroll({
 })
 
 // 角色列表和当前选中的角色
-const roleList = ref<Role[]>([])
+const roleList = ref<RoleOption[]>([])
 const selectedRoleId = ref<number | undefined>()
 
 // 头像
@@ -66,12 +66,11 @@ const wsConfig = computed(() => ({
 
 // 获取角色列表
 const fetchRoles = async () => {
-  // 后端默认只返回 10 条，不给分页会让角色多时选不到
-  const page = await execute(() => queryRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
+  const roles = await execute(() => queryRoleOptions(), {
     errorText: t('common.loadDataFailed'),
   })
-  if (page?.list) {
-    roleList.value = page.list
+  if (roles) {
+    roleList.value = roles
     // 设置默认选中的角色（第一个默认角色或第一个角色）
     const defaultRole = roleList.value.find(r => r.isDefault === '1')
     selectedRoleId.value = defaultRole?.roleId || roleList.value[0]?.roleId

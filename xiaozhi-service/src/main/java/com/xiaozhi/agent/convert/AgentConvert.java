@@ -2,6 +2,7 @@ package com.xiaozhi.agent.convert;
 
 import com.xiaozhi.common.model.bo.AgentBO;
 import com.xiaozhi.common.model.bo.ConfigBO;
+import com.xiaozhi.common.model.resp.AgentOptionResp;
 import com.xiaozhi.common.model.resp.AgentResp;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -11,6 +12,8 @@ import org.mapstruct.Mapping;
 public interface AgentConvert {
 
     AgentResp toResp(AgentBO agentBO);
+
+    AgentOptionResp toOptionResp(AgentBO agentBO);
 
     /**
      * 第三方平台的智能体在本系统里以一条 llm 配置的形态落库，列表行就由这条配置拼出。

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const serviceMock = vi.hoisted(() => ({
-  queryConfigs: vi.fn(),
-  queryAgents: vi.fn(),
+  queryConfigOptions: vi.fn(),
+  queryAgentOptions: vi.fn(),
   querySherpaVoices: vi.fn(),
   queryLocalStt: vi.fn(),
 }))
 
-vi.mock('@/services/config', () => ({ queryConfigs: serviceMock.queryConfigs }))
-vi.mock('@/services/agent', () => ({ queryAgents: serviceMock.queryAgents }))
+vi.mock('@/services/config', () => ({ queryConfigOptions: serviceMock.queryConfigOptions }))
+vi.mock('@/services/agent', () => ({ queryAgentOptions: serviceMock.queryAgentOptions }))
 vi.mock('@/services/role', () => ({
   querySherpaVoices: serviceMock.querySherpaVoices,
   queryLocalStt: serviceMock.queryLocalStt,
@@ -17,7 +17,7 @@ vi.mock('@/services/role', () => ({
 import { message } from 'ant-design-vue'
 import { useRoleManager } from '../useRoleManager'
 
-const page = (list: unknown[]) => ({ code: 200, message: 'ok', data: { list, total: list.length } })
+const options = (list: unknown[]) => ({ code: 200, message: 'ok', data: list })
 
 const EDGE_JSON = [
   { Locale: 'zh-CN', ShortName: 'zh-CN-XiaoxiaoNeural', Gender: 'Female' },
@@ -42,28 +42,30 @@ describe('useRoleManager', () => {
   })
 
   it('对话模型与智能体合并降级：单源异常不阻塞全局，重复加载不累加', async () => {
-    serviceMock.queryConfigs.mockResolvedValue(
-      page([{ configId: 1, configName: 'gpt', modelType: 'chat', provider: 'openai' }]),
+    serviceMock.queryConfigOptions.mockResolvedValue(
+      options([{ configId: 1, configName: 'gpt', modelType: 'chat', provider: 'openai' }]),
     )
-    serviceMock.queryAgents.mockImplementation(async ({ provider }: { provider: string }) => {
+    serviceMock.queryAgentOptions.mockImplementation(async (provider: string) => {
       if (provider === 'coze') throw new Error('coze down')
-      if (provider === 'dify') return page([{ configId: 2, agentName: 'dify-bot', provider: 'dify' }])
-      return page([])
+      if (provider === 'dify') return options([{ configId: 2, agentName: 'dify-bot', provider: 'dify' }])
+      return options([])
     })
 
     const { allModels, loadAllModels } = useRoleManager()
     await loadAllModels()
     expect(allModels.value.map(m => m.value)).toEqual([1, 2])
     expect(message.error).toHaveBeenCalledTimes(1)
+    // 只要对话模型，由后端筛
+    expect(serviceMock.queryConfigOptions).toHaveBeenCalledWith({ configType: 'llm', modelType: 'chat' })
 
-    serviceMock.queryAgents.mockResolvedValue(page([]))
+    serviceMock.queryAgentOptions.mockResolvedValue(options([]))
     await loadAllModels()
     expect(allModels.value.map(m => m.value)).toEqual([1])
   })
 
   it('按需加载并跨实例缓存静态音色清单，区分中文 Edge 与已配置 TTS 提供商', async () => {
     const fetchMock = stubVoiceJsonFetch()
-    serviceMock.queryConfigs.mockResolvedValue(page([{ configId: 9, provider: 'aliyun' }]))
+    serviceMock.queryConfigOptions.mockResolvedValue(options([{ configId: 9, provider: 'aliyun' }]))
 
     const first = useRoleManager()
     await first.loadAllVoices()
@@ -89,7 +91,7 @@ describe('useRoleManager', () => {
     const manager = useRoleManager()
 
     // 非 200 静默退化：TTS 仅剩 edge，STT 仅留本地识别
-    serviceMock.queryConfigs.mockResolvedValue({ code: 500, message: 'empty', data: null })
+    serviceMock.queryConfigOptions.mockResolvedValue({ code: 500, message: 'empty', data: null })
     await manager.loadAllVoices()
     await manager.loadSttOptions()
     expect(manager.allVoices.value.map(v => v.provider)).toEqual(['edge'])
@@ -97,7 +99,7 @@ describe('useRoleManager', () => {
     expect(message.error).not.toHaveBeenCalled()
 
     // 无本地模型时清空本地识别选项
-    serviceMock.queryConfigs.mockResolvedValue(page([{ configId: 3, configName: '火山', configDesc: 'd' }]))
+    serviceMock.queryConfigOptions.mockResolvedValue(options([{ configId: 3, configName: '火山', configDesc: 'd' }]))
     serviceMock.queryLocalStt.mockResolvedValueOnce({ code: 200, message: 'ok', data: { provider: null, available: false } })
     await manager.loadSttOptions()
     expect(manager.sttOptions.value.map(o => o.label)).toEqual(['火山'])
@@ -105,7 +107,7 @@ describe('useRoleManager', () => {
 
     // 请求抛错保留上一次清单并报错
     const prevStt = manager.sttOptions.value
-    serviceMock.queryConfigs.mockRejectedValueOnce(new Error('network'))
+    serviceMock.queryConfigOptions.mockRejectedValueOnce(new Error('network'))
     await manager.loadSttOptions()
     expect(manager.sttOptions.value).toBe(prevStt)
     expect(message.error).toHaveBeenCalledWith(expect.objectContaining({ content: 'role.loadSttFailed' }))

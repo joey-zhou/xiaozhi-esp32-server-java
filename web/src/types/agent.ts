@@ -75,3 +75,11 @@ export interface FormItem {
 export type PlatformFormItems = {
   [key: string]: FormItem[]
 }
+
+/** 智能体选项，角色选模型用，对应后端 AgentOptionResp */
+export interface AgentOption {
+  configId: number
+  provider: string
+  agentName: string
+  agentDesc?: string
+}

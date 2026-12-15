@@ -1,5 +1,7 @@
 package com.xiaozhi.config;
 
+import com.xiaozhi.common.model.req.ConfigOptionReq;
+import com.xiaozhi.common.model.resp.ConfigOptionResp;
 import com.xiaozhi.server.web.BaseController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -19,6 +21,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
 
@@ -52,6 +55,14 @@ public class ConfigController extends BaseController {
     @Operation(summary = "根据条件查询配置", description = "返回配置信息列表")
     public ApiResponse<PageResult<ConfigResp>> list(@Valid ConfigPageReq req) {
         return ApiResponse.success(configAppService.page(req, CurrentUser.id()));
+    }
+
+    @GetMapping("/options")
+    @ResponseBody
+    @SaCheckPermission("system:config:api:list")
+    @Operation(summary = "配置选项", description = "选模型、选合成与识别服务用，不带凭据")
+    public ApiResponse<List<ConfigOptionResp>> options(@Valid ConfigOptionReq req) {
+        return ApiResponse.success(configAppService.options(req, CurrentUser.id()));
     }
 
     /**

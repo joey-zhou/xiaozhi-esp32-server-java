@@ -6,14 +6,14 @@ import { useTable } from '@/composables/useTable'
 import { useExport } from '@/composables/useExport'
 import { useRequest } from '@/composables/useRequest'
 import TableEmptyState from '@/components/TableEmptyState.vue'
-import { queryAuthRoles } from '@/services/authRole'
+import { queryAuthRoleOptions } from '@/services/authRole'
 import { useLoadingStore } from '@/store/loading'
 import { queryUsers } from '@/services/user'
 import { useAvatar } from '@/composables/useAvatar'
-import type { AuthRole } from '@/types/authRole'
+import type { AuthRoleOption } from '@/types/authRole'
 import type { User, UserQueryParams } from '@/types/user'
 import dayjs from 'dayjs'
-import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
+import { MAX_PAGE_SIZE } from '@/constants/api'
 
 const { t } = useI18n()
 const { getAvatarUrl } = useAvatar()
@@ -33,7 +33,7 @@ const {
 
 // 全局 Loading
 const loadingStore = useLoadingStore()
-const authRoleOptions = ref<AuthRole[]>([])
+const authRoleOptions = ref<AuthRoleOption[]>([])
 const { execute: executeAuthRoles } = useRequest()
 const { executeAllPages: executeExportPages } = useRequest()
 
@@ -146,11 +146,11 @@ function buildQueryParams(): UserQueryParams {
 
 async function loadAuthRoleOptions() {
   // 只是筛选项加载失败，不打断页面；传输层错误已由 request.ts 拦截器弹过提示
-  const page = await executeAuthRoles(() => queryAuthRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
+  const roles = await executeAuthRoles(() => queryAuthRoleOptions(), {
     showError: false,
   })
-  if (page?.list) {
-    authRoleOptions.value = page.list
+  if (roles) {
+    authRoleOptions.value = roles
   }
 }
 
@@ -159,8 +159,8 @@ async function handleExport() {
   loadingStore.showLoading(t('common.exporting'))
   try {
     const allData = await executeExportPages(
-      pageNo => queryUsers({ ...buildQueryParams(), pageNo, pageSize: FULL_LIST_PAGE_SIZE }),
-      FULL_LIST_PAGE_SIZE,
+      pageNo => queryUsers({ ...buildQueryParams(), pageNo, pageSize: MAX_PAGE_SIZE }),
+      MAX_PAGE_SIZE,
       { errorText: t('common.exportFailed') },
     )
     if (!allData) {

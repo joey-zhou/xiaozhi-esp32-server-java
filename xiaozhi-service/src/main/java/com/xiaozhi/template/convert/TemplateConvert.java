@@ -3,6 +3,7 @@ package com.xiaozhi.template.convert;
 import com.xiaozhi.common.model.bo.TemplateBO;
 import com.xiaozhi.common.model.req.TemplateCreateReq;
 import com.xiaozhi.common.model.req.TemplateUpdateReq;
+import com.xiaozhi.common.model.resp.TemplateOptionResp;
 import com.xiaozhi.common.model.resp.TemplateResp;
 import com.xiaozhi.template.dal.mysql.dataobject.TemplateDO;
 import org.mapstruct.BeanMapping;
@@ -34,6 +35,8 @@ public interface TemplateConvert {
     TemplateBO toBO(TemplateUpdateReq req);
 
     TemplateResp toResp(TemplateBO bo);
+
+    TemplateOptionResp toOptionResp(TemplateBO bo);
 
     @Mapping(target = "templateId", ignore = true)
     @Mapping(target = "userId", ignore = true)
