@@ -29,7 +29,7 @@ import type { ModelOption, PromptTemplate, Role, RoleDefaults, RoleFormData, Rol
 import type { TableColumnsType } from 'ant-design-vue'
 import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
-import { VOICE_PREVIEW_PERMISSIONS } from '@/constants/api'
+import { VOICE_PREVIEW_PERMISSIONS, FULL_LIST_PAGE_SIZE } from '@/constants/api'
 
 const { t } = useI18n()
 const { getAvatarUrl } = useAvatar()
@@ -567,7 +567,7 @@ const notifyLoadFailed = (error: unknown, messageKey: string) => {
 
 // 加载提示词模板
 const loadTemplates = async () => {
-  await executeTemplates(() => queryTemplates({ pageNo: 1, pageSize: 1000 }), {
+  await executeTemplates(() => queryTemplates({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
     showError: false,
     // data 为空时保留原列表，不能让 undefined 盖掉
     onSuccess: (data) => {

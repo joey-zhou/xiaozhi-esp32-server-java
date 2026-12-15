@@ -14,6 +14,7 @@ import { updateDevice } from '@/services/device'
 import { getRelativeTime } from '@/utils/date'
 import type { Role } from '@/types/role'
 import RobotAvatar from '@/components/RobotAvatar.vue'
+import { FULL_LIST_PAGE_SIZE, WEB_CHAT_DEVICE_PREFIX } from '@/constants/api'
 
 const { t } = useI18n()
 const { execute, executeOk } = useRequest()
@@ -54,7 +55,7 @@ const userAvatar = computed(() => getAvatarUrl(userStore.userInfo?.avatar))
 
 // 虚拟设备ID，格式以后端 WebChatDevice（xiaozhi-common）为准；未登录时为空，此时不允许连接与切换角色
 const virtualDeviceId = computed(() =>
-  userStore.userInfo?.userId ? `user_chat_${userStore.userInfo.userId}` : ''
+  userStore.userInfo?.userId ? `${WEB_CHAT_DEVICE_PREFIX}${userStore.userInfo.userId}` : ''
 )
 
 const wsConfig = computed(() => ({
@@ -66,7 +67,7 @@ const wsConfig = computed(() => ({
 // 获取角色列表
 const fetchRoles = async () => {
   // 后端默认只返回 10 条，不给分页会让角色多时选不到
-  const page = await execute(() => queryRoles({ pageNo: 1, pageSize: 1000 }), {
+  const page = await execute(() => queryRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
     errorText: t('common.loadDataFailed'),
   })
   if (page?.list) {

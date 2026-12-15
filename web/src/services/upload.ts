@@ -1,10 +1,10 @@
 import type { AxiosProgressEvent } from 'axios'
 import { http } from './request'
 import api from './api'
+import { UPLOAD_TIMEOUT } from '@/constants/api'
 import type { FileUploadResp } from '@/types/upload'
 
-// axios 实例默认 30s 超时，大文件会被中途打断，上传单独放宽到 5 分钟
-export const UPLOAD_TIMEOUT = 300000
+// axios 实例默认 30s 超时，大文件会被中途打断，上传单独放宽
 
 /**
  * 通用文件上传

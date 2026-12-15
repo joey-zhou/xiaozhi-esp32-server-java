@@ -15,6 +15,12 @@ export const REQUEST_TIMEOUT = 30000
 export const CODE_CONFIRM_REQUIRED = 4090
 
 /**
+ * 资源仍被引用、状态冲突时的业务码
+ * 真源 ResultStatus.java CONFLICT
+ */
+export const CODE_CONFLICT = 409
+
+/**
  * 后端未单独映射的异常走的兜底业务码（HTTP 500），文案固定、不是写给用户的原文
  * 真源 ResultStatus.java UNEXPECTED_ERROR；前端遇到它改用调用方自己的失败提示
  */
@@ -27,6 +33,23 @@ export const CODE_UNEXPECTED_ERROR = 5000
 export const DEFAULT_PAGE_SIZE = 10
 /** antd TablePaginationConfig.pageSizeOptions 只接受字符串数组 */
 export const PAGE_SIZE_OPTIONS = ['10', '30', '50', '100', '1000']
+
+/**
+ * 下拉框、名称回显这类要拉全量的列表，一页按后端上限取
+ * 真源 BasePageReq.java MAX_PAGE_SIZE
+ */
+export const FULL_LIST_PAGE_SIZE = 1000
+
+/**
+ * 文件上传等长请求的超时（毫秒）；后端没有对应上限，按大文件实测耗时定
+ */
+export const UPLOAD_TIMEOUT = 300000
+
+/**
+ * 网页聊天的虚拟设备号前缀，设备号是前缀加用户 ID
+ * 真源 WebChatDevice.java deviceIdOf
+ */
+export const WEB_CHAT_DEVICE_PREFIX = 'user_chat_'
 
 /**
  * 文件上传大小上限（字节），取值为不含上界

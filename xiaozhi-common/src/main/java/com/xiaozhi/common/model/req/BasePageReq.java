@@ -11,12 +11,15 @@ import java.io.Serializable;
 @Schema(description = "分页请求基类")
 public abstract class BasePageReq implements Serializable {
 
+    /** 一页最多取多少条，前端拉全量的下拉数据按这个取 */
+    public static final int MAX_PAGE_SIZE = 1000;
+
     @Schema(description = "页码", example = "1")
     @Min(value = 1, message = "页码最小为1")
     private Integer pageNo = 1;
 
     @Schema(description = "每页数量", example = "10")
     @Min(value = 1, message = "每页数量最小为1")
-    @Max(value = 1000, message = "每页数量最大为1000")
+    @Max(value = MAX_PAGE_SIZE, message = "每页数量最大为1000")
     private Integer pageSize = 10;
 }

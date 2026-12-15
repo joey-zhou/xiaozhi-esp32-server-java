@@ -3,7 +3,7 @@ package com.xiaozhi.communication;
 /**
  * 网页聊天的会话身份：每个用户一台虚拟设备，设备号是 {@code user_chat_<userId>}。
  * <p>
- * 前端 FloatingChat 按同一格式拼设备号；迁移 V69 也按它给老用户补建过，已执行的迁移不能改，前缀不要动。
+ * 前端 constants/api.ts 镜像了前缀；迁移 V69 也按它给老用户补建过，已执行的迁移不能改，前缀不要动。
  */
 public final class WebChatDevice {
 

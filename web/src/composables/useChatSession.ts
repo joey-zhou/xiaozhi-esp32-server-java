@@ -17,6 +17,7 @@ import {
 } from '@/services/conversation'
 import type { ChatDraftAttachment, ChatMessage, Conversation } from '@/types/chat'
 import type { Message } from '@/types/message'
+import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
 
 /** 把任意异常转成可展示的文本 */
 function errorText(e: unknown): string {
@@ -88,7 +89,7 @@ export function useChatSession() {
     // 加载该会话的历史消息；只取正文，工具调用的中间消息不是给人看的
     const page = await execute(() => queryMessages({
       pageNo: 1,
-      pageSize: 100,
+      pageSize: FULL_LIST_PAGE_SIZE,
       sessionId: conv.sessionId,
       messageType: 'NORMAL',
     }), { errorText: t('chat.loadMessagesFailed') })

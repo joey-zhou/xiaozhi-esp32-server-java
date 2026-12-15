@@ -8,6 +8,7 @@ import { queryAuthRoles, getAuthRolePermissionConfig, updateAuthRolePermissions 
 import { useRequest } from '@/composables/useRequest'
 import { resolveMenuIcon } from '@/utils/menuIcons'
 import type { AuthRole, AuthRolePermissionConfig, PermissionTreeNode } from '@/types/authRole'
+import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
 
 type PermissionTableItem = PermissionTreeNode & {
   children?: PermissionTableItem[]
@@ -150,7 +151,7 @@ onMounted(() => {
 async function loadAuthRoles() {
   roleLoading.value = true
   try {
-    const page = await executeAuthRoles(() => queryAuthRoles({ pageNo: 1, pageSize: 200 }), {
+    const page = await executeAuthRoles(() => queryAuthRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
       errorText: t('authRole.loadRolesFailed'),
     })
     if (!page?.list) {

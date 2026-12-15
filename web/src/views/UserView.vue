@@ -13,6 +13,7 @@ import { useAvatar } from '@/composables/useAvatar'
 import type { AuthRole } from '@/types/authRole'
 import type { User, UserQueryParams } from '@/types/user'
 import dayjs from 'dayjs'
+import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
 
 const { t } = useI18n()
 const { getAvatarUrl } = useAvatar()
@@ -129,9 +130,6 @@ const columns = computed<TableColumnsType>(() => [
   },
 ])
 
-// 后端 BasePageReq 限制每页最多 1000 条
-const EXPORT_PAGE_SIZE = 1000
-
 // 组装查询条件（列表与导出共用），分页参数不在这里给：列表由 useTable 注入，导出自己按页累加
 function buildQueryParams(): UserQueryParams {
   const queryParams: UserQueryParams = {}
@@ -148,7 +146,7 @@ function buildQueryParams(): UserQueryParams {
 
 async function loadAuthRoleOptions() {
   // 只是筛选项加载失败，不打断页面；传输层错误已由 request.ts 拦截器弹过提示
-  const page = await executeAuthRoles(() => queryAuthRoles({ pageNo: 1, pageSize: 100 }), {
+  const page = await executeAuthRoles(() => queryAuthRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
     showError: false,
   })
   if (page?.list) {
@@ -161,8 +159,8 @@ async function handleExport() {
   loadingStore.showLoading(t('common.exporting'))
   try {
     const allData = await executeExportPages(
-      pageNo => queryUsers({ ...buildQueryParams(), pageNo, pageSize: EXPORT_PAGE_SIZE }),
-      EXPORT_PAGE_SIZE,
+      pageNo => queryUsers({ ...buildQueryParams(), pageNo, pageSize: FULL_LIST_PAGE_SIZE }),
+      FULL_LIST_PAGE_SIZE,
       { errorText: t('common.exportFailed') },
     )
     if (!allData) {

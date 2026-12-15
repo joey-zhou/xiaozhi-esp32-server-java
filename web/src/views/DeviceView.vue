@@ -15,6 +15,7 @@ import TableEmptyState from '@/components/TableEmptyState.vue'
 import type { Device, DeviceQueryParams } from '@/types/device'
 import type { Role } from '@/types/role'
 import type { TableColumnsType, TableProps } from 'ant-design-vue'
+import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
 
 const { t } = useI18n()
 const { navigateToMemory } = useMemoryView()
@@ -235,7 +236,7 @@ const columns = computed<TableColumnsType>(() => [
 async function getRoles() {
   // 只是「添加设备」前的可用角色校验，拉不到不打断页面，也不额外弹提示
   // 必须显式给分页，后端默认只返回 10 条，角色多了设备行会把已绑定的显示成「未知角色」
-  const page = await executeQueryRoles(() => queryRoles({ pageNo: 1, pageSize: 1000 }), { showError: false })
+  const page = await executeQueryRoles(() => queryRoles({ pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), { showError: false })
   if (page) {
     roleItems.value = page.list
   }

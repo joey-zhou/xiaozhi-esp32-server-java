@@ -12,6 +12,7 @@ import { useRequest } from '@/composables/useRequest'
 import type { ModelOption, VoiceOption, SttOption, VoiceProvider } from '@/types/role'
 import type { Config } from '@/types/config'
 import type { Agent } from '@/types/agent'
+import { FULL_LIST_PAGE_SIZE } from '@/constants/api'
 
 /**
  * 音色提供商总表：静态清单路径、下拉显示名、标签色
@@ -133,10 +134,10 @@ export function useRoleManager() {
     try {
       // 部分来源失败时照常展示已拿到的模型，只补一条提示
       const [{ data: [llmPage] }, { data: agentPages }] = await Promise.all([
-        executeAll([() => queryConfigs({ configType: 'llm', pageNo: 1, pageSize: 1000 })] as const, {
+        executeAll([() => queryConfigs({ configType: 'llm', pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE })] as const, {
           errorText: t('role.loadModelFailed'),
         }),
-        executeAll(AGENT_PROVIDERS.map(({ provider }) => () => queryAgents({ provider, pageNo: 1, pageSize: 1000 })), {
+        executeAll(AGENT_PROVIDERS.map(({ provider }) => () => queryAgents({ provider, pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE })), {
           errorText: t('role.loadModelFailed'),
         }),
       ])
@@ -189,7 +190,7 @@ export function useRoleManager() {
       // 1. 加载TTS配置：业务码失败（没配 TTS）静默退化成空列表继续往下拼音色；
       // 请求本身挂了就中断，保留上一次的清单
       let degraded = false
-      const ttsPage = await execute(() => queryConfigs({ configType: 'tts', pageNo: 1, pageSize: 1000 }), {
+      const ttsPage = await execute(() => queryConfigs({ configType: 'tts', pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
         onFailure: () => (degraded = true),
         networkErrorText: t('role.loadVoiceFailed'),
       })
@@ -248,7 +249,7 @@ export function useRoleManager() {
       // 同 loadAllVoices：没配 STT 时静默只留本地识别，请求挂了要中断并保留上一次的清单
       let degraded = false
       const [page, local] = await Promise.all([
-        execute(() => queryConfigs({ configType: 'stt', pageNo: 1, pageSize: 1000 }), {
+        execute(() => queryConfigs({ configType: 'stt', pageNo: 1, pageSize: FULL_LIST_PAGE_SIZE }), {
           onFailure: () => (degraded = true),
           networkErrorText: t('role.loadSttFailed'),
         }),
