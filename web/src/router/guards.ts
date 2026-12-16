@@ -1,9 +1,9 @@
 import { watch } from 'vue'
 import type { RouteLocationNormalized, Router } from 'vue-router'
-import { message } from 'ant-design-vue'
 import { useUserStore } from '@/store/user'
 import { ROUTES, defaultRouteFor } from '@/router/routes'
 import { authStateOf, resolveAuthNavigation } from '@/router/authNavigation'
+import { clearChunkReloadMark, isChunkLoadError, reloadForChunkError } from '@/router/chunkReload'
 import { cancelPendingRequests, isRequestCanceledError } from '@/services/request'
 import { checkToken } from '@/services/user'
 import { i18n } from '@/locales'
@@ -12,10 +12,6 @@ import 'nprogress/nprogress.css'
 
 // 配置 NProgress
 NProgress.configure({ showSpinner: false, speed: 500 })
-
-// chunk 加载失败自动刷新的熔断标记，两次刷新间隔小于该值就不再刷新
-const CHUNK_RELOAD_KEY = 'chunk-reload-at'
-const CHUNK_RELOAD_INTERVAL = 10000
 
 // 本次会话是否已用 check-token 同步过权限树
 let permissionsSynced = false
@@ -110,8 +106,7 @@ export function setupRouterGuards(router: Router) {
   router.afterEach(() => {
     // 结束进度条
     NProgress.done()
-    // 导航成功说明 chunk 已可正常加载，清掉熔断标记
-    sessionStorage.removeItem(CHUNK_RELOAD_KEY)
+    clearChunkReloadMark()
   })
 
   // 错误处理
@@ -119,26 +114,8 @@ export function setupRouterGuards(router: Router) {
     console.error('路由错误:', error)
     NProgress.done()
 
-    // 检测动态导入失败（chunk 加载失败）
-    if (
-      error.message?.includes('Failed to fetch dynamically imported module') ||
-      error.message?.includes('Importing a module script failed') ||
-      (error.message?.includes('Failed to fetch') && error.message?.match(/\.js/))
-    ) {
-      const lastReloadAt = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0)
-      // 刚刷新过还是失败，说明不是版本更新导致的，停止自动刷新避免死循环
-      if (Date.now() - lastReloadAt < CHUNK_RELOAD_INTERVAL) {
-        message.error(i18n.global.t('error.chunkLoadFailed'))
-        return
-      }
-
-      console.warn('路由模块加载失败，页面版本可能已更新，即将刷新页面')
-      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()))
-
-      // 延迟一小段时间后刷新，避免立即刷新造成的闪烁
-      setTimeout(() => {
-        window.location.reload()
-      }, 100)
+    if (isChunkLoadError(error)) {
+      reloadForChunkError()
     }
   })
 }

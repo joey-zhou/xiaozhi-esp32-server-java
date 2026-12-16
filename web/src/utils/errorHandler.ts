@@ -2,6 +2,8 @@ import type { App } from 'vue'
 import { message } from 'ant-design-vue'
 import { useEventListener } from '@vueuse/core'
 import { i18n } from '@/locales'
+import { shouldIgnoreRequestError } from '@/services/request'
+import { isChunkLoadError, reloadForChunkError } from '@/router/chunkReload'
 
 // 错误类型
 interface ErrorInfo {
@@ -63,17 +65,8 @@ export function setupErrorHandler(app: App) {
 
     const reason = event.reason
 
-    if (
-      reason?.name === 'CanceledError' ||
-      reason?.code === 'ERR_CANCELED' ||
-      reason?.code === 'ERR_AUTH_EXPIRED' ||
-      reason?.isSilent === true ||
-      reason?.isAuthExpired === true ||
-      reason?.message?.includes('canceled') ||
-      reason?.message?.includes('aborted') ||
-      reason?.message?.includes('signal is aborted')
-    ) {
-      console.debug('请求已取消（正常行为）:', reason.message)
+    // 切页取消与登录失效不是错误，与执行器同一个判定
+    if (shouldIgnoreRequestError(reason)) {
       return
     }
 
@@ -99,26 +92,9 @@ export function setupErrorHandler(app: App) {
       return
     }
 
-    // 检测动态导入失败（通常是因为部署了新版本，旧文件已被删除）
-    if (
-      reason?.message?.includes('Failed to fetch dynamically imported module') ||
-      (reason?.message?.includes('Failed to fetch') && reason?.message?.match(/\.js/))
-    ) {
-      console.warn('动态模块加载失败，可能是页面版本过期:', reason.message)
-
-      message.warning({
-        content: i18n.global.t('error.pageUpdated'),
-        duration: 2,
-        onClose: () => {
-          window.location.reload()
-        }
-      })
-
-      // 2秒后自动刷新页面
-      setTimeout(() => {
-        window.location.reload()
-      }, 2000)
-
+    // 部署了新版本、旧 chunk 已删：与路由守卫同一个带熔断的刷新
+    if (isChunkLoadError(reason)) {
+      reloadForChunkError()
       return
     }
 

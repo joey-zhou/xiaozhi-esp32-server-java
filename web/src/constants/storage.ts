@@ -23,3 +23,8 @@ export const STORAGE_THEME_MODE = 'theme-mode'
  * 语言相关
  */
 export const STORAGE_LOCALE = 'locale'
+
+/**
+ * 版本更新后 chunk 加载失败自动刷新的时刻（sessionStorage），用来熔断循环刷新
+ */
+export const STORAGE_CHUNK_RELOAD_AT = 'chunk-reload-at'

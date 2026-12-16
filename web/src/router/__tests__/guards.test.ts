@@ -124,7 +124,7 @@ describe('router guards', () => {
       expect(message.error).not.toHaveBeenCalled()
 
       hooks.onError?.(chunkError, route('/dashboard'), route('/'))
-      expect(message.error).toHaveBeenCalledWith('error.chunkLoadFailed')
+      expect(message.error).toHaveBeenCalledWith(expect.objectContaining({ content: 'error.chunkLoadFailed' }))
     } finally {
       vi.useRealTimers()
     }

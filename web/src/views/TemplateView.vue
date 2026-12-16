@@ -475,10 +475,11 @@ const buildTemplatePayload = (): PromptTemplate => ({
 const handleSubmit = async () => {
   try {
     await formRef.value?.validate()
-    await modal.submit(buildTemplatePayload())
-  } catch (error) {
-    console.error('表单验证失败:', error)
+  } catch {
+    // 校验不过时错误已经落在字段下方
+    return
   }
+  await modal.submit(buildTemplatePayload())
 }
 
 // 重置表单

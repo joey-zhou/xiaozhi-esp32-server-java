@@ -333,11 +333,11 @@ const handleConfigPlatform = () => openPlatformModal('agent', searchForm.value.p
 const handlePlatformModalOk = async () => {
   try {
     await platformFormRef.value?.validate()
-    await platformModal.submit(platformForm)
-  } catch (error) {
-    // 表单验证失败，不执行任何操作
-    console.error('表单验证失败:', error)
+  } catch {
+    // 校验不过时错误已经落在字段下方
+    return
   }
+  await platformModal.submit(platformForm)
 }
 
 // ==================== 设为默认 ====================

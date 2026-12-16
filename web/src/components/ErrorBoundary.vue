@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, onErrorCaptured, provide, computed } from 'vue'
+import { ref, onErrorCaptured, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { shouldIgnoreRequestError } from '@/services/request'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -29,6 +30,10 @@ const isDev = computed(() => import.meta.env.DEV)
  * 捕获子组件错误
  */
 onErrorCaptured((error, instance, info) => {
+  // 切页取消与登录失效不是组件故障，不换成错误页
+  if (shouldIgnoreRequestError(error)) {
+    return false
+  }
   hasError.value = true
   errorMessage.value = error.message || t('component.errorBoundary.title')
   errorStack.value = error.stack || ''
@@ -59,9 +64,6 @@ const goHome = async () => {
   await router.push('/')
   resetError()
 }
-
-// 提供重置方法给子组件
-provide('resetError', resetError)
 </script>
 
 <template>

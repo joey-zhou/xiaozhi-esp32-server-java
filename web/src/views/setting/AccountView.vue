@@ -117,43 +117,44 @@ const submitLoading = ref(false)
 const handleSubmit = async () => {
   try {
     await formRef.value?.validate()
-
-    const updateData: UpdateUserParams = {
-      userId: userInfo.value?.userId,
-      username: userInfo.value?.username,
-      name: formData.name,
-      tel: formData.tel,
-      email: formData.email,
-    }
-
-    // 只有填写了密码才传递密码字段，原密码跟着一起传，后端凭它校验
-    if (formData.password) {
-      updateData.oldPassword = formData.oldPassword
-      updateData.password = formData.password
-    }
-    
-    const { ok, data } = await executeUpdateProfile(() => updateUser(updateData), {
-      loadingRef: submitLoading,
-      showSuccess: true,
-      successText: t('account.updateSuccess'),
-      errorText: t('account.updateFailed'),
-      networkErrorText: null,
-    })
-
-    if (!ok) {
-      return
-    }
-
-    // 更新本地用户信息
-    userStore.updateUserInfo(data as Partial<User>)
-
-    // 清空密码字段（强度条跟着 formData.password 自动回到 0）
-    formData.oldPassword = ''
-    formData.password = ''
-    formData.confirmPassword = ''
-  } catch (error) {
-    console.error('表单验证失败:', error)
+  } catch {
+    // 校验不过时错误已经落在字段下方
+    return
   }
+
+  const updateData: UpdateUserParams = {
+    userId: userInfo.value?.userId,
+    username: userInfo.value?.username,
+    name: formData.name,
+    tel: formData.tel,
+    email: formData.email,
+  }
+
+  // 只有填写了密码才传递密码字段，原密码跟着一起传，后端凭它校验
+  if (formData.password) {
+    updateData.oldPassword = formData.oldPassword
+    updateData.password = formData.password
+  }
+
+  const { ok, data } = await executeUpdateProfile(() => updateUser(updateData), {
+    loadingRef: submitLoading,
+    showSuccess: true,
+    successText: t('account.updateSuccess'),
+    errorText: t('account.updateFailed'),
+    networkErrorText: null,
+  })
+
+  if (!ok) {
+    return
+  }
+
+  // 更新本地用户信息
+  userStore.updateUserInfo(data as Partial<User>)
+
+  // 清空密码字段（强度条跟着 formData.password 自动回到 0）
+  formData.oldPassword = ''
+  formData.password = ''
+  formData.confirmPassword = ''
 }
 
 // 头像上传：校验/上传/loading 收敛进 useAvatarUpload，这里只负责拿到路径后立即持久化
