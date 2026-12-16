@@ -86,7 +86,7 @@ describe('useRoleManager', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('区分未配置静默退化与请求异常保留旧清单，并统一提供商展示名与标签色', async () => {
+  it('区分未配置静默退化与请求异常保留旧清单', async () => {
     stubVoiceJsonFetch()
     const manager = useRoleManager()
 
@@ -111,11 +111,5 @@ describe('useRoleManager', () => {
     await manager.loadSttOptions()
     expect(manager.sttOptions.value).toBe(prevStt)
     expect(message.error).toHaveBeenCalledWith(expect.objectContaining({ content: 'role.loadSttFailed' }))
-
-    expect(manager.formatProviderName('edge')).toBe('微软Edge')
-    expect(manager.formatProviderName('aliyun-nls')).toBe('阿里云NLS')
-    expect(manager.formatProviderName('unknown')).toBe('Unknown')
-    expect(manager.getVoiceTagColor('volcengine')).toBe('blue')
-    expect(manager.getVoiceTagColor()).toBe('green')
   })
 })

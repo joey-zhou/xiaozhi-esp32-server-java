@@ -11,31 +11,12 @@ import { querySherpaVoices, queryLocalStt } from '@/services/role'
 import { useRequest } from '@/composables/useRequest'
 import type { ModelOption, VoiceOption, SttOption, VoiceProvider } from '@/types/role'
 import type { ConfigOption } from '@/types/config'
-
-/**
- * 音色提供商总表：静态清单路径、下拉显示名、标签色
- * 没有 json 的表示音色由接口动态返回（sherpa-onnx）
- */
-const VOICE_PROVIDERS: Record<VoiceProvider, { json?: string; label: string; color: string }> = {
-  edge: { json: '/static/assets/edgeVoicesList.json', label: '微软Edge', color: 'green' },
-  aliyun: { json: '/static/assets/aliyunVoicesList.json', label: '阿里云', color: 'orange' },
-  'aliyun-nls': { json: '/static/assets/aliyunNlsVoicesList.json', label: '阿里云NLS', color: 'orange' },
-  volcengine: { json: '/static/assets/volcengineVoicesList.json', label: '火山引擎', color: 'blue' },
-  xfyun: { json: '/static/assets/xfyunVoicesList.json', label: '讯飞云', color: 'cyan' },
-  minimax: { json: '/static/assets/minimaxVoicesList.json', label: 'Minimax', color: 'red' },
-  tencent: { json: '/static/assets/tencentVoicesList.json', label: '腾讯云', color: 'green' },
-  'sherpa-onnx': { label: 'Sherpa-ONNX', color: 'purple' },
-}
-
-/** 智能体提供商：只参与模型下拉的显示名 */
-const AGENT_PROVIDERS: Array<{ provider: string; label: string }> = [
-  { provider: 'coze', label: 'Coze' },
-  { provider: 'dify', label: 'Dify' },
-  { provider: 'xingchen', label: 'XingChen' },
-]
-
-/** edge 音色不依赖 TTS 配置，固定用这个 ttsId */
-const EDGE_TTS_ID = -1
+import { LOCAL_SPEECH_CONFIG_ID } from '@/constants/api'
+import {
+  agentProviders,
+  sttHotwordProviders,
+  voiceProviders,
+} from '@/config/providerConfig'
 
 interface EdgeVoice {
   Locale: string
@@ -67,7 +48,7 @@ function parseEdgeVoices(data: EdgeVoice[]): VoiceOption[] {
 const voiceJsonCache = new Map<VoiceProvider, Promise<VoiceOption[]>>()
 
 async function fetchVoiceJson(provider: VoiceProvider): Promise<VoiceOption[]> {
-  const url = VOICE_PROVIDERS[provider].json
+  const url = voiceProviders[provider].voiceList
   if (!url) return []
 
   const response = await fetch(url)
@@ -135,7 +116,7 @@ export function useRoleManager() {
         executeAll([() => queryConfigOptions({ configType: 'llm', modelType: 'chat' })] as const, {
           errorText: t('role.loadModelFailed'),
         }),
-        executeAll(AGENT_PROVIDERS.map(({ provider }) => () => queryAgentOptions(provider)), {
+        executeAll(agentProviders.map(({ value }) => () => queryAgentOptions(value)), {
           errorText: t('role.loadModelFailed'),
         }),
       ])
@@ -157,7 +138,7 @@ export function useRoleManager() {
       })
 
       // 处理各家智能体
-      AGENT_PROVIDERS.forEach(({ provider, label }, index) => {
+      agentProviders.forEach(({ value: provider, label }, index) => {
         (agentLists[index] ?? []).forEach((agent) => {
           models.push({
             label: t('role.agentOptionLabel', { name: agent.agentName, provider: label }),
@@ -198,8 +179,8 @@ export function useRoleManager() {
       const configOf = (provider: string) => ttsConfigs.find(c => c.provider === provider)
 
       // 2. 并行加载需要的语音JSON文件和 sherpa-onnx 动态音色
-      const jsonProviders = (Object.keys(VOICE_PROVIDERS) as VoiceProvider[])
-        .filter(provider => VOICE_PROVIDERS[provider].json && (provider === 'edge' || configOf(provider)))
+      const jsonProviders = (Object.keys(voiceProviders) as VoiceProvider[])
+        .filter(provider => voiceProviders[provider].voiceList && (provider === 'edge' || configOf(provider)))
 
       const sherpaConfig = configOf('sherpa-onnx')
       const [jsonVoices, sherpaRes] = await Promise.all([
@@ -212,7 +193,7 @@ export function useRoleManager() {
 
       jsonVoices.forEach(({ provider, list }) => {
         // 上面按有没有 TTS 配置筛过，非 edge 的 provider 这里一定取得到
-        const ttsId = provider === 'edge' ? EDGE_TTS_ID : configOf(provider)!.configId
+        const ttsId = provider === 'edge' ? LOCAL_SPEECH_CONFIG_ID : configOf(provider)!.configId
         list.forEach(voice => voices.push({ ...voice, ttsId }))
       })
 
@@ -263,7 +244,7 @@ export function useRoleManager() {
       if (localSttAvailable.value) {
         options.push({
           label: localSttLabel.value,
-          value: -1,
+          value: LOCAL_SPEECH_CONFIG_ID,
           desc: t('role.localSttDesc')
         })
       }
@@ -285,13 +266,10 @@ export function useRoleManager() {
     }
   }
 
-  /** 支持热词直传的识别服务商，与后端覆写了带热词重载的 provider 一一对应 */
-  const HOTWORD_PROVIDERS = ['tencent', 'volcengine', 'funasr']
-
   /** 当前选中的识别服务是否支持热词，不支持时不显示热词输入框（已配的热词仍保留） */
   function sttSupportsHotwords(sttId?: number | null) {
     const option = sttOptions.value.find(o => o.value === sttId)
-    return !!option?.provider && HOTWORD_PROVIDERS.includes(option.provider)
+    return !!option?.provider && sttHotwordProviders.includes(option.provider)
   }
 
   function localSttLabelOf(provider?: string | null) {
@@ -322,22 +300,6 @@ export function useRoleManager() {
     return getVoiceInfo(voiceName)?.ttsId
   }
 
-  /**
-   * 格式化提供商名称
-   */
-  function formatProviderName(provider: string): string {
-    const voiceLabel = VOICE_PROVIDERS[provider as VoiceProvider]?.label
-    const agentLabel = AGENT_PROVIDERS.find(item => item.provider === provider)?.label
-    return voiceLabel || agentLabel || provider.charAt(0).toUpperCase() + provider.slice(1)
-  }
-
-  /**
-   * 获取语音Tag颜色
-   */
-  function getVoiceTagColor(provider?: string): string {
-    return VOICE_PROVIDERS[provider as VoiceProvider]?.color || 'green'
-  }
-
   return {
     // 状态
     modelLoading,
@@ -357,7 +319,5 @@ export function useRoleManager() {
     ttsIdOf,
     getModelInfo,
     getVoiceInfo,
-    formatProviderName,
-    getVoiceTagColor
   }
 }

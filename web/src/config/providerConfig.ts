@@ -7,6 +7,46 @@
  */
 
 import type { ConfigField, ConfigTypeInfo, LLMModel } from '@/types/config'
+import type { VoiceProvider } from '@/types/role'
+
+/**
+ * 智能体平台：显示名与平台站点
+ * 取值与后端 AgentProviders.ALL 一致
+ */
+export const agentProviders = [
+  { value: 'coze', label: 'Coze', site: 'www.coze.cn' },
+  { value: 'dify', label: 'Dify', site: 'dify.ai' },
+  { value: 'xingchen', label: 'XingChen', site: 'agent.xfyun.cn' },
+] as const
+
+/** 智能体平台显示名，不认识的原样返回 */
+export function agentProviderLabel(provider: string): string {
+  return agentProviders.find(item => item.value === provider)?.label ?? provider
+}
+
+/**
+ * 音色提供商的静态音色清单，没有清单的由接口动态返回（sherpa-onnx）
+ * 键与后端各语音合成 provider 的 PROVIDER_NAME 一致
+ */
+export const voiceProviders: Record<VoiceProvider, { voiceList?: string }> = {
+  edge: { voiceList: '/static/assets/edgeVoicesList.json' },
+  aliyun: { voiceList: '/static/assets/aliyunVoicesList.json' },
+  'aliyun-nls': { voiceList: '/static/assets/aliyunNlsVoicesList.json' },
+  volcengine: { voiceList: '/static/assets/volcengineVoicesList.json' },
+  xfyun: { voiceList: '/static/assets/xfyunVoicesList.json' },
+  minimax: { voiceList: '/static/assets/minimaxVoicesList.json' },
+  tencent: { voiceList: '/static/assets/tencentVoicesList.json' },
+  'sherpa-onnx': {},
+}
+
+/** 音色提供商显示名：edge 不用配置单独登记，其余与语音合成配置页同一份 */
+export function voiceProviderLabel(provider: string): string {
+  if (provider === 'edge') return 'Microsoft Edge'
+  return configTypeMap.tts?.typeOptions?.find(option => option.value === provider)?.label ?? provider
+}
+
+/** 支持热词直传的识别服务商，与后端覆写了带热词重载的 provider 一一对应 */
+export const sttHotwordProviders = ['tencent', 'volcengine', 'funasr']
 
 /**
  * S3 兼容对象存储的通用字段。

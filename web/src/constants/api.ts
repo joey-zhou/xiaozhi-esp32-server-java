@@ -46,6 +46,12 @@ export const MAX_PAGE_SIZE = 1000
 export const UPLOAD_TIMEOUT = 300000
 
 /**
+ * 角色的语音合成与识别配置 ID 取这个值表示用服务端本地能力（Edge 音色、本地识别）
+ * 真源 VoiceConfig.java：非正数读作本地，-1 在合并时表示切回本地
+ */
+export const LOCAL_SPEECH_CONFIG_ID = -1
+
+/**
  * 网页聊天的虚拟设备号前缀，设备号是前缀加用户 ID
  * 真源 WebChatDevice.java deviceIdOf
  */

@@ -30,7 +30,8 @@ import type { TemplateOption } from '@/types/template'
 import type { TableColumnsType } from 'ant-design-vue'
 import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
-import { VOICE_PREVIEW_PERMISSIONS } from '@/constants/api'
+import { LOCAL_SPEECH_CONFIG_ID, VOICE_PREVIEW_PERMISSIONS } from '@/constants/api'
+import { voiceProviderLabel } from '@/config/providerConfig'
 
 const { t } = useI18n()
 const { getAvatarUrl } = useAvatar()
@@ -71,7 +72,6 @@ const {
   sttSupportsHotwords,
   ttsIdOf,
   getModelInfo,
-  formatProviderName,
 } = useRoleManager()
 
 // 查询表单
@@ -295,7 +295,7 @@ const handleEdit = (record: Role) => {
       modelId: record.modelId,
       temperature: record.temperature ?? roleDefaults.value?.temperature,
       topP: record.topP ?? roleDefaults.value?.topP,
-      sttId: record.sttId ?? (localSttAvailable.value ? -1 : undefined),
+      sttId: record.sttId ?? (localSttAvailable.value ? LOCAL_SPEECH_CONFIG_ID : undefined),
       sttHotwords: record.sttHotwords || '',
       vadSpeechTh: record.vadSpeechTh ?? roleDefaults.value?.vadSpeechTh,
       vadSilenceTh: record.vadSilenceTh ?? roleDefaults.value?.vadSilenceTh,
@@ -444,7 +444,7 @@ const resetForm = () => {
     modelType: 'llm',
     modelId: undefined,
     // 服务端没有本地识别模型时不预选，逼着选一个第三方配置
-    sttId: localSttAvailable.value ? -1 : undefined,
+    sttId: localSttAvailable.value ? LOCAL_SPEECH_CONFIG_ID : undefined,
     sttHotwords: '',
     voiceName: undefined,
     ttsId: undefined,
@@ -494,7 +494,7 @@ const handlePlayVoice = async (voiceName?: string) => {
     // 播放态/加载态/缓存都由 useAudioPlayer 处理，同一音色再点一次即停止
     await playAudioFromApi({
       voiceName,
-      ttsId: voiceInfo.ttsId || -1,
+      ttsId: voiceInfo.ttsId || LOCAL_SPEECH_CONFIG_ID,
       provider: voiceInfo.provider,
       audioId: voiceName,
       cacheKey: voiceCacheKey(voiceName),
@@ -615,8 +615,7 @@ const providerOptions = computed(() => {
   allVoices.value.forEach(v => {
     if (v.provider) providers.add(v.provider)
   })
-  const items = Array.from(providers).map(p => ({ label: formatProviderName(p), value: p }))
-  // prepend All option (empty value means all)
+  const items = Array.from(providers).map(p => ({ label: voiceProviderLabel(p), value: p }))
   return [{ label: t('common.all'), value: '' }, ...items]
 })
 
@@ -737,10 +736,10 @@ Promise.all([
               <!-- 语音识别 -->
               <template v-else-if="column.dataIndex === 'sttName'">
                 <a-tooltip
-                  :title="record.sttId === -1 || record.sttId === null ? localSttLabel : getSttLabel(record.sttId)"
+                  :title="record.sttId === LOCAL_SPEECH_CONFIG_ID || record.sttId === null ? localSttLabel : getSttLabel(record.sttId)"
                   placement="top"
                 >
-                  <span v-if="record.sttId === -1 || record.sttId === null" class="ellipsis-text">
+                  <span v-if="record.sttId === LOCAL_SPEECH_CONFIG_ID || record.sttId === null" class="ellipsis-text">
                     {{ localSttLabel }}
                   </span>
                   <span v-else class="ellipsis-text">

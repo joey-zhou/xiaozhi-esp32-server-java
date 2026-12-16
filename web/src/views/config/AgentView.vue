@@ -13,6 +13,7 @@ import TableEmptyState from '@/components/TableEmptyState.vue'
 import { updateConfig, updatePlatformConfig, addPlatformConfig } from '@/services/config'
 import type { Agent, PlatformConfig, ProviderOption, PlatformFormItems } from '@/types/agent'
 import { queryAgents } from '@/services/agent'
+import { agentProviderLabel, agentProviders } from '@/config/providerConfig'
 
 const { t } = useI18n()
 
@@ -23,11 +24,8 @@ const searchForm = ref({
 })
 
 // 平台选项
-const providerOptions = computed<ProviderOption[]>(() => [
-  { label: t('agent.coze'), value: 'coze' },
-  { label: t('agent.dify'), value: 'dify' },
-  { label: t('agent.xingchen'), value: 'xingchen' }
-])
+const providerOptions = computed<ProviderOption[]>(() =>
+  agentProviders.map(({ value, label, site }) => ({ label: `${label}(${site})`, value })))
 
 // ==================== 表格 ====================
 // 分页参数由 useTable 注入，查询条件从 searchForm 现取
@@ -320,13 +318,7 @@ function getSensitivePlaceholder(field: string, defaultPlaceholder: string): str
 
 // 平台配置标题
 const platformModalTitle = computed(() => {
-  const platformMap: Record<string, string> = {
-    'coze': t('agent.coze'),
-    'dify': t('agent.dify'),
-    'xingchen': t('agent.xingchen')
-  }
-  const platformName = platformMap[searchForm.value.provider] || searchForm.value.provider
-  return `${t('common.platformConfig')} - ${platformName}`
+  return `${t('common.platformConfig')} - ${agentProviderLabel(searchForm.value.provider)}`
 })
 
 // 打开平台配置对话框：查已有配置 -> 有则编辑、没有则新增
