@@ -65,16 +65,15 @@ export default {
     changeAvatar: 'Change Avatar',
     uploadAvatar: 'Upload Avatar',
     removeAvatar: 'Remove Avatar',
-    avatarTip: 'Support JPG, PNG, GIF format, max 2MB',
+    avatarTip: 'Supports {formats}, max {size}',
     avatarUploadFailed: 'Avatar upload failed',
     avatarUploadSuccess: 'Avatar uploaded successfully',
     clickToChangeAvatar: 'Click to change avatar',
-    avatarFormatTip: 'Supports JPG, PNG format, size not exceeding 2MB',
     // File upload validation
     onlyImageFiles: 'Only image files allowed!',
-    imageSizeLimit: 'Image size cannot exceed 2MB!',
-    audioFormatError: 'Only audio files (WAV, MP3, M4A, FLAC, OGG) are allowed!',
-    audioSizeError: 'Audio file size cannot exceed 10MB!',
+    imageSizeLimit: 'Image size cannot exceed {size}',
+    audioFormatError: 'Only audio files ({formats}) are allowed',
+    audioSizeError: 'Audio file size cannot exceed {size}',
     // Common prompts
     setDefaultSuccess: 'Set "{name}" as default',
     setDefaultFailed: 'Failed to set default',
@@ -142,31 +141,14 @@ export default {
     uploadAudioFile: 'Uploading audio file...',
   },
 
-  upload: {
-    uploadFailed: 'Upload failed',
-    fileTypeError: 'Invalid file type',
-    fileSizeError: 'File size exceeds limit',
-    avatarTypeError: 'Only image files are allowed',
-    avatarSizeError: 'Image size cannot exceed 2MB',
-    audioTypeError: 'Only .wav or .mp3 audio files are allowed',
-    audioSizeError: 'Audio file size cannot exceed 10MB',
-    invalidFileType: 'Unsupported file type: {types}',
-    fileTooLarge: 'File size cannot exceed {size}MB',
-    validationFailed: 'File validation failed',
-    noFilesToUpload: 'No files to upload',
-    success: 'Upload successful',
-    failed: 'Upload failed',
-  },
   
   export: {
     noData: 'No data to export',
     exporting: 'Exporting...',
-    success: 'Export successful',
     failed: 'Export failed',
   },
   
   clipboard: {
-    copySuccess: 'Copied successfully',
     copyFailed: 'Copy failed',
   },
 
@@ -418,7 +400,6 @@ export default {
     setAsDefaultSuccess: 'Set as default role',
     setAsDefaultFailed: 'Setting failed',
     deleteRoleSuccess: 'Delete successful',
-    deleteRoleFailed: 'Delete failed',
     createRoleSuccess: 'Create successful',
     updateRoleSuccess: 'Update successful',
     sessionSettings: 'Session Settings',
@@ -442,9 +423,6 @@ export default {
     mcpLoadToolsFailed: 'Failed to load tools',
     mcpRefresh: 'Refresh',
     mcpRefreshSuccess: 'Refreshed successfully',
-    mcpSaveFailed: 'Failed to save tool selection',
-
-    // MCP Tools
 
     // Memory management
     memory: 'Memory',
@@ -475,7 +453,6 @@ export default {
     customCategory: 'Custom Category',
     templateDesc: 'Template Description',
     templateContent: 'Template Content',
-    isDefault: 'Is Default',
     defaultTemplate: 'Default Template',
     confirmDelete: 'Are you sure to delete this template?',
     enterTemplateName: 'Please enter template name',
@@ -492,7 +469,6 @@ export default {
     createSuccess: 'Template created successfully',
     updateSuccess: 'Template updated successfully',
     deleteSuccess: 'Template deleted',
-    deleteFailed: 'Delete failed',
     setDefaultSuccess: 'Set as default template',
     operationFailed: 'Operation failed',
   },
@@ -673,8 +649,6 @@ export default {
       today: 'Today {time}',
       yesterday: 'Yesterday {time}',
     },
-    content: 'Content',
-    type: 'Type',
     user: 'User',
     assistant: 'Assistant',
     tool: 'Tool',
@@ -846,7 +820,6 @@ export default {
       dashboard: 'Dashboard',
       user: 'User Management',
       device: 'Device Management',
-      message: 'Message Management',
       role: 'Role Configuration',
       authRole: 'Auth Roles',
       template: 'Template Management',
@@ -855,7 +828,6 @@ export default {
       sttConfig: 'STT Configuration',
       ttsConfig: 'TTS Configuration',
       ossConfig: 'Storage Configuration',
-      memoryManagement: 'Memory Management',
       conversationRecords: 'Conversation Records',
       chat: 'Chat',
       account: 'Account',

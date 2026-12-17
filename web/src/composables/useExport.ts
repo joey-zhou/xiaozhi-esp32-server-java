@@ -146,7 +146,7 @@ export function useExport() {
 
       // 只在启用内部提示时显示成功消息
       if (options.showLoading !== false) {
-        message.success(t('export.success'))
+        message.success(t('common.exportSuccess'))
       }
       return true
     } catch (error) {
@@ -226,7 +226,7 @@ export function useExport() {
 
       // 只在启用内部提示时显示成功消息
       if (options.showLoading !== false) {
-        message.success(t('export.success'))
+        message.success(t('common.exportSuccess'))
       }
       return true
     } catch (error) {

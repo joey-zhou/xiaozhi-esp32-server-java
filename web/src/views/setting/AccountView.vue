@@ -12,6 +12,7 @@ import { useRequest } from '@/composables/useRequest'
 import { PASSWORD_MIN_LENGTH } from '@/constants/api'
 import { updateUser } from '@/services/user'
 import type { User, UpdateUserParams } from '@/types/user'
+import { fileValidators } from '@/utils/fileValidators'
 
 const { t } = useI18n()
 
@@ -308,7 +309,7 @@ const updateUserAvatar = async (avatarPath: string) => {
             </div>
             <div class="avatar-tips">
               <p>{{ userStore.hasPermission('system:setting:account:update') ? t('common.clickToChangeAvatar') : t('common.avatar') }}</p>
-              <p style="color: var(--ant-color-text-tertiary); font-size: 12px">{{ t('common.avatarFormatTip') }}</p>
+              <p style="color: var(--ant-color-text-tertiary); font-size: 12px">{{ t('common.avatarTip', fileValidators.image.hint) }}</p>
             </div>
           </div>
         </a-col>

@@ -32,6 +32,7 @@ import TableActionButtons from '@/components/TableActionButtons.vue'
 import TableEmptyState from '@/components/TableEmptyState.vue'
 import { LOCAL_SPEECH_CONFIG_ID, VOICE_PREVIEW_PERMISSIONS } from '@/constants/api'
 import { voiceProviderLabel } from '@/config/providerConfig'
+import { fileValidators } from '@/utils/fileValidators'
 
 const { t } = useI18n()
 const { getAvatarUrl } = useAvatar()
@@ -330,7 +331,7 @@ const handleDelete = async (record: Role) => {
     loadingRef: loading,
     showSuccess: true,
     successText: t('role.deleteRoleSuccess'),
-    errorText: t('role.deleteRoleFailed'),
+    errorText: t('common.deleteFailed'),
   })
 
   if (removed) {
@@ -843,7 +844,7 @@ Promise.all([
                     </a-button>
 
                     <div class="avatar-tip">
-                      {{ t('common.avatarTip') }}
+                      {{ t('common.avatarTip', fileValidators.image.hint) }}
                     </div>
                   </div>
                 </a-form-item>

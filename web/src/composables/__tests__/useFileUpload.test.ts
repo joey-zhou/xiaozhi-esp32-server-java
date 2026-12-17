@@ -17,9 +17,11 @@ function sizedFile(name: string, size = 1024): File {
 
 /** 只按扩展名判定的最小校验器，避免测试依赖真实规则表的阈值 */
 function stubValidator(allowed: string, errorKey = 'stub.invalid'): FileValidator {
+  const hint = { size: '1MB', formats: allowed }
   return {
     accept: allowed,
-    validate: (file: File) => (file.name.endsWith(allowed) ? true : errorKey),
+    hint,
+    validate: (file: File) => (file.name.endsWith(allowed) ? true : { key: errorKey, params: hint }),
   }
 }
 
@@ -79,7 +81,7 @@ describe('useFileUpload beforeUpload', () => {
       validator: stubValidator('.wav', 'common.audioFormatError'),
     })
     expect(beforeUpload(sizedFile('fw.zip'))).toBe(false)
-    expect(message.error).toHaveBeenCalledWith('common.audioFormatError')
+    expect(message.error).toHaveBeenCalledWith(expect.stringMatching(/^common\.audioFormatError:/))
   })
 
   // false 是「别自动上传」，不是「校验没过」，两条路径都会返回它

@@ -44,7 +44,7 @@ export function useClipboard(options: UseClipboardOptions = {}) {
       await copyToClipboard(text)
 
       if (showMessage) {
-        message.success(mergedOptions.successMessage || t('clipboard.copySuccess'))
+        message.success(mergedOptions.successMessage || t('common.copySuccess'))
       }
 
       return true

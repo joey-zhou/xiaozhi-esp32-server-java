@@ -61,9 +61,9 @@ const isOverRecommendedTime = computed(() => {
 })
 
 const beforeUpload = (file: File) => {
-  const invalidKey = fileValidators.audio.validate(file)
-  if (invalidKey !== true) {
-    message.error(t(invalidKey))
+  const invalid = fileValidators.audio.validate(file)
+  if (invalid !== true) {
+    message.error(t(invalid.key, invalid.params))
     return false
   }
 

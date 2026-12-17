@@ -100,7 +100,9 @@ describe('useDragUpload', () => {
     it('校验失败时弹 i18n key 且不调用 onDrop', async () => {
       const onDrop = vi.fn()
       mountAndTrack({
-        validator: { validate: () => 'common.audioFormatError' },
+        validator: {
+          validate: () => ({ key: 'common.audioFormatError', params: { size: '10MB', formats: 'WAV' } }),
+        },
         onDrop,
         messages: { successMessage: 'common.uploadSuccess' },
       })
@@ -109,7 +111,7 @@ describe('useDragUpload', () => {
       await flushPromises()
 
       expect(onDrop).not.toHaveBeenCalled()
-      expect(message.error).toHaveBeenCalledWith('common.audioFormatError')
+      expect(message.error).toHaveBeenCalledWith('common.audioFormatError:{"size":"10MB","formats":"WAV"}')
       expect(message.success).not.toHaveBeenCalled()
     })
 

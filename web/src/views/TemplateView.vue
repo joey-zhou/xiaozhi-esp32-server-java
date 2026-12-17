@@ -421,7 +421,7 @@ const handleDelete = async (record: PromptTemplate) => {
     loadingRef: loading,
     showSuccess: true,
     successText: t('template.deleteSuccess'),
-    errorText: t('template.deleteFailed'),
+    errorText: t('common.deleteFailed'),
   })
 
   if (removed) {

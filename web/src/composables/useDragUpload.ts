@@ -183,7 +183,7 @@ export function useDragUpload(options: DragUploadOptions) {
       // 验证文件
       const validationResult = validator.validate(file)
       if (validationResult !== true) {
-        message.error(t(validationResult))
+        message.error(t(validationResult.key, validationResult.params))
         return
       }
 

@@ -65,16 +65,15 @@ export default {
     changeAvatar: '更换头像',
     uploadAvatar: '上传头像',
     removeAvatar: '移除头像',
-    avatarTip: '支持JPG、PNG、GIF格式，不超过2MB',
+    avatarTip: '支持 {formats} 格式，不超过 {size}',
     avatarUploadFailed: '头像上传失败',
     avatarUploadSuccess: '头像上传成功',
     clickToChangeAvatar: '点击头像更换',
-    avatarFormatTip: '支持 JPG、PNG 格式，大小不超过 2MB',
     // 文件上传验证
     onlyImageFiles: '只能上传图片文件!',
-    imageSizeLimit: '图片大小不能超过2MB!',
-    audioFormatError: '只能上传音频文件（WAV、MP3、M4A、FLAC、OGG）!',
-    audioSizeError: '音频文件大小不能超过10MB!',
+    imageSizeLimit: '图片大小不能超过 {size}',
+    audioFormatError: '只能上传音频文件（{formats}）',
+    audioSizeError: '音频文件大小不能超过 {size}',
     // 通用提示
     setDefaultSuccess: '已将"{name}"设为默认',
     setDefaultFailed: '设置默认失败',
@@ -142,31 +141,14 @@ export default {
     uploadAudioFile: '正在上传音频文件...',
   },
 
-  upload: {
-    uploadFailed: '上传失败',
-    fileTypeError: '文件类型不符合要求',
-    fileSizeError: '文件大小超出限制',
-    avatarTypeError: '只能上传图片文件',
-    avatarSizeError: '图片大小不能超过 2MB',
-    audioTypeError: '只能上传 .wav 或 .mp3 格式的音频文件',
-    audioSizeError: '音频文件大小不能超过 10MB',
-    invalidFileType: '不支持的文件类型：{types}',
-    fileTooLarge: '文件大小不能超过 {size}MB',
-    validationFailed: '文件验证失败',
-    noFilesToUpload: '没有可上传的文件',
-    success: '上传成功',
-    failed: '上传失败',
-  },
   
   export: {
     noData: '暂无数据可导出',
     exporting: '正在导出...',
-    success: '导出成功',
     failed: '导出失败',
   },
   
   clipboard: {
-    copySuccess: '复制成功',
     copyFailed: '复制失败',
   },
 
@@ -418,7 +400,6 @@ export default {
     setAsDefaultSuccess: '已设置为默认角色',
     setAsDefaultFailed: '设置失败',
     deleteRoleSuccess: '删除成功',
-    deleteRoleFailed: '删除失败',
     createRoleSuccess: '创建成功',
     updateRoleSuccess: '更新成功',
     sessionSettings: '会话设置',
@@ -442,9 +423,6 @@ export default {
     mcpLoadToolsFailed: '加载工具列表失败',
     mcpRefresh: '刷新',
     mcpRefreshSuccess: '刷新成功',
-    mcpSaveFailed: '保存工具选择失败',
-
-    // MCP 工具
 
     // 记忆管理
     memory: '记忆',
@@ -475,7 +453,6 @@ export default {
     customCategory: '自定义分类',
     templateDesc: '模板描述',
     templateContent: '模板内容',
-    isDefault: '是否默认',
     defaultTemplate: '默认模板',
     confirmDelete: '确定要删除此模板吗？',
     enterTemplateName: '请输入模板名称',
@@ -492,7 +469,6 @@ export default {
     createSuccess: '模板创建成功',
     updateSuccess: '模板更新成功',
     deleteSuccess: '模板已删除',
-    deleteFailed: '删除失败',
     setDefaultSuccess: '已设为默认模板',
     operationFailed: '操作失败',
   },
@@ -673,8 +649,6 @@ export default {
       today: '今天 {time}',
       yesterday: '昨天 {time}',
     },
-    content: '内容',
-    type: '类型',
     user: '用户',
     assistant: '助手',
     tool: '工具',
@@ -845,7 +819,6 @@ export default {
       dashboard: 'Dashboard',
       user: '用户管理',
       device: '设备管理',
-      message: '对话管理',
       role: '角色配置',
       authRole: '权限角色',
       template: '模板管理',
@@ -854,7 +827,6 @@ export default {
       sttConfig: '语音识别配置',
       ttsConfig: '语音合成配置',
       ossConfig: '存储配置',
-      memoryManagement: '记忆管理',
       conversationRecords: '对话记录',
       chat: '聊天',
       account: '个人中心',

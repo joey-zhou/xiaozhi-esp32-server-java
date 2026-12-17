@@ -29,7 +29,7 @@ export function useAvatarUpload(options: UseAvatarUploadOptions) {
   const beforeAvatarUpload: UploadProps['beforeUpload'] = (file) => {
     const result = fileValidators.image.validate(file)
     if (result !== true) {
-      message.error(t(result))
+      message.error(t(result.key, result.params))
       return false
     }
 

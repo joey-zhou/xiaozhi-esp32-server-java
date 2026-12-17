@@ -58,8 +58,8 @@ export function useFileUpload<T = unknown>(options: UseFileUploadOptions<T> = {}
    */
   const beforeUpload = (file: File): boolean => {
     const result = options.validator?.validate(file)
-    if (typeof result === 'string') {
-      message.error(t(result))
+    if (result && result !== true) {
+      message.error(t(result.key, result.params))
       return false
     }
 
