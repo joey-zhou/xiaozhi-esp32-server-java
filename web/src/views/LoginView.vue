@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/composables/useAuth'
 import { useVerificationCode } from '@/composables/useVerificationCode'
 import { useFormValidation } from '@/composables/useFormValidation'
+import { ROUTES } from '@/router/routes'
 
 const { t } = useI18n()
 const { loading, login, telLogin, getRememberedCredentials } = useAuth()
@@ -118,7 +119,7 @@ onMounted(() => {
                   <a-checkbox v-model:checked="formState.rememberMe"> {{ t('auth.rememberMe') }} </a-checkbox>
                 </a-col>
                 <a-col>
-                  <router-link to="/forget"> {{ t('auth.forgetPassword') }} </router-link>
+                  <router-link :to="ROUTES.FORGET"> {{ t('auth.forgetPassword') }} </router-link>
                 </a-col>
               </a-row>
             </template>
@@ -224,7 +225,7 @@ onMounted(() => {
 
             <div class="register-wrapper">
               <span class="register-text">{{ t('auth.noAccount') }}</span>
-              <router-link to="/register" class="register-link"> {{ t('auth.register') }} </router-link>
+              <router-link :to="ROUTES.REGISTER" class="register-link"> {{ t('auth.register') }} </router-link>
             </div>
           </a-form>
         </a-card>

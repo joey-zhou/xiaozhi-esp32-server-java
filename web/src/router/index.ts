@@ -1,10 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '../layouts/MainLayout.vue'
+import { ROUTES, childPath } from './routes'
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/login',
+    path: ROUTES.LOGIN,
     name: 'login',
     component: () => import('../views/LoginView.vue'),
     meta: {
@@ -13,7 +14,7 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
-    path: '/register',
+    path: ROUTES.REGISTER,
     name: 'register',
     component: () => import('../views/RegisterView.vue'),
     meta: {
@@ -22,7 +23,7 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
-    path: '/forget',
+    path: ROUTES.FORGET,
     name: 'forget',
     component: () => import('../views/ForgetView.vue'),
     meta: {
@@ -33,12 +34,12 @@ const routes: RouteRecordRaw[] = [
 
   // 主应用路由
   {
-    path: '/',
+    path: ROUTES.HOME,
     component: MainLayout,
     // redirect: '/dashboard', // 在路由守卫中动态处理
     children: [
       {
-        path: 'dashboard',
+        path: childPath(ROUTES.DASHBOARD),
         name: 'dashboard',
         component: () => import('../views/DashboardView.vue'),
         meta: {
@@ -49,7 +50,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'user',
+        path: childPath(ROUTES.USER),
         name: 'user',
         component: () => import('../views/UserView.vue'),
         meta: {
@@ -60,7 +61,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'device',
+        path: childPath(ROUTES.DEVICE),
         name: 'device',
         component: () => import('../views/DeviceView.vue'),
         meta: {
@@ -71,7 +72,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'role',
+        path: childPath(ROUTES.ROLE),
         name: 'role',
         component: () => import('../views/RoleView.vue'),
         meta: {
@@ -82,7 +83,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'template',
+        path: childPath(ROUTES.TEMPLATE),
         name: 'template',
         component: () => import('../views/TemplateView.vue'),
         meta: {
@@ -96,7 +97,7 @@ const routes: RouteRecordRaw[] = [
       },
       // 对话记录：逐条聊天记录与对话摘要两个 Tab
       {
-        path: 'memory/chat',
+        path: childPath(ROUTES.MEMORY_CHAT),
         name: 'memory-chat',
         component: () => import('../views/MemoryManagementView.vue'),
         meta: {
@@ -108,7 +109,7 @@ const routes: RouteRecordRaw[] = [
       },
       // 配置管理
       {
-        path: 'config/model',
+        path: childPath(ROUTES.CONFIG_MODEL),
         name: 'config-model',
         component: () => import('../views/config/ModelConfigView.vue'),
         meta: {
@@ -119,7 +120,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'config/agent',
+        path: childPath(ROUTES.CONFIG_AGENT),
         name: 'config-agent',
         component: () => import('../views/config/AgentView.vue'),
         meta: {
@@ -130,7 +131,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'config/stt',
+        path: childPath(ROUTES.CONFIG_STT),
         name: 'config-stt',
         component: () => import('../views/config/SttConfigView.vue'),
         meta: {
@@ -141,7 +142,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'config/tts',
+        path: childPath(ROUTES.CONFIG_TTS),
         name: 'config-tts',
         component: () => import('../views/config/TtsConfigView.vue'),
         meta: {
@@ -152,7 +153,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'config/oss',
+        path: childPath(ROUTES.CONFIG_OSS),
         name: 'config-oss',
         component: () => import('../views/config/OssConfigView.vue'),
         meta: {
@@ -164,7 +165,7 @@ const routes: RouteRecordRaw[] = [
       },
       // Web 聊天
       {
-        path: 'chat',
+        path: childPath(ROUTES.CHAT),
         name: 'chat',
         component: () => import('../views/ChatView.vue'),
         meta: {
@@ -175,7 +176,7 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'auth-role',
+        path: childPath(ROUTES.AUTH_ROLE),
         name: 'auth-role',
         component: () => import('../views/AuthRoleView.vue'),
         meta: {
@@ -187,7 +188,7 @@ const routes: RouteRecordRaw[] = [
       },
       // 个人中心
       {
-        path: 'setting/account',
+        path: childPath(ROUTES.SETTING_ACCOUNT),
         name: 'setting-account',
         component: () => import('../views/setting/AccountView.vue'),
         meta: {
@@ -202,7 +203,7 @@ const routes: RouteRecordRaw[] = [
 
   // 异常页面
   {
-    path: '/403',
+    path: ROUTES.ERROR_403,
     name: '403',
     component: () => import('../views/exception/403.vue'),
     meta: {
@@ -211,7 +212,7 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
-    path: '/404',
+    path: ROUTES.ERROR_404,
     name: '404',
     component: () => import('../views/exception/404.vue'),
     meta: {
@@ -223,7 +224,7 @@ const routes: RouteRecordRaw[] = [
   // 捕获所有未匹配的路由
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/404',
+    redirect: ROUTES.ERROR_404,
   },
 ]
 

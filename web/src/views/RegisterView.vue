@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/composables/useAuth'
 import { useVerificationCode } from '@/composables/useVerificationCode'
 import { useFormValidation } from '@/composables/useFormValidation'
+import { ROUTES } from '@/router/routes'
 
 const { t } = useI18n()
 const { loading, register } = useAuth()
@@ -254,7 +255,7 @@ const handleSubmit = async () => {
             <!-- 登录链接 -->
             <div class="login-wrapper">
               <span class="login-text">{{ t('auth.haveAccount') }}</span>
-              <router-link to="/login" class="login-link"> {{ t('auth.loginNow') }} </router-link>
+              <router-link :to="ROUTES.LOGIN" class="login-link"> {{ t('auth.loginNow') }} </router-link>
             </div>
           </a-form>
         </a-card>

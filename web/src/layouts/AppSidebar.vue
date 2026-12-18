@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { useMenu } from '@/composables/useMenu'
 import { resolveMenuIcon } from '@/utils/menuIcons'
+import { ROUTES } from '@/router/routes'
 
 const { t } = useI18n()
 
@@ -23,7 +24,7 @@ function getMenuTitle(title?: string) {
   <div class="sidebar-container">
     <!-- Logo -->
     <div class="sidebar-logo">
-      <router-link to="/dashboard" class="logo-link">
+      <router-link :to="ROUTES.DASHBOARD" class="logo-link">
         <img src="/logo.png" alt="Logo" class="logo-image" />
       </router-link>
     </div>

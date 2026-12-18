@@ -3,6 +3,7 @@ import { ref, onErrorCaptured, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { shouldIgnoreRequestError } from '@/services/request'
+import { ROUTES } from '@/router/routes'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -61,7 +62,7 @@ const resetError = () => {
  * 回首页：根路径由路由守卫按身份重定向到各自的落地页，回去后清掉错误态
  */
 const goHome = async () => {
-  await router.push('/')
+  await router.push(ROUTES.HOME)
   resetError()
 }
 </script>

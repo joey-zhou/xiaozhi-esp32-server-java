@@ -11,6 +11,7 @@ import {
 import { useAuth } from '@/composables/useAuth'
 import { useVerificationCode } from '@/composables/useVerificationCode'
 import { useFormValidation } from '@/composables/useFormValidation'
+import { ROUTES } from '@/router/routes'
 
 const { t } = useI18n()
 const { loading, resetPassword } = useAuth()
@@ -178,7 +179,7 @@ const handleSubmit = async () => {
             <!-- 返回登录链接 -->
             <div class="back-login-wrapper">
               <span class="back-text">{{ t('auth.rememberPassword') }}</span>
-              <router-link to="/login" class="back-link"> {{ t('auth.backToLogin') }} </router-link>
+              <router-link :to="ROUTES.LOGIN" class="back-link"> {{ t('auth.backToLogin') }} </router-link>
             </div>
           </a-form>
         </a-card>
