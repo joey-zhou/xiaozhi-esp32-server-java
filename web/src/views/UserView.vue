@@ -12,7 +12,7 @@ import { queryUsers } from '@/services/user'
 import { useAvatar } from '@/composables/useAvatar'
 import type { AuthRoleOption } from '@/types/authRole'
 import type { User, UserQueryParams } from '@/types/user'
-import dayjs from 'dayjs'
+import { formatFileTimestamp } from '@/utils/date'
 import { MAX_PAGE_SIZE } from '@/constants/api'
 
 const { t } = useI18n()
@@ -173,7 +173,7 @@ async function handleExport() {
     
     // 导出为 CSV 格式
     await exportToCSV(allData, {
-      filename: `users_${dayjs().format('YYYY-MM-DD_HH-mm-ss')}`,
+      filename: `users_${formatFileTimestamp()}`,
       showLoading: false,
       columns: [
         { key: 'name', title: t('common.name') },

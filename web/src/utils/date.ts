@@ -1,17 +1,24 @@
 /**
  * 日期时间工具函数
- * 全站唯一的时间格式化入口，视图里不要再写内联实现
+ * 全站唯一的时间解析与格式化入口，视图里不要再写内联实现
  */
+import dayjs, { type Dayjs } from 'dayjs'
 import { i18n } from '@/locales'
 
-/** 可接受的时间入参：ISO 字符串、时间戳、Date，空值一律走 defaultValue */
-export type DateInput = string | number | Date | null
+/** 可接受的时间入参：后端时间串、时间戳、Date、日期组件给的 Dayjs，空值一律走 defaultValue */
+export type DateInput = string | number | Date | Dayjs | null
 
-function toDate(value?: DateInput): Date | null {
+/**
+ * 解析时间；后端的「yyyy-MM-dd HH:mm:ss」不在 ECMAScript 规定的解析格式内，
+ * 交给 dayjs 按固定规则解析，不依赖浏览器对 new Date(字符串) 的宽松处理
+ */
+export function parseDateTime(value?: DateInput): Date | null {
   if (value === undefined || value === null || value === '') return null
-  const date = value instanceof Date ? value : new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
+  const parsed = dayjs(value)
+  return parsed.isValid() ? parsed.toDate() : null
 }
+
+const toDate = parseDateTime
 
 /** 取当前语言，交给 toLocale* 决定日期书写顺序 */
 function currentLocale(): string {
@@ -72,10 +79,35 @@ export function formatClockTime(value: DateInput = new Date(), defaultValue: str
  */
 export function formatBackendDateTime(value?: DateInput, defaultValue: string = '-'): string {
   const date = toDate(value)
-  if (!date) return defaultValue
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-  return `${ymd} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  return date ? dayjs(date).format('YYYY-MM-DD HH:mm:ss') : defaultValue
+}
+
+/**
+ * 导出文件名里的时刻「yyyy-MM-dd_HH-mm-ss」，不含文件名不许出现的冒号
+ * @param value - 时间值，缺省取当前时刻
+ */
+export function formatFileTimestamp(value: DateInput = new Date()): string {
+  const date = toDate(value) ?? new Date()
+  return dayjs(date).format('YYYY-MM-DD_HH-mm-ss')
+}
+
+/**
+ * 消息列表的时间戳：今天、昨天写「今天 HH:mm」这类，更早的写「MM-DD HH:mm」
+ * @param value - 消息时间
+ * @param now - 当前时刻，同一次渲染里各条共用一个
+ */
+export function formatMessageTimestamp(value: DateInput, now: Date = new Date()): string {
+  const date = toDate(value)
+  if (!date) return ''
+  const time = dayjs(date)
+  const today = dayjs(now)
+  if (time.isSame(today, 'day')) {
+    return i18n.global.t('message.timeFormat.today', { time: time.format('HH:mm') })
+  }
+  if (time.isSame(today.subtract(1, 'day'), 'day')) {
+    return i18n.global.t('message.timeFormat.yesterday', { time: time.format('HH:mm') })
+  }
+  return time.format('MM-DD HH:mm')
 }
 
 /**

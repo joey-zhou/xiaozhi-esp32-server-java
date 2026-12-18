@@ -17,6 +17,7 @@ import {
 } from '@/services/conversation'
 import type { ChatDraftAttachment, ChatMessage, Conversation } from '@/types/chat'
 import type { Message } from '@/types/message'
+import { parseDateTime } from '@/utils/date'
 
 /** 打开历史会话时载入的消息条数 */
 const HISTORY_PAGE_SIZE = 100
@@ -105,7 +106,7 @@ export function useChatSession() {
       role: m.sender === 'user' ? 'user' : 'assistant',
       content: m.message,
       attachments: m.attachments?.map((a) => ({ ...a, url: getResourceUrl(a.url) ?? '' })),
-      timestamp: m.createTime ? new Date(m.createTime) : new Date(),
+      timestamp: parseDateTime(m.createTime) ?? new Date(),
     }))
     onAfterLoad?.()
     return true

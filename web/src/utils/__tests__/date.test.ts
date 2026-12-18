@@ -11,13 +11,17 @@ vi.mock('@/locales', () => ({
   },
 }))
 
+import dayjs from 'dayjs'
 import {
   formatBackendDateTime,
   formatClockTime,
   formatDate,
   formatDateTime,
+  formatFileTimestamp,
+  formatMessageTimestamp,
   formatShortDateTime,
   getRelativeTime,
+  parseDateTime,
 } from '../date'
 
 describe('formatDate', () => {
@@ -88,6 +92,44 @@ describe('formatBackendDateTime', () => {
   it('空值与非法值走默认值', () => {
     expect(formatBackendDateTime()).toBe('-')
     expect(formatBackendDateTime('不是日期')).toBe('-')
+  })
+})
+
+describe('parseDateTime', () => {
+  it('后端的「yyyy-MM-dd HH:mm:ss」按本地时间解析', () => {
+    const date = parseDateTime('2026-03-12 09:05:07')
+    expect(date).not.toBeNull()
+    expect([date!.getFullYear(), date!.getMonth() + 1, date!.getDate(), date!.getHours(), date!.getMinutes()])
+      .toEqual([2026, 3, 12, 9, 5])
+  })
+
+  it('空值与非法值返回 null', () => {
+    expect(parseDateTime('')).toBeNull()
+    expect(parseDateTime('不是日期')).toBeNull()
+  })
+})
+
+describe('查询参数与文件名里的时刻', () => {
+  it('日期组件给的 Dayjs 直接按后端格式写出', () => {
+    expect(formatBackendDateTime(dayjs('2026-03-12 23:59:59'))).toBe('2026-03-12 23:59:59')
+  })
+
+  it('文件名里不出现冒号', () => {
+    expect(formatFileTimestamp(new Date(2026, 2, 12, 9, 5, 7))).toBe('2026-03-12_09-05-07')
+  })
+})
+
+describe('formatMessageTimestamp', () => {
+  const now = new Date(2026, 2, 12, 20, 0, 0)
+
+  it('今天与昨天带说法，更早的写月日', () => {
+    expect(formatMessageTimestamp('2026-03-12 08:30:00', now)).toBe('message.timeFormat.today:{"time":"08:30"}')
+    expect(formatMessageTimestamp('2026-03-11 22:15:00', now)).toBe('message.timeFormat.yesterday:{"time":"22:15"}')
+    expect(formatMessageTimestamp('2026-03-01 07:00:00', now)).toBe('03-01 07:00')
+  })
+
+  it('解析不了的给空串', () => {
+    expect(formatMessageTimestamp('不是日期', now)).toBe('')
   })
 })
 

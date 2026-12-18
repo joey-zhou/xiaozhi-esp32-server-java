@@ -17,6 +17,7 @@ import TableEmptyState from '@/components/TableEmptyState.vue'
 import type { PageResponse } from '@/types/api'
 import type { SummaryMemory, ChatMemory } from '@/types/memory'
 import dayjs, { Dayjs } from 'dayjs'
+import { formatBackendDateTime, formatFileTimestamp } from '@/utils/date'
 import { useEventBus } from '@vueuse/core'
 
 const { t } = useI18n()
@@ -192,8 +193,8 @@ async function fetchMemoryPage(
     return queryChatMemory({
       pageNo,
       pageSize,
-      startTime: timeRange.value[0].format('YYYY-MM-DD HH:mm:ss'),
-      endTime: timeRange.value[1].format('YYYY-MM-DD HH:mm:ss'),
+      startTime: formatBackendDateTime(timeRange.value[0]),
+      endTime: formatBackendDateTime(timeRange.value[1]),
       roleId,
       deviceId,
     })
@@ -353,7 +354,7 @@ async function handleExport() {
     let filename = ''
 
     if (memoryType.value === 'chat') {
-      filename = `chat_memory_${dayjs().format('YYYY-MM-DD_HH-mm-ss')}`
+      filename = `chat_memory_${formatFileTimestamp()}`
       columns = [
         { key: 'deviceName', title: t('device.deviceName') },
         {
@@ -365,7 +366,7 @@ async function handleExport() {
         { key: 'createTime', title: t('message.conversationTime') }
       ]
     } else {
-      filename = `summary_memory_${dayjs().format('YYYY-MM-DD_HH-mm-ss')}`
+      filename = `summary_memory_${formatFileTimestamp()}`
       columns = [
         { key: 'deviceName', title: t('device.deviceName') },
         { key: 'roleName', title: t('memory.role') },
