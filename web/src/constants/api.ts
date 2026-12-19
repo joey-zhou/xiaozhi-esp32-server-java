@@ -104,31 +104,22 @@ export const DEBOUNCE_DELAY = 500
 
 /**
  * 表单验证规则
+ * 真源 Tel.java 的 @Pattern
  */
 export const VALIDATION_RULES = {
-  // 邮箱格式，后端为 @Email
-  EMAIL_PATTERN: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-
-  // 手机号格式，与 UserRegisterReq.tel 的 @Pattern 一致
   PHONE_PATTERN: /^1[3-9]\d{9}$/,
-
-  // 密码强度：长度区间取自 UserRegisterReq.password 的 @Size(6,20)，字母+数字为前端附加要求
-  PASSWORD_PATTERN: /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{6,20}$/,
-
-  // 用户名：长度区间取自 UserRegisterReq.username 的 @Size(3,20)
-  USERNAME_PATTERN: /^[a-zA-Z0-9_]{3,20}$/,
 }
 
 /**
  * 密码长度限制
- * 真源 UserRegisterReq.java:24 @Size(min = 6, max = 20)
+ * 真源 UserRegisterReq.java password 的 @Size
  */
 export const PASSWORD_MIN_LENGTH = 6
 export const PASSWORD_MAX_LENGTH = 20
 
 /**
  * 用户名长度限制
- * 真源 UserRegisterReq.java:19 @Size(min = 3, max = 20)
+ * 真源 UserRegisterReq.java username 的 @Size
  */
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 20

@@ -6,7 +6,6 @@ const requestMock = vi.hoisted(() => ({
   takeOverFailure: vi.fn((error: unknown) => (error as { apiResponse?: unknown }).apiResponse),
 }))
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('ant-design-vue', () => ({
   message: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }))

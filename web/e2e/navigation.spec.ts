@@ -6,11 +6,8 @@ import { test, expect } from '@playwright/test'
 test.describe('路由导航', () => {
   test('访问不存在的路由跳转到 404', async ({ page }) => {
     await page.goto('/nonexistent-page-xyz')
-    // 等待路由跳转完成
-    await page.waitForTimeout(1000)
-    // 应该显示 404 页面或被重定向
-    const url = page.url()
-    expect(url).toMatch(/\/(404|login)/)
+    // 未登录时守卫可能先把人送去登录页
+    await page.waitForURL(/\/(404|login)/)
   })
 
   test('登录页可正常访问', async ({ page }) => {
@@ -36,14 +33,13 @@ test.describe('页面基础结构', () => {
     await expect(page.locator('#app')).toBeVisible()
   })
 
-  test('页面正确加载 CSS 和 JS', async ({ page }) => {
-    const response = await page.goto('/login')
-    expect(response?.status()).toBe(200)
-
-    // 检查页面没有 JS 报错
+  test('登录页加载时没有脚本报错', async ({ page }) => {
+    // 先挂监听再打开页面，加载过程中的报错才收得到
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
-    await page.waitForTimeout(2000)
+    const response = await page.goto('/login')
+    expect(response?.status()).toBe(200)
+    await page.waitForLoadState('networkidle')
     // 允许某些已知的非关键错误（如 ResizeObserver）
     const criticalErrors = errors.filter(
       (e) => !e.includes('ResizeObserver') && !e.includes('Script error'),

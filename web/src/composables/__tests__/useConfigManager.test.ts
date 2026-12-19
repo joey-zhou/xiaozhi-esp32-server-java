@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('ant-design-vue', () => ({
   message: { error: vi.fn(), success: vi.fn() },
   Modal: { confirm: vi.fn() },
@@ -96,7 +95,7 @@ describe('useConfigManager', () => {
       { configId: 3, configType: 'llm', modelType: 'chat', isDefault: '1' },
       false,
     )
-    expect(message.success).toHaveBeenCalledWith('common.setDefaultSuccess')
+    expect(message.success).toHaveBeenCalledWith('common.setDefaultSuccess:{"name":"gpt"}')
     expect(queryConfigsMock).toHaveBeenCalledTimes(1)
 
     vi.clearAllMocks()

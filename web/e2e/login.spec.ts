@@ -22,15 +22,12 @@ test.describe('登录页面', () => {
     const loginBtn = page.locator('button[type="submit"], button:has-text("登录"), button:has-text("Login")').first()
     await loginBtn.click()
 
-    // 等待验证消息出现
-    await page.waitForTimeout(500)
-
-    // 应该有验证提示
+    // 断言自带等待，校验提示出现就通过
     const formErrors = page.locator('.ant-form-item-explain-error')
     await expect(formErrors.first()).toBeVisible()
   })
 
-  test('密码输入框支持显示/隐藏切换', async ({ page }) => {
+  test('密码输入框默认不显示明文', async ({ page }) => {
     const passwordInput = page.locator('input[type="password"]').first()
     await expect(passwordInput).toBeVisible()
 

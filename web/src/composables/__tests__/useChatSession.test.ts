@@ -21,11 +21,6 @@ const antMessageMock = vi.hoisted(() => ({
   info: vi.fn(),
 }))
 
-// t 不展开参数，断言只看 key；createI18n 要给，useRequest 经 store/loading 会拉进 locales
-vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key }),
-  createI18n: () => ({ global: { t: (key: string) => key, locale: { value: 'zh-CN' }, setLocaleMessage: vi.fn() } }),
-}))
 vi.mock('ant-design-vue', () => ({ message: antMessageMock }))
 vi.mock('@/services/chat', () => chatMock)
 vi.mock('@/services/message', () => messageServiceMock)
@@ -105,7 +100,7 @@ describe('useChatSession', () => {
       streamOf({ type: 'content', text: '半句' }, { type: 'error', text: 'HTTP 401 invalid' }),
     )
     expect((await session.sendMessage('再来', 1)).success).toBe(false)
-    expect(session.messages.value[3]?.content).toBe('半句\n\nchat.replyInterrupted')
+    expect(session.messages.value[3]?.content).toBe('半句\n\nchat.replyInterrupted:{"error":"HTTP 401 invalid"}')
 
     chatMock.chatStream.mockImplementationOnce(async function* () {
       yield { type: 'content', text: '半截' }
