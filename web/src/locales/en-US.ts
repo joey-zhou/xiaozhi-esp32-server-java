@@ -3,6 +3,12 @@
  */
 export default {
   common: {
+    play: 'Play',
+    pause: 'Pause',
+    close: 'Close',
+    collapse: 'Collapse',
+    refresh: 'Refresh',
+    playAudio: 'Play audio',
     appTitle: 'Connect Ai - IoT Management Platform',
     confirm: 'Confirm',
     cancel: 'Cancel',
@@ -172,6 +178,9 @@ export default {
   },
 
   auth: {
+    wechatLogin: 'Sign in with WeChat',
+    qqLogin: 'Sign in with QQ',
+    mobileLogin: 'Sign in with phone',
     login: 'Login',
     register: 'Register',
     forgetPassword: 'Forgot Password',
@@ -209,8 +218,6 @@ export default {
     sending: 'Sending...',
     resendAfter: 'Resend in {seconds}s',
     sendVerificationCode: 'Send Verification Code',
-    enterEmailFirst: 'Please enter email address first!',
-    enterValidEmail: 'Please enter a valid email format!',
     verificationCodeSent: 'Verification code has been sent!',
     verificationCodeSentIfExists: 'If the account exists, a verification code has been sent',
     // Mobile phone login related
@@ -408,7 +415,6 @@ export default {
     inactiveDuration: 'Idle Duration',
     inactiveDurationRange: 'Enter a duration from 10 to 3600 seconds',
     seconds: 'seconds',
-    checkForm: 'Please check if the form is filled correctly',
     
     // Voice test related
     voiceNotFound: 'Voice information not found',
@@ -421,7 +427,6 @@ export default {
     mcpSelectTools: 'Please select tools',
     mcpSystemTools: 'System Global Tools',
     mcpLoadToolsFailed: 'Failed to load tools',
-    mcpRefresh: 'Refresh',
     mcpRefreshSuccess: 'Refreshed successfully',
 
     // Memory management
@@ -627,7 +632,6 @@ export default {
     defaultStt: 'Default Speech Recognition',
     createSuccess: 'Created successfully',
     updateSuccess: 'Updated successfully',
-    fillRequiredFields: 'Please fill in required fields',
     modelNameNoChinese: 'Model name cannot contain Chinese characters, please enter a valid model name',
     modelNameInvalid: 'Model name "{name}" is not in the valid list',
     storageSwitchTitle: 'Confirm object storage switch',
@@ -636,7 +640,6 @@ export default {
 
   message: {
     loadMoreHistory: 'Load more history messages',
-    playAudio: 'Play audio',
     noMessages: 'No conversation records',
     timeFilter: {
       today: 'Today',
@@ -922,6 +925,8 @@ export default {
         reconnectStopped: 'Reconnect stopped',
       },
       clearMessages: 'Clear messages',
+      switchToVoice: 'Switch to voice input',
+      switchToText: 'Switch to text input',
       emptyMessages: 'No messages yet',
       inputPlaceholder: 'Type a message...',
       releaseToSend: 'Release to send',
@@ -931,11 +936,8 @@ export default {
       addMenu: 'Add content or switch capability',
       addImage: 'Add image',
       removeAttachment: 'Remove image',
-      attachFile: 'Attach file',
-      skills: 'Skills',
       model: 'Current role',
       followRole: 'Follow role configuration',
-      comingSoon: 'Coming soon',
       stop: 'Stop generating',
       send: 'Send',
     },

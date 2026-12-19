@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted } from 'vue'
+import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
 import { useI18n } from 'vue-i18n'
 import {
@@ -39,7 +40,7 @@ const accountRules: Record<string, Rule[]> = {
 
 // telRules 只有格式校验，必填要自己补
 const mobileRules: Record<string, Rule[]> = {
-  tel: [{ required: true, message: t('auth.enterMobilePhone'), trigger: 'blur' }, ...telRules],
+  tel: [{ required: true, message: t('auth.enterMobilePhone'), trigger: ['blur', 'change'] }, ...telRules],
   code: verificationCodeRules,
 }
 
@@ -51,8 +52,16 @@ const switchLoginType = (type: 'account' | 'mobile') => {
 }
 
 // 发送验证码
-const handleSendCode = () => {
-  sendSmsLoginCode(mobileFormState.tel)
+const formRef = ref<FormInstance>()
+
+// 先按表单规则校验手机号，不过就不发
+const handleSendCode = async () => {
+  try {
+    await formRef.value?.validateFields(['tel'])
+  } catch {
+    return
+  }
+  await sendSmsLoginCode(mobileFormState.tel)
 }
 
 // 提交表单
@@ -80,6 +89,7 @@ onMounted(() => {
           <div class="welcome-title">{{ t('auth.login') }}</div>
 
           <a-form
+            ref="formRef"
             :model="loginType === 'account' ? formState : mobileFormState"
             :rules="rules"
             layout="vertical"
@@ -150,18 +160,15 @@ onMounted(() => {
                     <SafetyCertificateOutlined />
                   </template>
                   <template #suffix>
-                    <button
-                      type="button"
+                    <a-button
+                      type="link"
                       class="send-code-btn"
-                      :class="{
-                        disabled: !mobileFormState.tel || !canSendCode,
-                        loading: sendCodeLoading,
-                      }"
+                      :loading="sendCodeLoading"
                       :disabled="!mobileFormState.tel || !canSendCode"
                       @click="handleSendCode"
                     >
                       {{ buttonText }}
-                    </button>
+                    </a-button>
                   </template>
                 </a-input>
               </a-form-item>
@@ -201,12 +208,12 @@ onMounted(() => {
 
             <a-row type="flex" justify="center" :gutter="20" style="margin-bottom: 24px">
               <a-col>
-                <a-button type="default" shape="circle" size="large" class="social-button wechat">
+                <a-button type="default" shape="circle" size="large" class="social-button wechat" :aria-label="t('auth.wechatLogin')">
                   <WechatOutlined />
                 </a-button>
               </a-col>
               <a-col>
-                <a-button type="default" shape="circle" size="large" class="social-button qq">
+                <a-button type="default" shape="circle" size="large" class="social-button qq" :aria-label="t('auth.qqLogin')">
                   <QqOutlined />
                 </a-button>
               </a-col>
@@ -216,6 +223,7 @@ onMounted(() => {
                   shape="circle"
                   size="large"
                   class="social-button mobile"
+                  :aria-label="t('auth.mobileLogin')"
                   @click="switchLoginType('mobile')"
                 >
                   <MobileOutlined />
@@ -362,16 +370,7 @@ onMounted(() => {
 
 // 发送验证码按钮
 .send-code-btn {
-  @include auth-send-code-base;
-
-  &.disabled {
-    color: rgba(255, 255, 255, 0.4);
-    cursor: not-allowed;
-  }
-
-  &.loading {
-    cursor: not-allowed;
-  }
+  @include auth-send-code;
 }
 
 // 切换登录方式链接

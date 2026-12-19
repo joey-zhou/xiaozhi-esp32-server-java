@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { message as antMessage, Modal } from 'ant-design-vue'
+import { Modal } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { FormInstance, TableColumnsType } from 'ant-design-vue'
+import type { Rule } from 'ant-design-vue/es/form'
 import { useConfigManager } from '@/composables/useConfigManager'
 import { useUserStore } from '@/store/user'
 import { useConfirm } from '@/composables/useConfirm'
@@ -84,6 +85,25 @@ const currentConfigNameOptions = computed(() => {
 
 // 表单
 const formRef = ref<FormInstance>()
+
+// 表单校验规则：固定的三项加当前 provider 的动态字段
+const formRules = computed<Record<string, Rule[]>>(() => {
+  const trigger: Rule['trigger'] = ['blur', 'change']
+  const typeLabel = t(configTypeInfo.value.label)
+  return {
+    provider: [{ required: true, message: t('config.selectCategory', { type: typeLabel }), trigger }],
+    modelType: [{ required: true, message: t('config.selectModelType'), trigger }],
+    configName: [
+      { required: true, message: t('config.enterName', { type: typeLabel }), trigger },
+      // 模型名称是发给服务商的模型标识，不会有中文
+      ...(props.configType === 'llm' ? [{ pattern: /^[^\u4e00-\u9fa5]*$/, message: t('config.modelNameNoChinese'), trigger }] : []),
+    ],
+    ...Object.fromEntries(currentTypeFields.value.map((field: ConfigField) => [
+      field.name,
+      [{ required: fieldRequired(field), message: t('config.enterField', { field: localized(field.label) }), trigger }],
+    ])),
+  }
+})
 const formData = ref<ConfigFormData>({
   provider: undefined,
   configName: undefined,
@@ -280,30 +300,26 @@ async function handleTest() {
 
   try {
     await formRef.value.validate()
-
-    const submitData = buildSubmitData()
-
-    // 测试结果无论成败都要把后端原文摊给用户看，所以走 Modal 展示、不弹 toast
-    await executeTestConfig(() => testConfig(submitData), {
-      loadingRef: testing,
-      showError: false,
-      networkErrorText: t('config.testFailed'),
-      onSuccess: (_data, res) => {
-        Modal.success({ title: t('config.testSuccess'), content: res.message })
-      },
-      onFailure: (res) => {
-        Modal.error({ title: t('config.testFailed'), content: res.message })
-        return true
-      },
-    })
-  } catch (error: unknown) {
-    if (error && typeof error === 'object' && 'errorFields' in error) {
-      antMessage.error(t('config.fillRequiredFields'))
-    } else {
-      console.error('测试配置失败:', error)
-      antMessage.error(t('config.testFailed'))
-    }
+  } catch {
+    // 校验不过时错误已经落在字段下方
+    return
   }
+
+  const submitData = buildSubmitData()
+
+  // 测试结果无论成败都要把后端原文摊给用户看，所以走 Modal 展示、不弹 toast
+  await executeTestConfig(() => testConfig(submitData), {
+    loadingRef: testing,
+    showError: false,
+    networkErrorText: t('config.testFailed'),
+    onSuccess: (_data, res) => {
+      Modal.success({ title: t('config.testSuccess'), content: res.message })
+    },
+    onFailure: (res) => {
+      Modal.error({ title: t('config.testFailed'), content: res.message })
+      return true
+    },
+  })
 }
 
 /**
@@ -314,47 +330,36 @@ async function handleSubmit() {
 
   try {
     await formRef.value.validate()
-    
-    const submitData = buildSubmitData()
+  } catch {
+    // 校验不过时错误已经落在字段下方
+    return
+  }
 
-    // LLM 特殊验证
-    if (props.configType === 'llm') {
-      // 验证模型名称
-      if (submitData.configName && /[\u4e00-\u9fa5]/.test(submitData.configName)) {
-        antMessage.error(t('config.modelNameNoChinese'))
-        return
-      }
+  const submitData = buildSubmitData()
 
-      const validModels = getModelsByProviderAndType(
-        submitData.provider || '',
-        submitData.modelType || 'chat'
-      )
-      const knownModel = validModels.find((m: LLMModel) => m.llm_name === submitData.configName)
-      const isValid = knownModel !== undefined
-      // 上下文长度用户不用关心：清单里查得到就静默带给后端，查不到留空由后端按默认值处理
-      submitData.contextLength = knownModel?.max_tokens
-      submitData.imageInput = acceptsImageInput(submitData.modelType, knownModel)
-      
-      // 模型名称不在已知列表里时问一句，取消则中断提交
-      if (!isValid && validModels.length > 0) {
-        const shouldContinue = await confirmAsync({
-          title: t('common.confirmSubmit'),
-          content: t('config.modelNameInvalid', { name: submitData.configName }),
-          okText: t('common.confirm'),
-        })
-        if (!shouldContinue) return
-      }
-    }
+  if (props.configType === 'llm') {
+    const validModels = getModelsByProviderAndType(
+      submitData.provider || '',
+      submitData.modelType || 'chat'
+    )
+    const knownModel = validModels.find((m: LLMModel) => m.llm_name === submitData.configName)
+    const isValid = knownModel !== undefined
+    // 上下文长度用户不用关心：清单里查得到就静默带给后端，查不到留空由后端按默认值处理
+    submitData.contextLength = knownModel?.max_tokens
+    submitData.imageInput = acceptsImageInput(submitData.modelType, knownModel)
 
-    await submitConfig(submitData, false)
-  } catch (error: unknown) {
-    if (error && typeof error === 'object' && 'errorFields' in error) {
-      antMessage.error(t('config.fillRequiredFields'))
-    } else {
-      console.error('提交配置失败:', error)
-      antMessage.error(t('common.operationFailed'))
+    // 模型名称不在已知列表里时问一句，取消则中断提交
+    if (!isValid && validModels.length > 0) {
+      const shouldContinue = await confirmAsync({
+        title: t('common.confirmSubmit'),
+        content: t('config.modelNameInvalid', { name: submitData.configName }),
+        okText: t('common.confirm'),
+      })
+      if (!shouldContinue) return
     }
   }
+
+  await submitConfig(submitData, false)
 }
 
 /**
@@ -605,6 +610,7 @@ fetchData()
           <a-form
             ref="formRef"
             :model="formData"
+            :rules="formRules"
             layout="horizontal"
             :colon="false"
             style="padding: 10px 24px"
@@ -615,7 +621,6 @@ fetchData()
                 <a-form-item
                   :label="`${t(configTypeInfo.label)} ${t('config.category')}`"
                   name="provider"
-                  :rules="[{ required: true, message: t('config.selectCategory', { type: t(configTypeInfo.label) }) }]"
                 >
                   <a-select
                     v-model:value="formData.provider"
@@ -639,7 +644,6 @@ fetchData()
                 <a-form-item
                   :label="t('config.modelType')"
                   name="modelType"
-                  :rules="[{ required: true, message: t('config.selectModelType') }]"
                 >
                   <a-select
                     v-model:value="formData.modelType"
@@ -658,7 +662,6 @@ fetchData()
                 <a-form-item
                   :label="`${t(configTypeInfo.label)} ${t('common.name')}`"
                   name="configName"
-                  :rules="[{ required: true, message: t('config.enterName', { type: t(configTypeInfo.label) }) }]"
                 >
                   <!-- LLM 使用 AutoComplete（可选可填） -->
                   <a-auto-complete
@@ -765,7 +768,6 @@ fetchData()
                   <a-form-item
                     :label="localized(field.label)"
                     :name="field.name"
-                    :rules="[{ required: fieldRequired(field), message: t('config.enterField', { field: localized(field.label) }) }]"
                     style="margin-bottom: 24px"
                   >
                     <a-input

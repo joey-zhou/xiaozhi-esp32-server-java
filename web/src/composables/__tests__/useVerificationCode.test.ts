@@ -102,14 +102,6 @@ describe('useVerificationCode', () => {
       expect(await api.sendRegisterCode('a@b.com')).toBe(true)
       expect(userServiceMock.checkUser).not.toHaveBeenCalled()
     })
-
-    it('邮箱格式不合法时不发请求', async () => {
-      const api = createCode()
-
-      expect(await api.sendRegisterCode('not-an-email')).toBe(false)
-      expect(message.error).toHaveBeenCalledWith('auth.enterValidEmail')
-      expect(userServiceMock.sendEmailCaptcha).not.toHaveBeenCalled()
-    })
   })
 
   describe('sendForgetCode', () => {
@@ -182,14 +174,6 @@ describe('useVerificationCode', () => {
       expect(message.error).not.toHaveBeenCalled()
       expect(api.countdown.value).toBe(0)
       expect(api.sendCodeLoading.value).toBe(false)
-    })
-
-    it('手机号为空时不发请求', async () => {
-      const api = createCode()
-
-      expect(await api.sendSmsLoginCode('')).toBe(false)
-      expect(message.error).toHaveBeenCalledWith('auth.enterMobilePhone')
-      expect(userServiceMock.sendSmsCaptcha).not.toHaveBeenCalled()
     })
   })
 })

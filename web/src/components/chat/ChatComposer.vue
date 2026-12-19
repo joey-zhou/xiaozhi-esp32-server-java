@@ -2,15 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  AppstoreOutlined,
   ArrowUpOutlined,
   CheckOutlined,
   CloseOutlined,
   FileImageOutlined,
   LoadingOutlined,
-  PaperClipOutlined,
   PlusOutlined,
-  RightOutlined,
   RobotOutlined,
   StopOutlined,
 } from '@ant-design/icons-vue'
@@ -37,10 +34,8 @@ const editor = ref<HTMLDivElement>()
 const plusWrap = ref<HTMLDivElement>()
 const fileInput = ref<HTMLInputElement>()
 const menuOpen = ref(false)
-const skillsOpen = ref(false)
 const modelHovered = ref(false)
 
-const skills = ['Deep Research', 'Code Review', 'Web Search', 'Summarize']
 const hasText = computed(() => props.modelValue.trim().length > 0)
 const uploading = computed(() => (props.attachments ?? []).some((a) => a.status === 'uploading'))
 const hasReady = computed(() => (props.attachments ?? []).some((a) => a.status === 'ready'))
@@ -128,7 +123,6 @@ function focus() {
 
 function closeMenu() {
   menuOpen.value = false
-  skillsOpen.value = false
   modelHovered.value = false
 }
 
@@ -213,49 +207,6 @@ defineExpose({ focus })
               <span class="menu-icon"><FileImageOutlined /></span>
               <span class="menu-name">{{ t('chat.composer.addImage') }}</span>
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="menu-item"
-              aria-disabled="true"
-              :title="t('chat.composer.comingSoon')"
-              @click.prevent
-            >
-              <span class="menu-icon"><PaperClipOutlined /></span>
-              <span class="menu-name">{{ t('chat.composer.attachFile') }}</span>
-            </button>
-
-            <div class="menu-divider"></div>
-
-            <div class="menu-sub" @mouseenter="skillsOpen = true" @mouseleave="skillsOpen = false">
-              <button
-                type="button"
-                role="menuitem"
-                class="menu-item"
-                aria-haspopup="menu"
-                :aria-expanded="skillsOpen"
-                @click="skillsOpen = true"
-              >
-                <span class="menu-icon"><AppstoreOutlined /></span>
-                <span class="menu-name">{{ t('chat.composer.skills') }}</span>
-                <span class="menu-chevron"><RightOutlined /></span>
-              </button>
-              <div v-if="skillsOpen" class="menu-flyout" role="menu">
-                <button
-                  v-for="skill in skills"
-                  :key="skill"
-                  type="button"
-                  role="menuitem"
-                  class="menu-item"
-                  aria-disabled="true"
-                  :title="t('chat.composer.comingSoon')"
-                  @click.prevent
-                >
-                  <span class="menu-name">{{ skill }}</span>
-                </button>
-              </div>
-            </div>
-
             <div class="menu-divider"></div>
             <div class="menu-label">{{ t('chat.composer.model') }}</div>
             <div
@@ -277,7 +228,6 @@ defineExpose({ focus })
               <div v-if="modelHovered" class="menu-popover" role="tooltip">
                 <div class="popover-title">{{ roleName || t('chat.defaultAssistant') }}</div>
                 <p class="popover-desc">{{ t('chat.composer.followRole') }}</p>
-                <div class="popover-meta">{{ t('chat.composer.comingSoon') }}</div>
               </div>
             </div>
           </div>
@@ -567,14 +517,12 @@ defineExpose({ focus })
 
 .menu-icon,
 .menu-check,
-.menu-chevron,
 .menu-brand {
   display: inline-flex;
   flex: none;
 }
 
-.menu-icon,
-.menu-chevron {
+.menu-icon {
   color: var(--ant-color-text-tertiary);
 }
 
@@ -584,7 +532,6 @@ defineExpose({ focus })
 }
 
 .menu-icon :deep(svg),
-.menu-chevron :deep(svg),
 .menu-check :deep(svg) {
   width: 14px;
   height: 14px;
@@ -604,29 +551,6 @@ defineExpose({ focus })
 
 .menu-sub {
   position: relative;
-}
-
-.menu-flyout {
-  position: absolute;
-  top: -3px;
-  left: calc(100% + 6px);
-  width: 168px;
-  padding: 3px;
-  background: var(--ant-color-bg-container);
-  border: 0.5px solid var(--ant-color-border-secondary);
-  border-radius: 10px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.02),
-    0 1px 1px rgba(0, 0, 0, 0.04);
-}
-
-.menu-flyout::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -7px;
-  width: 7px;
 }
 
 .menu-popover {
@@ -656,13 +580,6 @@ defineExpose({ focus })
   margin: 2px 0 0;
   font-size: 11px;
   line-height: 15px;
-  color: var(--ant-color-text-tertiary);
-}
-
-.popover-meta {
-  margin-top: 8px;
-  font-size: 11px;
-  line-height: 14px;
   color: var(--ant-color-text-tertiary);
 }
 

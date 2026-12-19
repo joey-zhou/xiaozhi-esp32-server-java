@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, nextTick, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Modal } from 'ant-design-vue'
 import {
   PlusOutlined,
   ClockCircleOutlined,
@@ -21,8 +20,10 @@ import type { Conversation } from '@/types/chat'
 import type { Role } from '@/types/role'
 import ChatMessageItem from '@/components/chat/ChatMessageItem.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
+import { useConfirm } from '@/composables/useConfirm'
 
 const { t } = useI18n()
+const { confirmDelete } = useConfirm()
 
 // 会话 / 消息 / 历史
 const {
@@ -121,15 +122,13 @@ async function deleteSelected() {
   }
 }
 
-function confirmDelete(conv: Conversation) {
-  Modal.confirm({
-    title: t('chat.deleteConversation'),
-    content: t('chat.deleteConversationHint'),
-    okText: t('common.delete'),
-    okType: 'danger',
-    cancelText: t('common.cancel'),
-    onOk: () => removeConversations([conv.sessionId]),
-  })
+function confirmDeleteConversation(conv: Conversation) {
+  confirmDelete(
+    async () => {
+      await removeConversations([conv.sessionId])
+    },
+    { title: t('chat.deleteConversation'), content: t('chat.deleteConversationHint') },
+  )
 }
 
 // 重命名
@@ -167,7 +166,7 @@ function onConversationAction(conv: Conversation, key: string) {
   if (key === 'rename') {
     openRename(conv)
   } else if (key === 'delete') {
-    confirmDelete(conv)
+    confirmDeleteConversation(conv)
   }
 }
 
@@ -333,7 +332,7 @@ async function sendMessage() {
             {{ t('chat.newChat') }}
           </a-button>
           <a-divider type="vertical" />
-          <a-button type="text" :title="t('chat.history')" @click="toggleHistory">
+          <a-button type="text" :title="t('chat.history')" :aria-label="t('chat.history')" @click="toggleHistory">
             <template #icon><ClockCircleOutlined /></template>
           </a-button>
         </a-space>
@@ -395,7 +394,7 @@ async function sendMessage() {
       >
         <template #extra>
           <a-space>
-            <a-button type="text" size="small" @click="showHistory = false">
+            <a-button type="text" size="small" :aria-label="t('common.collapse')" @click="showHistory = false">
               <template #icon><MenuFoldOutlined :rotate="180" /></template>
             </a-button>
             <a-divider type="vertical" />
@@ -403,6 +402,7 @@ async function sendMessage() {
               type="text"
               size="small"
               :title="t('chat.batchDelete')"
+              :aria-label="t('chat.batchDelete')"
               :class="{ 'batch-active': selecting }"
               :disabled="conversations.length === 0"
               @click="toggleSelecting"
@@ -439,7 +439,7 @@ async function sendMessage() {
                   </a-flex>
                 </button>
                 <a-dropdown v-if="!selecting" :trigger="['click']" placement="bottomRight">
-                  <a-button type="text" size="small" class="history-more" :title="t('common.more')">
+                  <a-button type="text" size="small" class="history-more" :title="t('common.more')" :aria-label="t('common.more')">
                     <template #icon><MoreOutlined /></template>
                   </a-button>
                   <template #overlay>

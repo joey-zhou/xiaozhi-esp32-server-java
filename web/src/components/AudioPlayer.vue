@@ -270,6 +270,7 @@ onBeforeUnmount(() => {
         size="small"
         :loading="loading"
         :disabled="loadError"
+        :aria-label="isPlaying ? t('common.pause') : t('common.play')"
         @click="togglePlay"
       >
         <template #icon>

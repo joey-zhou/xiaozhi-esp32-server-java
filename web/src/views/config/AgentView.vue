@@ -276,8 +276,8 @@ const platformRules = computed(() => {
   const rules: Record<string, Rule[]> = {}
 
   // appId 和 apiUrl 始终必填
-  rules.appId = [{ required: true, message: t('agent.enterAppId'), trigger: 'blur' }]
-  rules.apiUrl = [{ required: true, message: t('agent.enterApiUrl'), trigger: 'blur' }]
+  rules.appId = [{ required: true, message: t('agent.enterAppId'), trigger: ['blur', 'change'] }]
+  rules.apiUrl = [{ required: true, message: t('agent.enterApiUrl'), trigger: ['blur', 'change'] }]
 
   // 敏感字段：编辑模式下不要求必填（留空则保持原值）
   sensitiveFields.forEach(field => {
@@ -292,7 +292,7 @@ const platformRules = computed(() => {
         ak: t('agent.enterPublicKey'),
         sk: t('agent.enterPrivateKey')
       }
-      rules[field] = [{ required: true, message: messageMap[field], trigger: 'blur' }]
+      rules[field] = [{ required: true, message: messageMap[field], trigger: ['blur', 'change'] }]
     }
   })
 

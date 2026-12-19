@@ -3,6 +3,12 @@
  */
 export default {
   common: {
+    play: '播放',
+    pause: '暂停',
+    close: '关闭',
+    collapse: '收起',
+    refresh: '刷新',
+    playAudio: '播放音频',
     appTitle: 'Connect Ai - 智能物联网管理平台',
     confirm: '确定',
     cancel: '取消',
@@ -172,6 +178,9 @@ export default {
   },
 
   auth: {
+    wechatLogin: '微信登录',
+    qqLogin: 'QQ 登录',
+    mobileLogin: '手机号登录',
     login: '登录',
     register: '注册',
     forgetPassword: '忘记密码',
@@ -209,8 +218,6 @@ export default {
     sending: '发送中...',
     resendAfter: '{seconds}s后重发',
     sendVerificationCode: '发送验证码',
-    enterEmailFirst: '请先输入邮箱地址！',
-    enterValidEmail: '请输入正确的邮箱格式！',
     verificationCodeSent: '验证码已发送！',
     verificationCodeSentIfExists: '如果该账号存在，验证码已发送',
     // 手机号登录相关
@@ -408,7 +415,6 @@ export default {
     inactiveDuration: '空闲时长',
     inactiveDurationRange: '空闲时长请输入 10 到 3600 秒',
     seconds: '秒',
-    checkForm: '请检查表单填写是否正确',
     
     // 音色测试相关
     voiceNotFound: '未找到音色信息',
@@ -421,7 +427,6 @@ export default {
     mcpSelectTools: '请选择工具',
     mcpSystemTools: '系统全局工具',
     mcpLoadToolsFailed: '加载工具列表失败',
-    mcpRefresh: '刷新',
     mcpRefreshSuccess: '刷新成功',
 
     // 记忆管理
@@ -627,7 +632,6 @@ export default {
     defaultStt: '默认语音识别',
     createSuccess: '创建成功',
     updateSuccess: '更新成功',
-    fillRequiredFields: '请填写必填项',
     modelNameNoChinese: '模型名称不能包含中文，请输入正确的模型名称',
     modelNameInvalid: '模型名称 "{name}" 不在有效列表中',
     storageSwitchTitle: '确认切换对象存储',
@@ -636,7 +640,6 @@ export default {
 
   message: {
     loadMoreHistory: '加载更多历史消息',
-    playAudio: '播放音频',
     noMessages: '暂无对话记录',
     timeFilter: {
       today: '今天',
@@ -920,6 +923,8 @@ export default {
         reconnectStopped: '已停止重连',
       },
       clearMessages: '清空消息',
+      switchToVoice: '切换到语音输入',
+      switchToText: '切换到文字输入',
       emptyMessages: '暂无对话记录',
       inputPlaceholder: '输入消息...',
       releaseToSend: '松开结束',
@@ -929,11 +934,8 @@ export default {
       addMenu: '添加内容或切换能力',
       addImage: '添加图片',
       removeAttachment: '移除图片',
-      attachFile: '添加文件',
-      skills: '技能',
       model: '当前角色',
       followRole: '跟随角色配置',
-      comingSoon: '能力即将接入',
       stop: '停止生成',
       send: '发送',
     },

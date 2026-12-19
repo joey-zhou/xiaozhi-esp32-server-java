@@ -1,5 +1,4 @@
 import { ref, computed } from 'vue'
-import { message } from 'ant-design-vue'
 import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRequest } from '@/composables/useRequest'
@@ -36,25 +35,9 @@ export function useVerificationCode() {
     resume()
   }
 
-  // 验证邮箱格式
-  const validateEmail = (email: string): boolean => {
-    if (!email) {
-      message.error(t('auth.enterEmailFirst'))
-      return false
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      message.error(t('auth.enterValidEmail'))
-      return false
-    }
-
-    return true
-  }
-
   // 发送验证码（注册场景 - 需要先检查用户名和邮箱）
+  // 邮箱与手机号的必填和格式由调用页的表单规则先校验，这里只管发
   const sendRegisterCode = async (email: string, username?: string) => {
-    if (!validateEmail(email)) return false
     if (!canSendCode.value) return false
 
     sendCodeLoading.value = true
@@ -83,7 +66,6 @@ export function useVerificationCode() {
 
   // 发送验证码（忘记密码场景）
   const sendForgetCode = async (email: string) => {
-    if (!validateEmail(email)) return false
     if (!canSendCode.value) return false
 
     sendCodeLoading.value = true
@@ -102,10 +84,6 @@ export function useVerificationCode() {
 
   // 发送验证码（手机号登录场景）
   const sendSmsLoginCode = async (tel: string) => {
-    if (!tel) {
-      message.error(t('auth.enterMobilePhone'))
-      return false
-    }
     if (!canSendCode.value) return false
 
     sendCodeLoading.value = true
@@ -130,7 +108,6 @@ export function useVerificationCode() {
     sendRegisterCode,
     sendForgetCode,
     sendSmsLoginCode,
-    validateEmail,
     pause,
     resume
   }

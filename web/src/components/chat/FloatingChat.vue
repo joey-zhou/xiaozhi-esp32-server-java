@@ -303,6 +303,7 @@ const connectionStatusDot = computed(() => {
               size="small"
               @click="clearMessages"
               :title="t('chat.floating.clearMessages')"
+              :aria-label="t('chat.floating.clearMessages')"
             >
               <template #icon>
                 <DeleteOutlined />
@@ -311,6 +312,7 @@ const connectionStatusDot = computed(() => {
             <a-button
               type="text"
               size="small"
+              :aria-label="t('common.close')"
               @click="closeChat"
             >
               <template #icon>
@@ -366,6 +368,7 @@ const connectionStatusDot = computed(() => {
               type="text"
               class="mode-toggle"
               :class="{ active: isVoiceMode }"
+              :aria-label="isVoiceMode ? t('chat.floating.switchToText') : t('chat.floating.switchToVoice')"
               @click="toggleInputMode"
             >
               <template #icon>
@@ -405,6 +408,7 @@ const connectionStatusDot = computed(() => {
               type="primary"
               class="send-button"
               :disabled="!inputMessage.trim()"
+              :aria-label="t('chat.composer.send')"
               @click="sendTextMessage"
             >
               <template #icon>

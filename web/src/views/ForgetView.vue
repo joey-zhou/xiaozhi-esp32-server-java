@@ -6,7 +6,6 @@ import {
   MailOutlined,
   SafetyCertificateOutlined,
   LockOutlined,
-  LoadingOutlined,
 } from '@ant-design/icons-vue'
 import { useAuth } from '@/composables/useAuth'
 import { useVerificationCode } from '@/composables/useVerificationCode'
@@ -102,19 +101,15 @@ const handleSubmit = async () => {
                   <MailOutlined />
                 </template>
                 <template #suffix>
-                  <button
-                    type="button"
+                  <a-button
+                    type="link"
                     class="send-code-btn"
-                    :class="{
-                      disabled: !canSendCode,
-                      loading: sendCodeLoading,
-                    }"
+                    :loading="sendCodeLoading"
                     :disabled="!canSendCode"
                     @click="handleSendCode"
                   >
-                    <LoadingOutlined v-if="sendCodeLoading" />
                     {{ buttonText }}
-                  </button>
+                  </a-button>
                 </template>
               </a-input>
             </a-form-item>
@@ -224,21 +219,7 @@ const handleSubmit = async () => {
 
 // 发送验证码按钮
 .send-code-btn {
-  @include auth-send-code-base;
-
-  &.disabled {
-    color: rgba(255, 255, 255, 0.3);
-    cursor: not-allowed;
-  }
-
-  &.loading {
-    color: $auth-accent;
-    cursor: default;
-
-    .anticon {
-      margin-right: 4px;
-    }
-  }
+  @include auth-send-code;
 }
 
 // 忘记密码按钮

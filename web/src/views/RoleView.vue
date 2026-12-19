@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, nextTick, computed } from 'vue'
 import { message, type FormInstance } from 'ant-design-vue'
+import type { Rule } from 'ant-design-vue/es/form'
 import { useI18n } from 'vue-i18n'
 import {
   CameraOutlined,
@@ -85,6 +86,15 @@ const activeTabKey = ref('1')
 
 // 表单相关
 const formRef = ref<FormInstance>()
+
+// 表单校验规则
+const formRules = computed<Record<string, Rule[]>>(() => ({
+  roleName: [{ required: true, message: t('role.enterRoleName'), trigger: ['blur', 'change'] }],
+  modelId: [{ required: true, message: t('role.selectModel'), trigger: ['blur', 'change'] }],
+  sttId: [{ required: true, message: t('role.selectSpeechRecognition'), trigger: ['blur', 'change'] }],
+  voiceName: [{ required: true, message: t('role.selectVoice'), trigger: ['blur', 'change'] }],
+}))
+
 const formData = reactive<RoleFormData>({
   roleName: '',
   roleDesc: '',
@@ -357,58 +367,56 @@ const handleSetDefault = async (roleId: number) => {
 const handleSubmit = async () => {
   try {
     await formRef.value?.validate()
+  } catch {
+    // 校验不过时错误已经落在字段下方
+    return
+  }
 
-    const submitData: RoleSubmitData = {
-      roleName: formData.roleName,
-      roleDesc: formData.roleDesc,
-      voiceName: formData.voiceName,
-      modelId: formData.modelId,
-      sttId: formData.sttId,
-      temperature: formData.temperature,
-      topP: formData.topP,
-      vadSpeechTh: formData.vadSpeechTh,
-      vadSilenceTh: formData.vadSilenceTh,
-      vadEnergyTh: formData.vadEnergyTh,
-      vadSilenceMs: formData.vadSilenceMs,
-      inactiveTimeoutSeconds: formData.inactiveTimeoutSeconds,
-      ttsPitch: formData.ttsPitch,
-      ttsSpeed: formData.ttsSpeed,
-      avatar: avatarUrl.value || '',
-      isDefault: formData.isDefault ? '1' : '0',
-      ttsId: ttsIdOf(formData.voiceName),
-      // 识别服务不支持热词时不提交该字段，后端按「本次没改」处理，已配的热词原样保留
-      sttHotwords: sttSupportsHotwords(formData.sttId) ? (formData.sttHotwords || '') : undefined,
-      // 工具选择随角色一起存
-      excludeTools: excludeToolsForSave(),
-    }
-    for (const field of TUNED_FIELDS) {
-      if (formData[field] === tunedBaseline.value[field]) {
-        submitData[field] = undefined
-      }
-    }
-
-    if (editingRoleId.value) {
-      submitData.roleId = editingRoleId.value
-    }
-
-    const saved = await executeSaveRole(
-      () => (editingRoleId.value ? updateRole(submitData) : addRole(submitData)),
-      { loadingRef: submitLoading },
-    )
-    if (!saved) {
-      return
-    }
-
-    message.success(editingRoleId.value ? t('role.updateRoleSuccess') : t('role.createRoleSuccess'))
-    resetForm()
-    activeTabKey.value = '1'
-    fetchData()
-  } catch (error: unknown) {
-    console.error('提交表单失败:', error)
-    if (error && typeof error === 'object' && 'errorFields' in error) {
-      message.error(t('role.checkForm'))
+  const submitData: RoleSubmitData = {
+    roleName: formData.roleName,
+    roleDesc: formData.roleDesc,
+    voiceName: formData.voiceName,
+    modelId: formData.modelId,
+    sttId: formData.sttId,
+    temperature: formData.temperature,
+    topP: formData.topP,
+    vadSpeechTh: formData.vadSpeechTh,
+    vadSilenceTh: formData.vadSilenceTh,
+    vadEnergyTh: formData.vadEnergyTh,
+    vadSilenceMs: formData.vadSilenceMs,
+    inactiveTimeoutSeconds: formData.inactiveTimeoutSeconds,
+    ttsPitch: formData.ttsPitch,
+    ttsSpeed: formData.ttsSpeed,
+    avatar: avatarUrl.value || '',
+    isDefault: formData.isDefault ? '1' : '0',
+    ttsId: ttsIdOf(formData.voiceName),
+    // 识别服务不支持热词时不提交该字段，后端按「本次没改」处理，已配的热词原样保留
+    sttHotwords: sttSupportsHotwords(formData.sttId) ? (formData.sttHotwords || '') : undefined,
+    // 工具选择随角色一起存
+    excludeTools: excludeToolsForSave(),
+  }
+  for (const field of TUNED_FIELDS) {
+    if (formData[field] === tunedBaseline.value[field]) {
+      submitData[field] = undefined
     }
   }
+
+  if (editingRoleId.value) {
+    submitData.roleId = editingRoleId.value
+  }
+
+  const saved = await executeSaveRole(
+    () => (editingRoleId.value ? updateRole(submitData) : addRole(submitData)),
+    { loadingRef: submitLoading },
+  )
+  if (!saved) {
+    return
+  }
+
+  message.success(editingRoleId.value ? t('role.updateRoleSuccess') : t('role.createRoleSuccess'))
+  resetForm()
+  activeTabKey.value = '1'
+  fetchData()
 }
 
 // 取消编辑
@@ -795,6 +803,7 @@ Promise.all([
           <a-form
             ref="formRef"
             :model="formData"
+            :rules="formRules"
             layout="horizontal"
             :colon="false"
             @finish="handleSubmit"
@@ -855,7 +864,6 @@ Promise.all([
                 <a-form-item
                   :label="t('role.roleName')"
                   name="roleName"
-                  :rules="[{ required: true, message: t('role.enterRoleName') }]"
                 >
                   <a-input
                     v-model:value="formData.roleName"
@@ -928,7 +936,6 @@ Promise.all([
                 <a-form-item
                   :label="t('role.model')"
                   name="modelId"
-                  :rules="[{ required: true, message: t('role.selectModel') }]"
                 >
                   <a-select
                     v-model:value="formData.modelId"
@@ -1016,7 +1023,6 @@ Promise.all([
                 <a-form-item
                   :label="t('role.speechRecognition')"
                   name="sttId"
-                  :rules="[{ required: true, message: t('role.selectSpeechRecognition') }]"
                 >
                   <a-select
                     v-model:value="formData.sttId"
@@ -1156,7 +1162,6 @@ Promise.all([
                 <a-form-item
                   :label="t('role.voiceName')"
                   name="voiceName"
-                  :rules="[{ required: true, message: t('role.selectVoice') }]"
                 >
                   <a-select
                     v-model:value="formData.voiceName"
@@ -1181,6 +1186,7 @@ Promise.all([
                           type="text"
                           size="small"
                           :loading="loadingVoiceId === voice.value"
+                          :aria-label="t('common.playAudio')"
                           @click.stop="handlePlayVoice(voice.value)"
                           style="margin-left: 8px; padding: 0 4px;"
                         >

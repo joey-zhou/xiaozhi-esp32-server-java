@@ -113,13 +113,13 @@
       <a-form
         ref="formRef"
         :model="formData"
+        :rules="formRules"
         :label-col="{ span: 4 }"
         :wrapper-col="{ span: 20 }"
       >
         <a-form-item
           :label="t('template.templateName')"
           name="templateName"
-          :rules="[{ required: true, message: t('template.enterTemplateName') }]"
         >
           <a-input v-model:value="formData.templateName" :placeholder="t('template.enterTemplateName')" />
         </a-form-item>
@@ -127,7 +127,6 @@
         <a-form-item
           :label="t('template.templateCategory')"
           name="category"
-          :rules="[{ required: true, message: t('template.selectCategory') }]"
         >
           <a-select
             v-model:value="formData.category"
@@ -149,7 +148,6 @@
           v-if="showCustomCategory"
           :label="t('template.customCategory')"
           name="customCategory"
-          :rules="[{ required: true, message: t('template.enterCustomCategory') }]"
         >
           <a-input v-model:value="formData.customCategory" :placeholder="t('template.enterCustomCategory')" />
         </a-form-item>
@@ -169,7 +167,6 @@
         <a-form-item
           :label="t('template.templateContent')"
           name="templateContent"
-          :rules="[{ required: true, message: t('template.enterTemplateContent') }]"
         >
           <a-textarea
             v-model:value="formData.templateContent"
@@ -226,6 +223,7 @@ import { ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PlusOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
 import type { FormInstance, TableColumnsType } from 'ant-design-vue'
+import type { Rule } from 'ant-design-vue/es/form'
 import type { PromptTemplate, TemplateFormData, CategoryOption } from '@/types/template'
 import {
   queryTemplates,
@@ -339,6 +337,15 @@ const { executeOk: executeDeleteTemplate } = useRequest()
 const { executeOk: executeSetDefaultTemplate } = useRequest()
 
 const formRef = ref<FormInstance>()
+
+// 表单校验规则
+const formRules = computed<Record<string, Rule[]>>(() => ({
+  templateName: [{ required: true, message: t('template.enterTemplateName'), trigger: ['blur', 'change'] }],
+  category: [{ required: true, message: t('template.selectCategory'), trigger: ['blur', 'change'] }],
+  customCategory: [{ required: true, message: t('template.enterCustomCategory'), trigger: ['blur', 'change'] }],
+  templateContent: [{ required: true, message: t('template.enterTemplateContent'), trigger: ['blur', 'change'] }],
+}))
+
 const modal = useModal<PromptTemplate>({
   formRef,
   onSubmit: async (data, isEdit) => {
