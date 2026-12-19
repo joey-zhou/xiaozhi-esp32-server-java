@@ -177,11 +177,10 @@ public class MessageHandler {
     public void afterHello(ChatSession session, HelloMessage message) {
         session.getDialogueContext().cancelFarewell();
         if (aecService != null) {
-            boolean required = message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getAec());
-            aecService.setServerAecRequired(session.getSessionId(), required);
+            aecService.setServerAecRequired(session.getSessionId(), message.requiresServerAec());
         }
         applyAudioParams(session, message.getAudioParams());
-        if (message.getFeatures() != null && Boolean.TRUE.equals(message.getFeatures().getMcp())) {
+        if (message.declaresMcp()) {
             Thread.startVirtualThread(() -> initializeDeviceMcp(session));
         }
     }

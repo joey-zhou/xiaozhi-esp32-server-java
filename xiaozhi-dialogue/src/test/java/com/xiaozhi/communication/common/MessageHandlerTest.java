@@ -10,12 +10,14 @@ import com.xiaozhi.communication.domain.HelloMessage;
 import com.xiaozhi.communication.domain.ListenMessage;
 import com.xiaozhi.communication.domain.ListenMode;
 import com.xiaozhi.communication.domain.ListenState;
+import com.xiaozhi.communication.domain.Message;
 import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.DialogueService;
 import com.xiaozhi.dialogue.audio.AecService;
 import com.xiaozhi.dialogue.event.AbortReason;
 import com.xiaozhi.dialogue.llm.tool.mcp.device.DeviceMcpService;
 import com.xiaozhi.dialogue.runtime.BindingNotifier;
+import com.xiaozhi.utils.JsonUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -144,6 +146,20 @@ class MessageHandlerTest {
         assertThat(session.getDeviceAudioParams()).isSameAs(params);
         verify(aecService).setServerAecRequired(SESSION_ID, true);
         verify(deviceMcpService, timeout(2000)).initialize(session);
+    }
+
+    /** 固件把能力写成 null 时按没声明处理，不能在拆箱时抛出去让整条 hello 作废 */
+    @Test
+    void nullFeatureFlagsCountAsNotDeclared() {
+        HelloMessage hello = (HelloMessage) JsonUtil.fromJson(
+                "{\"type\":\"hello\",\"features\":{\"mcp\":null,\"aec\":null}}", Message.class);
+
+        handler.afterHello(session, hello);
+
+        assertThat(hello.declaresMcp()).isFalse();
+        assertThat(hello.requiresServerAec()).isFalse();
+        verify(aecService).setServerAecRequired(SESSION_ID, false);
+        verify(deviceMcpService, never()).initialize(any());
     }
 
     private static ListenMessage listen(ListenState state, ListenMode mode, String text) {
