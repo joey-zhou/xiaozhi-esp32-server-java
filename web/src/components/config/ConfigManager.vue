@@ -540,7 +540,7 @@ fetchData()
         @change="handleTabChange"
       >
         <!-- 列表标签页 -->
-        <a-tab-pane key="1" :tab="`${t(configTypeInfo.label)} ${t('config.list')}`">
+        <a-tab-pane key="1" :tab="t('config.typeList', { type: t(configTypeInfo.label) })">
           <a-table
             :columns="columns"
             :data-source="configItems"
@@ -605,7 +605,7 @@ fetchData()
         <a-tab-pane
           v-if="userStore.hasPermission(editingConfigId ? `${configTypeInfo.permissionPrefix}:update` : `${configTypeInfo.permissionPrefix}:create`)"
           key="2"
-          :tab="editingConfigId ? `${t('config.update', { type: t(configTypeInfo.label) })}` : `${t('config.create')} ${t(configTypeInfo.label)}`"
+          :tab="editingConfigId ? t('config.update', { type: t(configTypeInfo.label) }) : t('config.create', { type: t(configTypeInfo.label) })"
         >
           <a-form
             ref="formRef"
@@ -619,7 +619,7 @@ fetchData()
             <a-row :gutter="20">
               <a-col :xl="8" :lg="12" :xs="24">
                 <a-form-item
-                  :label="`${t(configTypeInfo.label)} ${t('config.category')}`"
+                  :label="t('config.typeCategory', { type: t(configTypeInfo.label) })"
                   name="provider"
                 >
                   <a-select
@@ -660,7 +660,7 @@ fetchData()
 
               <a-col :xl="8" :lg="12" :xs="24">
                 <a-form-item
-                  :label="`${t(configTypeInfo.label)} ${t('common.name')}`"
+                  :label="t('config.typeName', { type: t(configTypeInfo.label) })"
                   name="configName"
                 >
                   <!-- LLM 使用 AutoComplete（可选可填） -->
@@ -697,7 +697,7 @@ fetchData()
               </a-col>
             </a-row>
 
-            <a-form-item :label="`${t(configTypeInfo.label)} ${t('common.description')}`" name="configDesc">
+            <a-form-item :label="t('config.typeDescription', { type: t(configTypeInfo.label) })" name="configDesc">
               <a-textarea
                 v-model:value="formData.configDesc"
                 :placeholder="t('config.enterDescription', { type: t(configTypeInfo.label) })"

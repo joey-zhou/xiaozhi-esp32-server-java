@@ -9,7 +9,7 @@
             :placeholder="t('template.enterTemplateName')"
             allow-clear
             style="width: 200px"
-            @pressEnter="debouncedSearch"
+            @input="debouncedSearch"
           />
         </a-form-item>
         <a-form-item :label="t('template.category')">

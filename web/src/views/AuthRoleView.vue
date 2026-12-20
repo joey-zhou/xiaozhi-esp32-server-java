@@ -83,20 +83,6 @@ const permissionColumns = computed<TableColumnsType<PermissionTableItem>>(() => 
     align: 'center',
   },
   {
-    title: t('authRole.routePath'),
-    dataIndex: 'path',
-    key: 'path',
-    width: 220,
-    ellipsis: true,
-  },
-  {
-    title: t('authRole.componentPath'),
-    dataIndex: 'component',
-    key: 'component',
-    width: 240,
-    ellipsis: true,
-  },
-  {
     title: t('authRole.iconLabel'),
     dataIndex: 'icon',
     key: 'icon',
@@ -369,7 +355,7 @@ function toPermissionTableData(nodes: PermissionTreeNode[]): PermissionTableItem
                   :pagination="false"
                   :row-selection="permissionRowSelection"
                   :row-class-name="getPermissionRowClass"
-                  :scroll="{ x: 1520 }"
+                  :scroll="{ x: 1060 }"
                   children-column-name="children"
                   row-key="permissionId"
                   size="middle"
@@ -408,16 +394,6 @@ function toPermissionTableData(nodes: PermissionTreeNode[]): PermissionTableItem
                               : t('authRole.apiType')
                         }}
                       </a-tag>
-                    </template>
-
-                    <template v-else-if="column.key === 'path'">
-                      <span v-if="record.path" class="permission-ellipsis">{{ record.path }}</span>
-                      <span v-else>-</span>
-                    </template>
-
-                    <template v-else-if="column.key === 'component'">
-                      <span v-if="record.component" class="permission-ellipsis">{{ record.component }}</span>
-                      <span v-else>-</span>
                     </template>
 
                     <template v-else-if="column.key === 'icon'">
@@ -621,14 +597,6 @@ function toPermissionTableData(nodes: PermissionTreeNode[]): PermissionTableItem
   color: var(--ant-color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
-}
-
-.permission-ellipsis {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .permission-icon-tag {
