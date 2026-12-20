@@ -16,7 +16,8 @@ Settings → Resources 调到 8GB。当前配额：`docker info | grep -i "total
 改用[源码构建](./DOCKER.md#从源码构建)，或在 `.env` 里用 `XIAOZHI_IMAGE_SERVER` 等指向自己的镜像仓库。
 
 **端口被占用**
-在 `.env` 里改 `WEB_PORT` / `SERVER_PORT` / `DIALOGUE_PORT`。
+管理界面在 `.env` 里改 `WEB_PORT`。设备用的端口（8091/8092）改了宿主机映射，下发给设备的地址不会跟着变，
+先腾出被占的端口；确要换，用 `XIAOZHI_SERVER_DOMAIN` 走反代，见 [DOCKER.md 自定义配置](./DOCKER.md#自定义配置)。
 
 **页面能打开，接口 502**
 server 还没 healthy，`docker compose ps server`。
@@ -43,7 +44,7 @@ server 还没 healthy，`docker compose ps server`。
 
 **设备连不上**
 用服务器的局域网 IP，不要用 localhost；`.env` 里设 `HOST_IP`；防火墙放行 8091、8092。
-服务端认为自己的地址对不对，看 `docker compose logs dialogue | head -40` 的启动横幅。
+服务端认为自己的地址对不对，看 `docker compose logs dialogue | grep 服务地址`。
 
 **网页聊天连不上 WebSocket**
 前端走同源 `/ws/`，由 web 容器反代到 dialogue，确认 dialogue 已 healthy。

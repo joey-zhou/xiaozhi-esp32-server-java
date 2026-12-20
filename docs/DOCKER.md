@@ -42,13 +42,18 @@ docker compose ps
 - OTA：`http://<宿主机IP>:8091/api/device/ota`
 - WebSocket：`ws://<宿主机IP>:8092/ws/xiaozhi/v1/`
 
-Linux 下容器能自动探测到这个 IP；**macOS / Windows 必须手填**：
+这个 IP 由服务端下发给设备，按部署形态定：
+
+- **云服务器**：`HOST_IP` 可以留空，服务端会探测到公网 IP；
+- **局域网里的机器**（家里、办公室，不分 Linux / macOS / Windows）：**必须手填**宿主机的局域网 IP。容器里看不到宿主机的局域网地址，留空会探测成 Docker 网关这类设备连不上的地址。
 
 ```bash
 curl -O https://raw.githubusercontent.com/joey-zhou/xiaozhi-esp32-server-java/main/.env.example
 mv .env.example .env        # 编辑 HOST_IP=192.168.1.100
 docker compose up -d server dialogue
 ```
+
+填得对不对，看 `docker compose logs dialogue | grep 服务地址` 打出来的 OTA 与 WebSocket 地址。
 
 烧录固件见[固件编译文档](./FIRMWARE-BUILD.md)。
 
@@ -67,11 +72,13 @@ docker compose down -v             # 停止并删除全部数据
 > 想继续用原来的卷，先在 `.env` 里写 `COMPOSE_PROJECT_NAME=<原来的目录名>`，
 > 否则会挂到新的空卷上（旧数据还在，只是没被用到）。
 
-数据都在 Docker 命名卷里（`xiaozhi_mysql_data`、`xiaozhi_audio_data` 等），备份数据库：
+数据都在 Docker 命名卷里（`xiaozhi_mysql_data`、`xiaozhi_uploads_data`、`xiaozhi_audio_data` 等），备份数据库：
 
 ```bash
 docker compose exec mysql mysqldump -u xiaozhi -p123456 xiaozhi > backup.sql
 ```
+
+上传的文件与对话录音在 `xiaozhi_uploads_data`、`xiaozhi_audio_data`，需要留档时一并打包备份。
 
 ## 自定义配置
 
@@ -81,10 +88,11 @@ docker compose exec mysql mysqldump -u xiaozhi -p123456 xiaozhi > backup.sql
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `XIAOZHI_TAG` | `latest` | 镜像版本，线上建议钉具体版本号 |
-| `WEB_PORT` / `SERVER_PORT` / `DIALOGUE_PORT` | 8084 / 8091 / 8092 | 端口冲突时改 |
+| `WEB_PORT` | 8084 | 管理界面端口，冲突时可改 |
+| `SERVER_PORT` / `DIALOGUE_PORT` | 8091 / 8092 | 只改宿主机映射出去的端口，容器里仍是原端口。下发给设备的地址按原端口拼，改了设备会连不上；确要换端口，用 `XIAOZHI_SERVER_DOMAIN` 走反代 |
 | `MYSQL_PASSWORD` | `123456` | 首次启动后再改要重建数据卷 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | 生产改 `prod` |
-| `HOST_IP` | 空 | 下发给设备的服务器 IP |
+| `HOST_IP` | 空 | 下发给设备的服务器 IP，局域网部署必须填，见[连接设备](#4-连接设备) |
 | `XIAOZHI_DEVICE_AUTH_SECRET` | 空 | 设备接入鉴权密钥 |
 
 全部配置项见[配置说明](./CONFIGURATION.md#环境变量)。

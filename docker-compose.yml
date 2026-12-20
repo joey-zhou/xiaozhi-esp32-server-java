@@ -16,7 +16,7 @@ x-app-environment: &app-environment
   SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-xiaozhi}
   SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-123456}
   SPRING_DATA_REDIS_HOST: redis
-  # 下发给设备的服务器 IP，留空则自动探测
+  # 下发给设备的服务器 IP。云服务器可留空自动探测，局域网部署必须填
   HOST_IP: ${HOST_IP:-}
   # 设备接入鉴权密钥，留空等于不设防
   XIAOZHI_DEVICE_AUTH_SECRET: ${XIAOZHI_DEVICE_AUTH_SECRET:-}

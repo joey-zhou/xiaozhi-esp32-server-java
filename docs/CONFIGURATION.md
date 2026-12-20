@@ -62,7 +62,7 @@ Redis 没开 requirepass 时 `_PASSWORD` 必须留空，空串会被当口令发
 
 | 变量 | 说明 |
 |------|------|
-| `HOST_IP` | 下发给设备的服务器 IP，留空自动探测 |
+| `HOST_IP` | 下发给设备的服务器 IP。云服务器可留空自动探测；Docker 局域网部署必须填宿主机的局域网 IP |
 | `XIAOZHI_SERVER_DOMAIN` | 对外域名。留空按 IP 拼地址；填了则下发 `https://<域名>/api/device/ota` 与 `wss://ws.<域名>/ws/xiaozhi/v1/`，要自己把子域名反代过去 |
 | `XIAOZHI_SECURITY_TRUSTED_PROXIES` | 前面挂 Nginx/LB 时填代理 IP 或 CIDR，否则限流会把所有请求算成同一个 IP。docker 部署自带的 web 容器就是 nginx，填它在 compose 网络里的地址；不要填 `172.16.0.0/12` 这类大段，8091/8092 直接发布在宿主机上，大段可信等于谁都能伪造来源绕过限流 |
 
