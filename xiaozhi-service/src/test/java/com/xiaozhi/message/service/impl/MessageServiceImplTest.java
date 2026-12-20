@@ -26,10 +26,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -50,6 +53,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MessageServiceImplTest {
+
+    private static final String AUDIO_PURGED_BEFORE_KEY = "xiaozhi:message:audio-purged-before";
 
     @BeforeAll
     static void initTableInfo() {
@@ -73,6 +78,12 @@ class MessageServiceImplTest {
 
     @Mock
     private RuntimePathConfig runtimePathConfig;
+
+    @Mock
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Mock
+    private ValueOperations<String, String> audioWatermark;
 
     @InjectMocks
     private MessageServiceImpl messageService;
@@ -268,6 +279,7 @@ class MessageServiceImplTest {
 
     @Test
     void purgeExpiredAudioRemovesFromStorageThenClearsColumn() {
+        givenAudioPurgedBefore(null);
         when(messageMapper.selectList(any(LambdaQueryWrapper.class)))
             .thenReturn(List.of(messageWithAudio(1L, "audio/2026-01-01/a.opus"),
                                 messageWithAudio(2L, "https://oss.example.com/audio/2026-01-01/b.opus")))
@@ -293,6 +305,7 @@ class MessageServiceImplTest {
 
     @Test
     void purgeExpiredAudioOnlySelectsRowsWithAudioOlderThanRetention() {
+        givenAudioPurgedBefore(null);
         when(messageMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
 
         int purged = messageService.purgeExpiredAudio(30, 500);
@@ -303,12 +316,15 @@ class MessageServiceImplTest {
         String sql = captor.getValue().getTargetSql();
         assertThat(sql).contains("audioPath IS NOT NULL");
         assertThat(sql).contains("createTime <");
+        // 头一次清理还没有水位，从最早的开始
+        assertThat(sql).doesNotContain("createTime >=");
         // 没有待清理的行时不该去取存储客户端
         verifyNoInteractions(storageServiceFactory);
     }
 
     @Test
     void purgeExpiredAudioKeepsBatchingUntilNoRowsLeft() {
+        givenAudioPurgedBefore(null);
         when(messageMapper.selectList(any(LambdaQueryWrapper.class)))
             .thenReturn(List.of(messageWithAudio(1L, "a.opus")))
             .thenReturn(List.of(messageWithAudio(2L, "b.opus")))
@@ -318,6 +334,44 @@ class MessageServiceImplTest {
 
         assertThat(purged).isEqualTo(2);
         verify(messageMapper, times(2)).update(isNull(), any(LambdaUpdateWrapper.class));
+    }
+
+    @Test
+    void purgeExpiredAudioStartsFromTheWatermarkAndAdvancesIt() {
+        DateUtils.use(Clock.fixed(Instant.parse("2026-09-27T02:00:00Z"), ZoneId.of("Asia/Shanghai")));
+        LocalDateTime watermark = LocalDateTime.of(2026, 8, 27, 10, 0);
+        LocalDateTime lastRowTime = LocalDateTime.of(2026, 8, 27, 11, 0);
+        givenAudioPurgedBefore(watermark);
+        when(messageMapper.selectList(any(LambdaQueryWrapper.class)))
+            .thenReturn(List.of(messageWithAudio(1L, "a.opus", lastRowTime)))
+            .thenReturn(List.of());
+
+        messageService.purgeExpiredAudio(30, 500);
+
+        ArgumentCaptor<LambdaQueryWrapper<MessageDO>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(messageMapper, times(2)).selectList(captor.capture());
+        // 参数值在拼 SQL 时才填进 paramNameValuePairs
+        LambdaQueryWrapper<MessageDO> first = captor.getAllValues().get(0);
+        LambdaQueryWrapper<MessageDO> second = captor.getAllValues().get(1);
+        assertThat(first.getTargetSql()).contains("createTime >=");
+        assertThat(second.getTargetSql()).contains("createTime >=");
+        assertThat(first.getParamNameValuePairs().values()).contains(watermark);
+        // 下一批从上一批最后一行往后，不再从水位重扫
+        assertThat(second.getParamNameValuePairs().values()).contains(lastRowTime);
+        LocalDateTime expireBefore = DateUtils.now().minusDays(30);
+        verify(audioWatermark).set(AUDIO_PURGED_BEFORE_KEY,
+            String.valueOf(DateUtils.toInstant(expireBefore).toEpochMilli()));
+    }
+
+    @Test
+    void aLongerRetentionDoesNotMoveTheWatermarkBack() {
+        DateUtils.use(Clock.fixed(Instant.parse("2026-09-27T02:00:00Z"), ZoneId.of("Asia/Shanghai")));
+        givenAudioPurgedBefore(DateUtils.now().minusDays(30));
+        when(messageMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+
+        messageService.purgeExpiredAudio(90, 500);
+
+        verify(audioWatermark, never()).set(anyString(), anyString());
     }
 
     @Test
@@ -548,5 +602,17 @@ class MessageServiceImplTest {
         message.setMessageId(messageId);
         message.setAudioPath(audioPath);
         return message;
+    }
+
+    private static MessageDO messageWithAudio(Long messageId, String audioPath, LocalDateTime createTime) {
+        MessageDO message = messageWithAudio(messageId, audioPath);
+        message.setCreateTime(createTime);
+        return message;
+    }
+
+    private void givenAudioPurgedBefore(LocalDateTime watermark) {
+        when(stringRedisTemplate.opsForValue()).thenReturn(audioWatermark);
+        when(audioWatermark.get(AUDIO_PURGED_BEFORE_KEY)).thenReturn(
+            watermark == null ? null : String.valueOf(DateUtils.toInstant(watermark).toEpochMilli()));
     }
 }

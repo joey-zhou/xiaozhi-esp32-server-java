@@ -21,6 +21,7 @@ import com.xiaozhi.utils.AudioUtils;
 import com.xiaozhi.utils.DateUtils;
 import jakarta.annotation.Resource;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -39,6 +40,9 @@ import java.util.stream.Collectors;
 @Service
 public class MessageServiceImpl implements MessageService {
 
+    /** 这个时刻之前的过期录音都已清过（epoch 毫秒）；丢了只是下一次从头扫一遍 */
+    private static final String AUDIO_PURGED_BEFORE_KEY = "xiaozhi:message:audio-purged-before";
+
     @Resource
     private RuntimePathConfig runtimePathConfig;
 
@@ -53,6 +57,9 @@ public class MessageServiceImpl implements MessageService {
 
     @Resource
     private ApplicationEventPublisher eventPublisher;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
 
     @Override
     public PageResult<MessageProjection> page(int pageNo, int pageSize, String deviceId, String deviceName,
@@ -344,15 +351,19 @@ public class MessageServiceImpl implements MessageService {
     @Override
     public int purgeExpiredAudio(int retentionDays, int batchSize) {
         LocalDateTime expireBefore = DateUtils.now().minusDays(retentionDays);
+        // 录音清完只置空列、行还在，不带下界的话每晚都要从头扫一遍已清过的历史
+        LocalDateTime purgedBefore = audioPurgedBefore();
+        LocalDateTime from = purgedBefore;
         int purged = 0;
 
         while (true) {
             List<MessageDO> batch = messageMapper.selectList(new LambdaQueryWrapper<MessageDO>()
-                .select(MessageDO::getMessageId, MessageDO::getAudioPath)
+                .select(MessageDO::getMessageId, MessageDO::getAudioPath, MessageDO::getCreateTime)
                 .isNotNull(MessageDO::getAudioPath)
                 .ne(MessageDO::getAudioPath, "")
+                .ge(from != null, MessageDO::getCreateTime, from)
                 .lt(MessageDO::getCreateTime, expireBefore)
-                .orderByAsc(MessageDO::getMessageId)
+                .orderByAsc(MessageDO::getCreateTime)
                 .last("LIMIT " + batchSize));
             if (batch.isEmpty()) {
                 break;
@@ -371,8 +382,20 @@ public class MessageServiceImpl implements MessageService {
                 .set(MessageDO::getAudioPath, null)
                 .in(MessageDO::getMessageId, messageIds));
             purged += messageIds.size();
+            // 同一时刻的行可能跨批，下界取等号；清过的已置空，不会再被选中
+            from = batch.get(batch.size() - 1).getCreateTime();
+        }
+        // 保留天数调长时 expireBefore 会早于水位，水位不往回退
+        if (purgedBefore == null || expireBefore.isAfter(purgedBefore)) {
+            stringRedisTemplate.opsForValue().set(AUDIO_PURGED_BEFORE_KEY,
+                String.valueOf(DateUtils.toInstant(expireBefore).toEpochMilli()));
         }
         return purged;
+    }
+
+    private LocalDateTime audioPurgedBefore() {
+        String value = stringRedisTemplate.opsForValue().get(AUDIO_PURGED_BEFORE_KEY);
+        return value == null ? null : DateUtils.toDateTime(Instant.ofEpochMilli(Long.parseLong(value)));
     }
 
     @Override
