@@ -241,6 +241,7 @@ export default {
     authRole: 'Auth Role',
     normal: 'Normal',
     disabled: 'Disabled',
+    disableConfirm: '"{name}" will be signed out right away. Disable this account?',
   },
 
   authRole: {
@@ -487,9 +488,8 @@ export default {
       llmBaiduYiyanApiKey: 'Apply for a Qianfan API Key at https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application',
       llmBaiduYiyanApiSecret: 'Qianfan platform Secret Key',
       llmBaiduYiyanApiUrl: 'Baidu Qianfan API endpoint',
-      llmBedrockApiKey: 'Apply for an AWS Access Key at https://console.aws.amazon.com/iam/',
-      llmBedrockApiSecret: 'AWS Secret Access Key',
-      llmBedrockRegion: 'AWS region, e.g. us-east-1',
+      llmBedrockApiKey: 'Create one on the API keys page of the Amazon Bedrock console (not an IAM access key)',
+      llmBedrockApiUrl: 'Replace us-east-1 with the region where your models are enabled',
       llmCohereApiKey: 'Apply at https://dashboard.cohere.com/api-keys',
       llmCohereApiUrl: 'Cohere API endpoint',
       llmDeepSeekApiKey: 'Apply at https://platform.deepseek.com/',

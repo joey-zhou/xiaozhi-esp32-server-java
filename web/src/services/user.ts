@@ -1,6 +1,6 @@
 import { http } from './request'
 import api from './api'
-import type { User, UserQueryParams, UpdateUserParams, LoginResponse } from '@/types/user'
+import type { User, UserQueryParams, UserState, UpdateUserParams, LoginResponse } from '@/types/user'
 
 /**
  * 用户登录
@@ -91,6 +91,13 @@ export function sendSmsCaptcha(data: { tel: string; type: string }) {
  */
 export function queryUsers(params: Partial<UserQueryParams>) {
   return http.getPage<User>(api.user.root, params)
+}
+
+/**
+ * 启用或禁用账号，禁用后该账号已登录的会话立即失效
+ */
+export function updateUserState(userId: number, state: UserState) {
+  return http.put<User>(`${api.user.root}/${userId}/state`, null, { params: { state } })
 }
 
 /**

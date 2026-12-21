@@ -5,13 +5,16 @@ import { message, type TableColumnsType } from 'ant-design-vue'
 import { useTable } from '@/composables/useTable'
 import { useExport } from '@/composables/useExport'
 import { useRequest } from '@/composables/useRequest'
+import { useConfirm } from '@/composables/useConfirm'
 import TableEmptyState from '@/components/TableEmptyState.vue'
+import TableActionButtons from '@/components/TableActionButtons.vue'
 import { queryAuthRoleOptions } from '@/services/authRole'
 import { useLoadingStore } from '@/store/loading'
-import { queryUsers } from '@/services/user'
+import { useUserStore } from '@/store/user'
+import { queryUsers, updateUserState } from '@/services/user'
 import { useAvatar } from '@/composables/useAvatar'
 import type { AuthRoleOption } from '@/types/authRole'
-import type { User, UserQueryParams } from '@/types/user'
+import type { User, UserQueryParams, UserState } from '@/types/user'
 import { formatFileTimestamp } from '@/utils/date'
 import { MAX_PAGE_SIZE } from '@/constants/api'
 
@@ -36,6 +39,9 @@ const loadingStore = useLoadingStore()
 const authRoleOptions = ref<AuthRoleOption[]>([])
 const { execute: executeAuthRoles } = useRequest()
 const { executeAllPages: executeExportPages } = useRequest()
+const { executeOk: executeStateChange } = useRequest()
+const { confirmAsync } = useConfirm()
+const userStore = useUserStore()
 
 // 查询表单
 const queryForm = reactive({
@@ -128,6 +134,13 @@ const columns = computed<TableColumnsType>(() => [
     width: 150,
     align: 'center'
   },
+  {
+    title: t('table.action'),
+    key: 'operation',
+    width: 100,
+    fixed: 'right',
+    align: 'center',
+  },
 ])
 
 // 组装查询条件（列表与导出共用），分页参数不在这里给：列表由 useTable 注入，导出自己按页累加
@@ -142,6 +155,28 @@ function buildQueryParams(): UserQueryParams {
   }
 
   return queryParams
+}
+
+/** 自己的账号后端不许禁用，不给按钮 */
+function isCurrentUser(record: User) {
+  return record.userId === userStore.userInfo?.userId
+}
+
+/** 禁用会让对方立即退出登录，先确认；启用直接生效 */
+async function toggleState(record: User) {
+  const disabling = record.state === '1'
+  if (disabling && !(await confirmAsync({ content: t('user.disableConfirm', { name: record.name || record.username }) }))) {
+    return
+  }
+  const next: UserState = disabling ? '0' : '1'
+  const ok = await executeStateChange(() => updateUserState(record.userId, next), {
+    showSuccess: true,
+    successText: t('common.updateSuccess'),
+    errorText: t('common.updateFailed'),
+  })
+  if (ok) {
+    await fetchData()
+  }
 }
 
 async function loadAuthRoleOptions() {
@@ -274,7 +309,7 @@ fetchData()
         :data-source="data"
         :loading="loading"
         :pagination="pagination"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 1570 }"
         size="middle"
         @change="onTableChange"
       >
@@ -331,6 +366,24 @@ fetchData()
 
           <template v-else-if="column.dataIndex === 'authRoleName'">
             <span>{{ record.authRoleName || '-' }}</span>
+          </template>
+
+          <template v-else-if="column.key === 'operation'">
+            <TableActionButtons :record="record">
+              <template #actions>
+                <a-button
+                  v-if="!isCurrentUser(record)"
+                  v-permission="'system:user:api:update'"
+                  type="link"
+                  size="small"
+                  class="table-action-link"
+                  :danger="record.state === '1'"
+                  @click="toggleState(record)"
+                >
+                  {{ record.state === '1' ? t('common.disable') : t('common.enable') }}
+                </a-button>
+              </template>
+            </TableActionButtons>
           </template>
         </template>
       </a-table>

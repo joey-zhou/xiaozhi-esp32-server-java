@@ -241,6 +241,7 @@ export default {
     authRole: '权限角色',
     normal: '正常',
     disabled: '禁用',
+    disableConfirm: '禁用后「{name}」会立即退出登录，确定禁用吗？',
   },
 
   authRole: {
@@ -487,9 +488,8 @@ export default {
       llmBaiduYiyanApiKey: '在 https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application 申请千帆平台 API Key',
       llmBaiduYiyanApiSecret: '千帆平台 Secret Key',
       llmBaiduYiyanApiUrl: '百度千帆平台 API 接口地址',
-      llmBedrockApiKey: '在 https://console.aws.amazon.com/iam/ 申请 AWS Access Key',
-      llmBedrockApiSecret: 'AWS Secret Access Key',
-      llmBedrockRegion: 'AWS 区域，如 us-east-1',
+      llmBedrockApiKey: '在 Amazon Bedrock 控制台的 API keys 页申请，不是 IAM 的 Access Key',
+      llmBedrockApiUrl: '把 us-east-1 换成开通了模型的区域',
       llmCohereApiKey: '在 https://dashboard.cohere.com/api-keys 申请',
       llmCohereApiUrl: 'Cohere API 接口地址',
       llmDeepSeekApiKey: '在 https://platform.deepseek.com/ 申请',

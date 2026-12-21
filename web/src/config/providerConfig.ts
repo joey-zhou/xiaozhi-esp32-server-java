@@ -657,34 +657,26 @@ export const configTypeMap: Record<string, ConfigTypeInfo> = {
           help: 'config.help.llmGPUStackApiUrl'
         }
       ],
-      // Bedrock (AWS)
+      // Bedrock (AWS)：走它的 OpenAI 兼容接口，用 Bedrock API Key 鉴权
       'Bedrock': [
         {
           name: 'apiKey',
-          label: 'Access Key ID',
+          label: 'API Key',
           required: true,
           inputType: 'password',
-          placeholder: 'your-access-key-id',
+          placeholder: 'your-bedrock-api-key',
           span: 12,
           help: 'config.help.llmBedrockApiKey'
         },
         {
-          name: 'apiSecret',
-          label: 'Secret Access Key',
-          required: true,
-          inputType: 'password',
-          placeholder: 'your-secret-access-key',
-          span: 12,
-          help: 'config.help.llmBedrockApiSecret'
-        },
-        {
-          name: 'region',
-          label: 'AWS Region',
+          name: 'apiUrl',
+          label: 'API URL',
           required: true,
           inputType: 'text',
-          placeholder: 'us-east-1',
+          placeholder: 'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1',
           span: 12,
-          help: 'config.help.llmBedrockRegion'
+          suffix: '/chat/completions',
+          help: 'config.help.llmBedrockApiUrl'
         }
       ]
     }

@@ -1,6 +1,9 @@
 import type { PageQueryParams } from './api'
 import type { AuthRole, PermissionTreeNode } from './authRole'
 
+/** 账号状态，真源 UserBO.STATE_ENABLED / STATE_DISABLED */
+export type UserState = '1' | '0'
+
 /**
  * 用户信息，字段对应后端 UserResp
  * state / isAdmin 在库表里是 enum('1','0')，JSON 过来是字符串，不要用数字比较
@@ -12,7 +15,7 @@ export interface User {
   email?: string
   tel?: string
   avatar?: string
-  state?: string // '1'-正常 '0'-禁用
+  state?: UserState
   isAdmin?: string // '1'-管理员 '0'-普通用户
   totalDevice?: number // 设备数量
   aliveNumber?: number // 在线设备数

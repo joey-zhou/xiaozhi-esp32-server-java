@@ -27,7 +27,6 @@ interface ConfigFields {
   sk?: string
   apiUrl?: string
   projectId?: string
-  region?: string
   enableThinking?: boolean
   // 提交时按模型清单静默带上，页面不展示不可编辑
   contextLength?: number
