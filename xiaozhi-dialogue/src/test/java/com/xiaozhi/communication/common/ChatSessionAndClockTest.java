@@ -4,6 +4,7 @@ import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.communication.server.websocket.WebSocketChatSession;
 import com.xiaozhi.dialogue.runtime.Persona;
 import com.xiaozhi.dialogue.runtime.TimeoutMessageSupplier;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import reactor.core.publisher.Flux;
@@ -11,6 +12,7 @@ import reactor.core.publisher.Flux;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,8 +27,17 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** ChatSession 并发音频流收句、空闲关闭 CAS 与 InactiveSessionChecker 角色超时及心跳刷新不变量 */
+/** ChatSession 并发音频流收句、空闲关闭 CAS、InactiveSessionChecker 角色超时及心跳刷新，以及 SessionSerialExecutor 异常隔离 */
 class ChatSessionAndClockTest {
+
+    private SessionSerialExecutor serialExecutor;
+
+    @AfterEach
+    void tearDown() {
+        if (serialExecutor != null) {
+            serialExecutor.shutdown();
+        }
+    }
 
     @Test
     void concurrentAudioStreamCompleteSurvivesParallelFrames() throws InterruptedException {
@@ -121,6 +132,55 @@ class ChatSessionAndClockTest {
         when(sessionManager.getAllSessions()).thenReturn(List.of(active));
         checker.refreshDeviceRegistry();
         verify(deviceRegistry).refreshAll(List.of("device-1"));
+    }
+
+    @Test
+    void serialExecutorSurvivesErrorAndDropsOldestWhenOverflowing() throws Exception {
+        serialExecutor = new SessionSerialExecutor("test-serial", 2);
+        List<String> order = new CopyOnWriteArrayList<>();
+        CountDownLatch afterError = new CountDownLatch(1);
+
+        serialExecutor.execute("k1", () -> {
+            order.add("err");
+            throw new AssertionError("boom");
+        });
+        serialExecutor.execute("k1", () -> {
+            order.add("after");
+            afterError.countDown();
+        });
+
+        assertThat(afterError.await(2, TimeUnit.SECONDS)).isTrue();
+        assertThat(order).containsExactly("err", "after");
+
+        CountDownLatch gate = new CountDownLatch(1);
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(1);
+        List<Integer> ran = new CopyOnWriteArrayList<>();
+
+        serialExecutor.execute("k2", () -> {
+            started.countDown();
+            await(gate);
+        });
+        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        serialExecutor.execute("k2", () -> ran.add(1));
+        serialExecutor.execute("k2", () -> ran.add(2));
+        serialExecutor.execute("k2", () -> {
+            ran.add(3);
+            done.countDown();
+        });
+        gate.countDown();
+
+        assertThat(done.await(2, TimeUnit.SECONDS)).isTrue();
+        assertThat(serialExecutor.droppedCount()).isEqualTo(1);
+        assertThat(ran).containsExactly(2, 3);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static ChatSession mockInactiveSession(String id, int timeoutSec, long inactiveSec) {

@@ -112,8 +112,9 @@ public class SessionSerialExecutor {
                 }
                 try {
                     next.run();
-                } catch (Exception e) {
-                    log.error("[{}] 会话任务执行失败 - Key: {}", name, key, e);
+                } catch (Throwable t) {
+                    // Error 也要兜住：drain 一退出 running 就一直为真，这条连接后面的报文再也没人执行
+                    log.error("[{}] 会话任务执行失败 - Key: {}", name, key, t);
                 }
             }
         }

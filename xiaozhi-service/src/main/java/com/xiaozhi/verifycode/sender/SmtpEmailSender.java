@@ -5,11 +5,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import static io.github.biezhi.ome.OhMyEmail.SMTP_QQ;
+import java.util.Properties;
 
 import lombok.extern.slf4j.Slf4j;
 /**
- * 邮件发送（QQ 邮箱 SMTP）
+ * 邮件发送（SMTP，默认 QQ 邮箱）
  *
  * @author Joey
  */
@@ -24,6 +24,16 @@ public class SmtpEmailSender {
 
     @Value("${email.smtp.password:}")
     private String emailPassword;
+
+    @Value("${email.smtp.host:smtp.qq.com}")
+    private String smtpHost;
+
+    @Value("${email.smtp.port:465}")
+    private int smtpPort;
+
+    /** true 走 465 这类直接加密的端口，false 走 587 这类先明文再 STARTTLS 的端口 */
+    @Value("${email.smtp.ssl:true}")
+    private boolean smtpSsl;
 
     /**
      * 发送邮件
@@ -49,7 +59,7 @@ public class SmtpEmailSender {
             }
 
             // 配置邮件发送
-            OhMyEmail.config(SMTP_QQ(false), emailUsername, emailPassword);
+            OhMyEmail.config(smtpProperties(), emailUsername, emailPassword);
 
             // 发送邮件
             OhMyEmail.subject(subject)
@@ -65,6 +75,15 @@ public class SmtpEmailSender {
             log.warn("邮件发送失败: {} -> {}, 错误: {}", fromName, maskEmail(to), errorMsg, e);
             return false;
         }
+    }
+
+    Properties smtpProperties() {
+        Properties properties = OhMyEmail.defaultConfig(false);
+        properties.put("mail.smtp.host", smtpHost);
+        properties.put("mail.smtp.port", String.valueOf(smtpPort));
+        properties.put("mail.smtp.ssl.enable", String.valueOf(smtpSsl));
+        properties.put("mail.smtp.starttls.enable", String.valueOf(!smtpSsl));
+        return properties;
     }
 
     /**

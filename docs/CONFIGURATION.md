@@ -83,6 +83,7 @@ Redis 没开 requirepass 时 `_PASSWORD` 必须留空，空串会被当口令发
 |------|--------|------|
 | `XIAOZHI_DATA_DIR` | 空 | 录音与上传文件的根目录。server 与 dialogue 在不同目录启动时，**必须设成同一个绝对路径** |
 | `EMAIL_SMTP_USERNAME` / `_PASSWORD` | 空 | 注册与找回密码的验证码邮件，不配则发信失败 |
+| `EMAIL_SMTP_HOST` / `_PORT` / `_SSL` | `smtp.qq.com`、`465`、`true` | 换别家邮箱时改；`_SSL` 为 `false` 时走 587 这类 STARTTLS 端口 |
 
 ## 可选组件
 
