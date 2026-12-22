@@ -109,6 +109,14 @@ COPY --from=builder /build/lib /app/lib
 ENV LD_LIBRARY_PATH=/app/lib:$LD_LIBRARY_PATH
 ENV TZ=Asia/Shanghai
 
+# 进程以 app 用户运行：入口脚本以 root 启动，把挂载数据卷属主交还 app 后再降权
+RUN useradd -r -u 10001 -m -d /home/app -s /usr/sbin/nologin app && \
+    mkdir -p /app/audio /app/uploads /app/logs && \
+    chown app:app /app /app/audio /app/uploads /app/logs
+COPY bin/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod +x /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+
 # ============================================================
 # xiaozhi-server（管理后台 API，端口 8091）
 # 构建: docker build --target server ...

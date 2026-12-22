@@ -125,6 +125,10 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 镜像内容：server 与 dialogue 含本地模型 + 原生库（体积几个 GB），web 是前端产物 + nginx。
 
+server 与 dialogue 的进程以非 root 用户 `app`（uid 10001）运行。启动时会把挂进来的数据目录
+（`/app/audio`、`/app/uploads`、`/app/logs`）属主改成 `app`，老版本以 root 写过的卷升级后不用手动处理；
+这些目录如果挂的是宿主机目录，宿主机上的属主也会跟着变。
+
 本地模型（构建时已内置）：
 
 - **原生库** — sherpa-onnx JNI + onnxruntime + Vosk
