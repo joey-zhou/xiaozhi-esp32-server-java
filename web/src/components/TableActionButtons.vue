@@ -1,8 +1,17 @@
 <template>
   <a-space :size="size">
-    <!-- 自定义操作插槽 -->
-    <slot name="actions" :record="record" />
-    
+    <!-- 顺序固定：查看 → 编辑 → 业务操作 → 更多 → 删除 -->
+    <!-- 查看按钮 -->
+    <a-button
+      v-if="showView && hasPermission('view')"
+      type="link"
+      size="small"
+      class="table-action-link"
+      @click="handleView"
+    >
+      {{ viewText || t('common.view') }}
+    </a-button>
+
     <!-- 编辑按钮 -->
     <a-button
       v-if="showEdit && hasPermission('edit')"
@@ -14,16 +23,8 @@
       {{ editText || t('common.edit') }}
     </a-button>
 
-    <!-- 查看按钮 -->
-    <a-button
-      v-if="showView && hasPermission('view')"
-      type="link"
-      size="small"
-      class="table-action-link"
-      @click="handleView"
-    >
-      {{ viewText || t('common.view') }}
-    </a-button>
+    <!-- 业务操作插槽 -->
+    <slot name="actions" :record="record" />
 
     <!-- 下载按钮 -->
     <a-button
@@ -58,26 +59,6 @@
       {{ setDefaultText || t('common.setAsDefault') }}
     </a-button>
 
-    <!-- 分隔线（如果有删除按钮） -->
-    <template v-if="showDelete && hasPermission('delete') && hasAnyVisibleButton">
-      <a-divider v-if="showDivider" type="vertical" />
-    </template>
-    
-    <!-- 删除按钮（带确认） -->
-    <a-popconfirm
-      v-if="showDelete && hasPermission('delete')"
-      :title="deleteTitle || t('common.confirmDelete')"
-      :ok-text="t('common.confirm')"
-      :cancel-text="t('common.cancel')"
-      :ok-type="deleteOkType"
-      :placement="deletePopconfirmPlacement"
-      @confirm="handleDelete"
-    >
-      <a-button type="link" size="small" danger class="table-action-link" :class="deleteClass">
-        {{ deleteText || t('common.delete') }}
-      </a-button>
-    </a-popconfirm>
-
     <!-- 更多操作下拉菜单 -->
     <a-dropdown v-if="moreActions && moreActions.length > 0" :trigger="['click']">
       <a-button type="link" size="small" class="table-action-link">
@@ -98,9 +79,26 @@
         </a-menu>
       </template>
     </a-dropdown>
-    
-    <!-- 额外操作插槽（在最后） -->
-    <slot name="extra" :record="record" />
+
+    <!-- 分隔线（如果有删除按钮） -->
+    <template v-if="showDelete && hasPermission('delete') && hasAnyVisibleButton">
+      <a-divider v-if="showDivider" type="vertical" />
+    </template>
+
+    <!-- 删除按钮（带确认） -->
+    <a-popconfirm
+      v-if="showDelete && hasPermission('delete')"
+      :title="deleteTitle || t('common.confirmDelete')"
+      :ok-text="t('common.confirm')"
+      :cancel-text="t('common.cancel')"
+      :ok-type="deleteOkType"
+      :placement="deletePopconfirmPlacement"
+      @confirm="handleDelete"
+    >
+      <a-button type="link" size="small" danger class="table-action-link" :class="deleteClass">
+        {{ deleteText || t('common.delete') }}
+      </a-button>
+    </a-popconfirm>
   </a-space>
 </template>
 
