@@ -82,6 +82,36 @@ class ConversationTest {
         assertThat(conv.rawMessages()).containsExactly(u1, call, resp, late, u2, appended);
     }
 
+    /** 加载历史时剔除孤立的工具响应和未配对的 tool_calls（含 id 错配或无响应），完整工具链保留 */
+    @Test
+    void unpairedToolMessagesAreDroppedOnLoad() {
+        UserMessage u1 = new UserMessage("今天天气");
+        AssistantMessage call1 = toolCall("call-1", "getWeather");
+        ToolResponseMessage resp1 = toolResponse("call-1", "getWeather");
+        ToolResponseMessage wrongResp = toolResponse("call-x", "getWeather");
+        AssistantMessage reply1 = new AssistantMessage("晴天");
+        UserMessage u2 = new UserMessage("那明天呢");
+        AssistantMessage reply2 = new AssistantMessage("多云");
+
+        Conversation orphanResp = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .history(List.of(u1, resp1, reply1, u2, reply2))
+                .build();
+        assertThat(orphanResp.rawMessages()).containsExactly(u1, reply1, u2, reply2);
+
+        Conversation unpairedCall = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .history(List.of(u1, call1, wrongResp, reply1, u2, call1, reply2))
+                .build();
+        assertThat(unpairedCall.rawMessages()).containsExactly(u1, reply1, u2, reply2);
+
+        Conversation intact = Conversation.builder()
+                .ownerId("dev-1").roleId(1).sessionId("s1").roleDesc("角色").userId(1)
+                .history(List.of(u1, call1, resp1, reply1))
+                .build();
+        assertThat(intact.rawMessages()).containsExactly(u1, call1, resp1, reply1);
+    }
+
     @Test
     void contextTokensTracksBaselineToolTurnReplacementAndOverhead() {
         Conversation conv = Conversation.builder()

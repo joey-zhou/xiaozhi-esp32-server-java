@@ -128,7 +128,11 @@ public class Conversation extends ConversationIdentifier {
     private void restore(List<Message> history) {
         int size;
         synchronized (this) {
-            messages.addAll(history);
+            List<Message> paired = MessageGroups.withoutUnpairedToolMessages(history);
+            if (paired.size() < history.size()) {
+                log.info("{}加载的历史里有{}条配不上对的工具消息，已丢弃", getOwnerId(), history.size() - paired.size());
+            }
+            messages.addAll(paired);
             dropLeadingOrphans();
             size = messages.size();
         }

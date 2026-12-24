@@ -2,9 +2,13 @@ package com.xiaozhi.ai.llm.memory;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 对话组切分。一组从一条 UserMessage 起到下一条 UserMessage 之前，中间的 tool_call 与
@@ -59,6 +63,39 @@ final class MessageGroups {
             size++;
         }
         return size;
+    }
+
+    /**
+     * 去掉配不上对的工具消息：tool_calls 没有全部得到响应的 assistant 连同紧跟它的那段响应，
+     * 以及前面没有对应 tool_calls 的工具响应。落库后的历史可能被删掉单条、截断或解码兜底弄脏，
+     * provider 见到任何一种都会拒掉整轮请求，而且此后每一轮都一样，所以加载时整表扫一遍。
+     */
+    static List<Message> withoutUnpairedToolMessages(List<Message> messages) {
+        List<Message> kept = new ArrayList<>(messages.size());
+        int i = 0;
+        while (i < messages.size()) {
+            Message message = messages.get(i);
+            if (message instanceof AssistantMessage assistant && assistant.hasToolCalls()) {
+                int end = i + 1;
+                Set<String> answered = new HashSet<>();
+                while (end < messages.size() && messages.get(end) instanceof ToolResponseMessage response) {
+                    response.getResponses().forEach(r -> answered.add(r.id()));
+                    end++;
+                }
+                Set<String> called = new HashSet<>();
+                assistant.getToolCalls().forEach(call -> called.add(call.id()));
+                if (called.equals(answered)) {
+                    kept.addAll(messages.subList(i, end));
+                }
+                i = end;
+            } else {
+                if (!(message instanceof ToolResponseMessage)) {
+                    kept.add(message);
+                }
+                i++;
+            }
+        }
+        return kept;
     }
 
     /** 一轮是否已收尾：最后一条是 assistant 的最终回复，而不是 tool_call 请求或工具响应 */
