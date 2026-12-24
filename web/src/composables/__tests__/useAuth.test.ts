@@ -3,6 +3,7 @@ import { message } from 'ant-design-vue'
 
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   resolve: vi.fn(),
   currentRoute: { value: { query: {} as Record<string, string> } },
 }))
@@ -34,6 +35,8 @@ const userApiMock = vi.hoisted(() => ({
   telLogin: vi.fn(),
   register: vi.fn(),
   resetPassword: vi.fn(),
+  getWechatAuthorizeUrl: vi.fn(),
+  wechatWebLogin: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({ useRouter: () => routerMock }))
@@ -44,6 +47,8 @@ vi.mock('@/services/user', () => ({
   telLogin: userApiMock.telLogin,
   register: userApiMock.register,
   resetPassword: userApiMock.resetPassword,
+  getWechatAuthorizeUrl: userApiMock.getWechatAuthorizeUrl,
+  wechatWebLogin: userApiMock.wechatWebLogin,
 }))
 
 import { useAuth } from '../useAuth'
@@ -171,5 +176,52 @@ describe('useAuth', () => {
     expect(userStoreMock.setAuthRole).toHaveBeenCalledTimes(2)
     expect(routerMock.push).toHaveBeenNthCalledWith(1, '/dashboard')
     expect(routerMock.push).toHaveBeenNthCalledWith(2, '/dashboard')
+  })
+
+  it('微信扫码登录把登录后要去的页面带进回调地址，再跳到微信的二维码页', async () => {
+    routerMock.currentRoute.value.query = { redirect: '/device' }
+    routerMock.resolve.mockReturnValue({ href: '/login/wechat', meta: {} })
+    userApiMock.getWechatAuthorizeUrl.mockResolvedValue({ code: 200, data: { url: 'https://open.weixin.qq.com/connect/qrconnect?state=s1' } })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { origin: 'https://xz.example.com', assign })
+
+    try {
+      const { startWechatLogin } = useAuth()
+      await startWechatLogin()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(userApiMock.getWechatAuthorizeUrl).toHaveBeenCalledWith('https://xz.example.com/login/wechat?redirect=%2Fdevice')
+    expect(assign).toHaveBeenCalledWith('https://open.weixin.qq.com/connect/qrconnect?state=s1')
+  })
+
+  it('没配扫码登录时不跳走，只弹后端给的原因', async () => {
+    routerMock.resolve.mockReturnValue({ href: '/login/wechat', meta: {} })
+    userApiMock.getWechatAuthorizeUrl.mockResolvedValue({ code: 409, data: null, message: '还没有配置微信扫码登录' })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { origin: 'https://xz.example.com', assign })
+
+    try {
+      const { startWechatLogin } = useAuth()
+      await startWechatLogin()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(assign).not.toHaveBeenCalled()
+    expect(message.error).toHaveBeenCalledWith('还没有配置微信扫码登录')
+  })
+
+  it('扫码回调换到登录态后写入同一套会话，按 redirect 落地', async () => {
+    userApiMock.wechatWebLogin.mockResolvedValue(loginResponse('0'))
+
+    const { wechatLogin } = useAuth()
+    const ok = await wechatLogin('c1', 's1')
+
+    expect(ok).toBe(true)
+    expect(userApiMock.wechatWebLogin).toHaveBeenCalledWith({ code: 'c1', state: 's1' })
+    expect(userStoreMock.setToken).toHaveBeenCalledWith('token-1')
+    expect(routerMock.replace).toHaveBeenCalledTimes(1)
   })
 })

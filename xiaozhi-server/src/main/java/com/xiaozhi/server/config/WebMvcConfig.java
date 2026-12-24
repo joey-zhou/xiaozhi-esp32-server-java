@@ -46,6 +46,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/user/login",
                         "/api/user/tel-login",
                         "/api/user/wx-login",
+                        "/api/user/wx-web-login",
+                        "/api/user/wx-web-login/authorize",
                         "/api/user",                    // 注册 POST
                         "/api/user/resetPassword",
                         "/api/user/sendEmailCaptcha",

@@ -14,6 +14,15 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: ROUTES.WECHAT_LOGIN,
+    name: 'wechat-login',
+    component: () => import('../views/WechatLoginView.vue'),
+    meta: {
+      title: 'router.title.wechatLogin',
+      requiresAuth: false,
+    },
+  },
+  {
     path: ROUTES.REGISTER,
     name: 'register',
     component: () => import('../views/RegisterView.vue'),

@@ -179,6 +179,8 @@ export default {
 
   auth: {
     wechatLogin: '微信登录',
+    wechatLoggingIn: '正在用微信登录…',
+    wechatLoginFailed: '微信登录没有成功，请重新扫码',
     qqLogin: 'QQ 登录',
     mobileLogin: '手机号登录',
     login: '登录',
@@ -818,6 +820,7 @@ export default {
   router: {
     title: {
       login: '登录',
+      wechatLogin: '微信登录',
       register: '注册',
       forget: '忘记密码',
       dashboard: 'Dashboard',

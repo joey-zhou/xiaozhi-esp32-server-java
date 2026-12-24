@@ -5,7 +5,15 @@ import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
 import { useUserStore } from '@/store/user'
 import type { LoginResponse } from '@/types/user'
-import { login as loginApi, logout as logoutApi, register as registerApi, resetPassword as resetPasswordApi, telLogin as telLoginApi } from '@/services/user'
+import {
+  getWechatAuthorizeUrl,
+  login as loginApi,
+  logout as logoutApi,
+  register as registerApi,
+  resetPassword as resetPasswordApi,
+  telLogin as telLoginApi,
+  wechatWebLogin,
+} from '@/services/user'
 import { STORAGE_REMEMBER_ME, STORAGE_USERNAME } from '@/constants/storage'
 import { ROUTES, defaultRouteFor } from '@/router/routes'
 import { authStateOf, resolveAuthNavigation } from '@/router/authNavigation'
@@ -49,6 +57,8 @@ export function useAuth() {
   // 传输层错误统一交给 request.ts 拦截器，这里一律 networkErrorText: null 不再覆盖
   const { executeFull: executeLogin } = useRequest()
   const { executeFull: executeTelLogin } = useRequest()
+  const { execute: executeWechatAuthorize } = useRequest()
+  const { executeFull: executeWechatLogin } = useRequest()
   const { executeOk: executeRegister } = useRequest()
   const { executeOk: executeResetPassword } = useRequest()
   const { executeOk: executeLogout } = useRequest()
@@ -185,6 +195,42 @@ export function useAuth() {
     return true
   }
 
+  // 微信扫码登录：跳到微信的二维码页，扫完回到 ROUTES.WECHAT_LOGIN；登录后要去的页面随回调地址带回来
+  const startWechatLogin = async () => {
+    // 经 router 解析，部署在子路径下时带上 base
+    const callback = new URL(router.resolve(ROUTES.WECHAT_LOGIN).href, window.location.origin)
+    const redirect = router.currentRoute.value.query.redirect
+    if (typeof redirect === 'string' && redirect) {
+      callback.searchParams.set('redirect', redirect)
+    }
+    const authorize = await executeWechatAuthorize(
+      () => getWechatAuthorizeUrl(callback.toString()),
+      { loadingRef: loading, errorText: t('auth.loginFailed'), networkErrorText: null },
+    )
+    if (authorize) {
+      window.location.assign(authorize.url)
+    }
+  }
+
+  // 扫码回调页用 code 与 state 换登录态
+  const wechatLogin = async (code: string, state: string) => {
+    const { ok, data } = await executeWechatLogin(
+      () => wechatWebLogin({ code, state }),
+      { loadingRef: loading, errorText: t('auth.loginFailed'), networkErrorText: null },
+    )
+
+    if (!ok || !data) {
+      return false
+    }
+
+    applyLoginSession(data)
+
+    message.success(t('auth.loginSuccess'))
+
+    router.replace(resolveLandingRoute())
+    return true
+  }
+
   const logout = async () => {
     // 先让服务端注销 Sa-Token 会话，否则旧 token 在服务端仍然有效；注销失败也要把本地登录态清干净
     await executeLogout(() => logoutApi(), { showError: false, networkErrorText: null })
@@ -198,6 +244,8 @@ export function useAuth() {
     loading,
     login,
     telLogin,
+    startWechatLogin,
+    wechatLogin,
     register,
     resetPassword,
     getRememberedCredentials,

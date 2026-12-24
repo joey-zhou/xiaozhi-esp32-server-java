@@ -1,6 +1,11 @@
 import type { PageQueryParams } from './api'
 import type { AuthRole, PermissionTreeNode } from './authRole'
 
+/** 微信扫码登录的二维码页地址，字段对应后端 WechatAuthorizeResp */
+export interface WechatAuthorize {
+  url: string
+}
+
 /** 账号状态，真源 UserBO.STATE_ENABLED / STATE_DISABLED */
 export type UserState = '1' | '0'
 

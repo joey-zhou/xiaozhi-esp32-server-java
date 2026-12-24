@@ -1,6 +1,6 @@
 import { http } from './request'
 import api from './api'
-import type { User, UserQueryParams, UserState, UpdateUserParams, LoginResponse } from '@/types/user'
+import type { User, UserQueryParams, UserState, UpdateUserParams, LoginResponse, WechatAuthorize } from '@/types/user'
 
 /**
  * 用户登录
@@ -14,6 +14,20 @@ export function login(data: { username: string; password: string }) {
  */
 export function telLogin(data: { tel: string; code: string }) {
   return http.post<LoginResponse>(api.user.telLogin, data)
+}
+
+/**
+ * 微信扫码登录：取二维码页地址，扫完带着 code 与 state 回到 redirectUri
+ */
+export function getWechatAuthorizeUrl(redirectUri: string) {
+  return http.get<WechatAuthorize>(`${api.user.wxWebLogin}/authorize`, { redirectUri })
+}
+
+/**
+ * 微信扫码登录：用回调带回的 code 与 state 换登录态
+ */
+export function wechatWebLogin(data: { code: string; state: string }) {
+  return http.post<LoginResponse>(api.user.wxWebLogin, data)
 }
 
 /**

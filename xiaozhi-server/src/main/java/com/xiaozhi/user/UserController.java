@@ -16,12 +16,16 @@ import com.xiaozhi.common.model.req.UserSendCaptchaReq;
 import com.xiaozhi.common.model.req.UserTelLoginReq;
 import com.xiaozhi.common.model.req.UserUpdateReq;
 import com.xiaozhi.common.model.req.UserWechatLoginReq;
+import com.xiaozhi.common.model.req.UserWechatWebLoginReq;
+import com.xiaozhi.common.model.req.WechatAuthorizeReq;
 import com.xiaozhi.common.model.resp.LoginResp;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.resp.UserResp;
+import com.xiaozhi.common.model.resp.WechatAuthorizeResp;
 import com.xiaozhi.common.web.ApiResponse;
 import com.xiaozhi.server.web.TrustedProxyPolicy;
 import com.xiaozhi.user.service.UserService;
+import com.xiaozhi.user.service.WxLoginService;
 import com.xiaozhi.verifycode.VerifyCodeAppService;
 import com.xiaozhi.common.web.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +42,9 @@ public class UserController extends BaseController {
 
     @Resource
     private UserAppService userAppService;
+
+    @Resource
+    private WxLoginService wxLoginService;
 
     @Resource
     private UserService userService;
@@ -87,6 +94,22 @@ public class UserController extends BaseController {
     @Operation(summary = "微信登录", description = "使用微信 code 登录，未注册自动注册")
     public ApiResponse<LoginResp> wxLogin(@Valid @RequestBody UserWechatLoginReq req, HttpServletRequest request) {
         return ApiResponse.success(userAppService.signInByWechat(req.getCode(), trustedProxyPolicy.resolveClientIp(request)));
+    }
+
+    @SaIgnore
+    @GetMapping("/wx-web-login/authorize")
+    @Operation(summary = "微信扫码登录授权地址", description = "前端跳到返回的地址展示二维码，扫完带着 code 与 state 回到 redirectUri")
+    public ApiResponse<WechatAuthorizeResp> wxWebAuthorize(@Valid WechatAuthorizeReq req) {
+        return ApiResponse.success(new WechatAuthorizeResp(wxLoginService.webAuthorizeUrl(req.getRedirectUri())));
+    }
+
+    @SaIgnore
+    @PostMapping("/wx-web-login")
+    @AuditLog(module = "用户管理", operation = "微信扫码登录")
+    @Operation(summary = "微信扫码登录", description = "用扫码回调带回的 code 与 state 登录，未注册自动注册；与小程序同一 unionId 的认成同一个用户")
+    public ApiResponse<LoginResp> wxWebLogin(@Valid @RequestBody UserWechatWebLoginReq req, HttpServletRequest request) {
+        return ApiResponse.success(userAppService.signInByWechatWeb(req.getCode(), req.getState(),
+                trustedProxyPolicy.resolveClientIp(request)));
     }
 
     @SaIgnore

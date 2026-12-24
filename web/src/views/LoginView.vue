@@ -17,7 +17,7 @@ import { useFormValidation } from '@/composables/useFormValidation'
 import { ROUTES } from '@/router/routes'
 
 const { t } = useI18n()
-const { loading, login, telLogin, getRememberedCredentials } = useAuth()
+const { loading, login, telLogin, startWechatLogin, getRememberedCredentials } = useAuth()
 const { sendCodeLoading, canSendCode, buttonText, sendSmsLoginCode } = useVerificationCode()
 const { usernameRules, passwordRules, telRules, verificationCodeRules } = useFormValidation()
 
@@ -208,7 +208,14 @@ onMounted(() => {
 
             <a-row type="flex" justify="center" :gutter="20" style="margin-bottom: 24px">
               <a-col>
-                <a-button type="default" shape="circle" size="large" class="social-button wechat" :aria-label="t('auth.wechatLogin')">
+                <a-button
+                  type="default"
+                  shape="circle"
+                  size="large"
+                  class="social-button wechat"
+                  :aria-label="t('auth.wechatLogin')"
+                  @click="() => startWechatLogin()"
+                >
                   <WechatOutlined />
                 </a-button>
               </a-col>

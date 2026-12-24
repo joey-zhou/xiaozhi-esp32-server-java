@@ -28,6 +28,7 @@ import com.xiaozhi.user.convert.UserConvert;
 import com.xiaozhi.user.service.UserService;
 import com.xiaozhi.userauth.service.UserAuthService;
 import com.xiaozhi.user.service.WxLoginService;
+import com.xiaozhi.user.service.WxLoginService.WechatIdentity;
 import com.xiaozhi.utils.DateUtils;
 import com.xiaozhi.utils.JsonUtil;
 import com.xiaozhi.verifycode.service.VerifyCodeService;
@@ -64,7 +65,9 @@ public class UserAppService {
 
     /** 账号不存在时拿它跑一次密码校验，让两种失败的耗时对齐；首次用时生成 */
     private volatile String dummyPasswordHash;
+    /** 小程序登录；网页扫码是开放平台的网站应用，openId 与小程序不同，两者靠 unionId 认成同一个人 */
     private static final String PLATFORM_WECHAT = "wechat";
+    private static final String PLATFORM_WECHAT_WEB = "wechat_web";
     private static final int TOKEN_EXPIRE_SECONDS = 2592000;
 
     @Resource
@@ -223,7 +226,15 @@ public class UserAppService {
         if (!StringUtils.hasText(openId)) {
             throw new OperationFailedException("获取微信openid失败");
         }
-        WechatLogin result = self.loginByWechat(openId, info.get("unionid"), JsonUtil.toJson(info));
+        WechatLogin result = self.loginByWechat(PLATFORM_WECHAT, openId, info.get("unionid"), JsonUtil.toJson(info));
+        return signIn(result.user(), result.newUser(), clientIp);
+    }
+
+    /** 网页微信扫码登录，未注册自动建号 */
+    public LoginResp signInByWechatWeb(String code, String state, String clientIp) {
+        WechatIdentity identity = wxLoginService.exchangeWebCode(code, state);
+        WechatLogin result = self.loginByWechat(PLATFORM_WECHAT_WEB, identity.openId(), identity.unionId(),
+                JsonUtil.toJson(identity));
         return signIn(result.user(), result.newUser(), clientIp);
     }
 
@@ -286,10 +297,16 @@ public class UserAppService {
         return createUserWithDefaults(createUser);
     }
 
-    /** 微信登录，未注册时同事务建号并落授权记录 */
+    /** 微信登录，未注册时同事务建号并落授权记录；同 unionId 已在其他微信应用绑过的复用同一用户并补一条本平台绑定 */
     @Transactional
-    public WechatLogin loginByWechat(String openId, String unionId, String profile) {
-        UserAuthBO userAuth = userAuthService.getByOpenIdAndPlatform(openId, PLATFORM_WECHAT);
+    public WechatLogin loginByWechat(String platform, String openId, String unionId, String profile) {
+        UserAuthBO userAuth = userAuthService.getByOpenIdAndPlatform(openId, platform);
+        if (userAuth == null) {
+            UserAuthBO sibling = userAuthService.getByUnionId(unionId);
+            if (sibling != null) {
+                userAuth = userAuthService.create(newUserAuth(sibling.getUserId(), platform, openId, unionId, profile));
+            }
+        }
         if (userAuth != null) {
             UserBO user = userService.getBO(userAuth.getUserId());
             if (user == null) {
@@ -305,15 +322,19 @@ public class UserAppService {
         createUser.setName("微信用户" + DateUtils.millis() % 10000);
         UserBO created = createUserWithDefaults(createUser);
 
-        UserAuthBO auth = new UserAuthBO();
-        auth.setUserId(created.getUserId());
-        auth.setOpenId(openId);
-        auth.setUnionId(unionId);
-        auth.setPlatform(PLATFORM_WECHAT);
-        auth.setProfile(profile);
-        userAuthService.create(auth);
+        userAuthService.create(newUserAuth(created.getUserId(), platform, openId, unionId, profile));
 
         return new WechatLogin(created, true);
+    }
+
+    private static UserAuthBO newUserAuth(Integer userId, String platform, String openId, String unionId, String profile) {
+        UserAuthBO auth = new UserAuthBO();
+        auth.setUserId(userId);
+        auth.setOpenId(openId);
+        auth.setUnionId(unionId);
+        auth.setPlatform(platform);
+        auth.setProfile(profile);
+        return auth;
     }
 
     /** 微信登录结果，newUser 用于让前端区分首次注册与再次登录 */

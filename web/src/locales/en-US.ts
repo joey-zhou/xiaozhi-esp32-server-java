@@ -179,6 +179,8 @@ export default {
 
   auth: {
     wechatLogin: 'Sign in with WeChat',
+    wechatLoggingIn: 'Signing in with WeChat…',
+    wechatLoginFailed: 'WeChat sign-in failed. Please scan again.',
     qqLogin: 'Sign in with QQ',
     mobileLogin: 'Sign in with phone',
     login: 'Login',
@@ -819,6 +821,7 @@ export default {
   router: {
     title: {
       login: 'Login',
+      wechatLogin: 'WeChat Sign-in',
       register: 'Register',
       forget: 'Forgot Password',
       dashboard: 'Dashboard',

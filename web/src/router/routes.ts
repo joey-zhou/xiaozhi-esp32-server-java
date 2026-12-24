@@ -5,6 +5,7 @@
 export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
+  WECHAT_LOGIN: '/login/wechat',
   REGISTER: '/register',
   FORGET: '/forget',
   DASHBOARD: '/dashboard',

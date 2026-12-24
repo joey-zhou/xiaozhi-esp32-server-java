@@ -48,6 +48,18 @@ public class UserAuthServiceImpl implements UserAuthService {
     }
 
     @Override
+    public UserAuthBO getByUnionId(String unionId) {
+        if (!StringUtils.hasText(unionId)) {
+            return null;
+        }
+        UserAuthDO d = userAuthMapper.selectOne(new LambdaQueryWrapper<UserAuthDO>()
+            .eq(UserAuthDO::getUnionId, unionId)
+            .orderByAsc(UserAuthDO::getId)
+            .last("LIMIT 1"));
+        return userAuthConvert.toBO(d);
+    }
+
+    @Override
     @MonitoredOperation(name = "xiaozhi.auth.login")
     @Transactional
     public UserAuthBO create(UserAuthBO userAuth) {

@@ -19,6 +19,7 @@ import com.xiaozhi.template.service.TemplateService;
 import com.xiaozhi.user.convert.UserConvert;
 import com.xiaozhi.user.service.UserService;
 import com.xiaozhi.user.service.WxLoginService;
+import com.xiaozhi.user.service.WxLoginService.WechatIdentity;
 import com.xiaozhi.userauth.service.UserAuthService;
 import com.xiaozhi.verifycode.service.VerifyCodeService;
 import org.junit.jupiter.api.BeforeEach;
@@ -141,25 +142,44 @@ class UserAppServiceTest {
         verify(templateService).copyTemplates(1, 7);
         verify(deviceService).registerWebChat(7, 11);
 
-        // 微信首次登录建号写授权，授权写入失败透传回滚
+        // 微信首次登录建号写授权，同 unionId 跨应用归并同一用户，授权写入失败透传回滚
         when(userAuthService.getByOpenIdAndPlatform("0123456789abcdefghij", "wechat")).thenReturn(null);
-        UserAppService.WechatLogin wx = service.loginByWechat("0123456789abcdefghij", "union-1", "{\"n\":1}");
+        UserAppService.WechatLogin wx = service.loginByWechat("wechat", "0123456789abcdefghij", "union-1", "{\"n\":1}");
         assertThat(wx.newUser()).isTrue();
         ArgumentCaptor<UserAuthBO> auth = ArgumentCaptor.forClass(UserAuthBO.class);
         verify(userAuthService).create(auth.capture());
         assertThat(auth.getValue().getPlatform()).isEqualTo("wechat");
         assertThat(auth.getValue().getUnionId()).isEqualTo("union-1");
 
+        // 网页扫码命中已有小程序 unionId 时不新建用户，补一条 wechat_web 绑定
+        UserBO joined = user(8);
+        UserAuthBO sibling = new UserAuthBO();
+        sibling.setUserId(8);
+        sibling.setPlatform("wechat");
+        UserAuthBO webBinding = new UserAuthBO();
+        webBinding.setUserId(8);
+        when(userAuthService.getByOpenIdAndPlatform("web-open", "wechat_web")).thenReturn(null);
+        when(userAuthService.getByUnionId("union-join")).thenReturn(sibling);
+        when(userAuthService.create(any())).thenReturn(webBinding);
+        when(userService.getBO(8)).thenReturn(joined);
+        UserAppService.WechatLogin joinedResult = service.loginByWechat("wechat_web", "web-open", "union-join", "{}");
+        assertThat(joinedResult.user()).isSameAs(joined);
+        assertThat(joinedResult.newUser()).isFalse();
+        verify(userAuthService, times(2)).create(auth.capture());
+        assertThat(auth.getValue())
+            .extracting(UserAuthBO::getUserId, UserAuthBO::getPlatform, UserAuthBO::getOpenId, UserAuthBO::getUnionId)
+            .containsExactly(8, "wechat_web", "web-open", "union-join");
+
         UserAuthBO broken = new UserAuthBO();
         broken.setUserId(99);
         when(userAuthService.getByOpenIdAndPlatform("missing-user", "wechat")).thenReturn(broken);
         when(userService.getBO(99)).thenReturn(null);
-        assertThatThrownBy(() -> service.loginByWechat("missing-user", null, "{}"))
+        assertThatThrownBy(() -> service.loginByWechat("wechat", "missing-user", null, "{}"))
             .isInstanceOf(ResourceNotFoundException.class);
 
         when(userAuthService.getByOpenIdAndPlatform("boom", "wechat")).thenReturn(null);
         when(userAuthService.create(any())).thenThrow(new IllegalStateException("唯一键冲突"));
-        assertThatThrownBy(() -> service.loginByWechat("boom", null, "{}"))
+        assertThatThrownBy(() -> service.loginByWechat("wechat", "boom", null, "{}"))
             .isInstanceOf(IllegalStateException.class);
     }
 
@@ -176,7 +196,10 @@ class UserAppServiceTest {
         when(verifyCodeService.consumeByAccount("13800138000", "123456")).thenReturn(true);
         when(transactionalProxy.loginByTel("13800138000")).thenReturn(user(4));
         when(wxLoginService.getWxLoginInfo("code")).thenReturn(Map.of("openid", "o1", "unionid", "u1"));
-        when(transactionalProxy.loginByWechat(eq("o1"), eq("u1"), contains("\"openid\":\"o1\"")))
+        when(transactionalProxy.loginByWechat(eq("wechat"), eq("o1"), eq("u1"), contains("\"openid\":\"o1\"")))
+            .thenReturn(new UserAppService.WechatLogin(user(5), true));
+        when(wxLoginService.exchangeWebCode("web-code", "s1")).thenReturn(new WechatIdentity("wo1", "u1"));
+        when(transactionalProxy.loginByWechat(eq("wechat_web"), eq("wo1"), eq("u1"), contains("\"openId\":\"wo1\"")))
             .thenReturn(new UserAppService.WechatLogin(user(5), true));
         when(wxLoginService.getWxLoginInfo("empty")).thenReturn(Map.of());
         when(transactionalProxy.updateState(2, UserBO.STATE_DISABLED)).thenReturn(new UserResp());
@@ -194,6 +217,7 @@ class UserAppServiceTest {
                 .hasMessage("验证码错误或已过期");
             assertThat(service.signInByTel("13800138000", "123456", "10.0.0.7").getUserId()).isEqualTo(4);
             assertThat(service.signInByWechat("code", "10.0.0.7").getIsNewUser()).isTrue();
+            assertThat(service.signInByWechatWeb("web-code", "s1", "10.0.0.7").getIsNewUser()).isTrue();
             assertThatThrownBy(() -> service.signInByWechat("empty", "10.0.0.7"))
                 .isInstanceOf(OperationFailedException.class);
 

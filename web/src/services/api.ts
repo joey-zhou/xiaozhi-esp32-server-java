@@ -10,6 +10,7 @@ export default {
     root: '/user',
     login: '/user/login',
     telLogin: '/user/tel-login',
+    wxWebLogin: '/user/wx-web-login',
     checkToken: '/user/check-token',
     logout: '/user/logout',
     resetPassword: '/user/resetPassword',
