@@ -17,6 +17,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.xiaozhi.ai.stt.SttResult;
 import com.xiaozhi.ai.stt.SttService;
+import com.xiaozhi.ai.utils.DashScopeEndpoints;
 import com.xiaozhi.common.annotation.MonitoredOperation;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.utils.AudioUtils;
@@ -45,10 +46,13 @@ public class AliyunSttService implements SttService {
 
     private final String apiKey;
     private final String model;
+    /** 配置的 apiUrl 换算出的实时识别地址；Paraformer / Fun-ASR / Gummy 的 SDK 没有按次指定地址的入口，只连国内默认地址 */
+    private final String realtimeUrl;
 
     public AliyunSttService(ConfigBO config) {
         this.apiKey = config.getApiKey();
         this.model = config.getConfigName();
+        this.realtimeUrl = DashScopeEndpoints.realtime(config.getApiUrl());
     }
 
     @Override
@@ -270,7 +274,7 @@ public class AliyunSttService implements SttService {
 
         OmniRealtimeParam param = OmniRealtimeParam.builder()
                 .model(model)
-                .url("wss://dashscope.aliyuncs.com/api-ws/v1/realtime")
+                .url(realtimeUrl)
                 .apikey(apiKey)
                 .build();
         try {

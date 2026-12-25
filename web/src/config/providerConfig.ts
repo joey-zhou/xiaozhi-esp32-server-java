@@ -746,6 +746,14 @@ export const configTypeMap: Record<string, ConfigTypeInfo> = {
           span: 12,
           help: 'config.help.sttAliyunApiKey',
           placeholder: 'your-app-key'
+        },
+        {
+          name: 'apiUrl',
+          label: 'API URL',
+          required: false,
+          span: 12,
+          help: 'config.help.sttAliyunApiUrl',
+          placeholder: 'wss://dashscope.aliyuncs.com'
         }
       ],
       'aliyun-nls': [
@@ -872,6 +880,14 @@ export const configTypeMap: Record<string, ConfigTypeInfo> = {
           span: 12,
           help: 'config.help.ttsAliyunApiKey',
           placeholder: 'your-api-key'
+        },
+        {
+          name: 'apiUrl',
+          label: 'API URL',
+          required: false,
+          span: 12,
+          help: 'config.help.ttsAliyunApiUrl',
+          placeholder: 'wss://dashscope.aliyuncs.com'
         }
       ],
       'aliyun-nls': [

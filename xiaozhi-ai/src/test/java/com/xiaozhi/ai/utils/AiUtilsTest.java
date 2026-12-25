@@ -3,6 +3,8 @@ package com.xiaozhi.ai.utils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.xiaozhi.ai.utils.LocalInferenceBudget.Kind;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,8 +13,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** AI 公共工具不变量：宽松 JSON 补全与本地推理核预算分配 */
+/** AI 公共工具不变量：宽松 JSON 补全、本地推理核预算分配与阿里云百炼域名白名单 */
 class AiUtilsTest {
 
     private static final long IDLE_NANOS = TimeUnit.MINUTES.toNanos(10);
@@ -79,5 +82,32 @@ class AiUtilsTest {
         tiny.touch(Kind.TTS);
         assertThat(tiny.coresFor(Kind.STT)).isEqualTo(1);
         assertThat(tiny.coresFor(Kind.TTS)).isEqualTo(1);
+    }
+
+    @Test
+    void dashScopeEndpointsAcceptBlankInternationalAndWorkspaceHosts() {
+        assertThat(DashScopeEndpoints.inference(null)).isEqualTo("wss://dashscope.aliyuncs.com/api-ws/v1/inference/");
+        assertThat(DashScopeEndpoints.realtime(" ")).isEqualTo("wss://dashscope.aliyuncs.com/api-ws/v1/realtime");
+        assertThat(DashScopeEndpoints.realtime("wss://dashscope-intl.aliyuncs.com"))
+                .isEqualTo("wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime");
+        assertThat(DashScopeEndpoints.inference("wss://ws-abc123.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference"))
+                .isEqualTo("wss://ws-abc123.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference/");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "https://dashscope.aliyuncs.com",
+        "wss://evil.example.com",
+        "wss://dashscope.aliyuncs.com.evil.com",
+        "wss://user:pass@dashscope.aliyuncs.com",
+        "wss://dashscope.aliyuncs.com:8443",
+        "wss://dashscope.aliyuncs.com/?next=evil",
+        "wss://maas.aliyuncs.com.evil.com",
+        "not a url",
+    })
+    void dashScopeEndpointsRejectUntrustedUrls(String apiUrl) {
+        assertThatThrownBy(() -> DashScopeEndpoints.realtime(apiUrl))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("dashscope-intl");
     }
 }

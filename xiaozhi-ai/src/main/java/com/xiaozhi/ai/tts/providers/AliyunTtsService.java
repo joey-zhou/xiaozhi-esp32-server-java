@@ -12,6 +12,7 @@ import com.xiaozhi.ai.tts.TtsFailedException;
 import com.xiaozhi.ai.tts.TtsRetryPolicy;
 import com.xiaozhi.ai.tts.TtsService;
 import com.xiaozhi.ai.tts.XiaozhiTtsOptions;
+import com.xiaozhi.ai.utils.DashScopeEndpoints;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.utils.AudioUtils;
 
@@ -90,12 +91,15 @@ public class AliyunTtsService implements TtsService {
 
     // 阿里云配置
     private final String apiKey;
+    /** 配置的 apiUrl 换算出的推理接入地址；Sambert 与 Qwen 非实时 SDK 没有按次指定地址的入口，只连国内默认地址 */
+    private final String inferenceUrl;
     private final XiaozhiTtsOptions options;
     private final String outputPath;
 
     public AliyunTtsService(ConfigBO config,
             String voiceName, Double pitch, Double speed, String outputPath) {
         this.apiKey = config.getApiKey();
+        this.inferenceUrl = DashScopeEndpoints.inference(config.getApiUrl());
         this.options = XiaozhiTtsOptions.builder().voiceName(voiceName).pitch(pitch).speed(speed).build();
         this.outputPath = outputPath;
     }
@@ -250,7 +254,7 @@ public class AliyunTtsService implements TtsService {
 
         ByteBuffer audio = await(sharedExecutor.submit(() -> {
             com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer synthesizer =
-                    new com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer(param, null);
+                    new com.alibaba.dashscope.audio.ttsv2.SpeechSynthesizer(param, null, inferenceUrl);
             try {
                 return synthesizer.call(text);
             } finally {
