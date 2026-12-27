@@ -18,13 +18,15 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** FileSynthesizer 兜底音色切换、整轮沿用/下轮重试及单句插播隔离不变量 */
+/** FileSynthesizer 兜底音色切换、整轮沿用/下轮重试、单句插播隔离与情绪透传不变量 */
 class SynthesizerTest {
 
     private static final String S1 = "今天天气不错，出门走走吧。";
@@ -40,11 +42,11 @@ class SynthesizerTest {
     private final List<Flux<Speech>> played = new ArrayList<>();
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         session = mock(ChatSession.class);
         player = mock(Player.class);
-        roleTts = mock(TtsService.class);
-        fallbackTts = mock(TtsService.class);
+        roleTts = ttsMock();
+        fallbackTts = ttsMock();
         doAnswer(inv -> {
             played.add(inv.getArgument(0));
             return CompletableFuture.completedFuture(PlaybackResult.COMPLETED);
@@ -120,6 +122,30 @@ class SynthesizerTest {
         synth.cancel();
         assertThat(active.currentSubscriberCount()).isZero();
         assertThat(synth.isActive()).isFalse();
+    }
+
+    @Test
+    void sentenceMoodReachesRoleVoiceAndFallback() throws Exception {
+        doReturn(wav("happy.wav")).when(roleTts).textToSpeech(S1, "happy");
+        FileSynthesizer synth = new FileSynthesizer(session, roleTts, player, fallbackTts);
+        synth.synthesize(Flux.just("😊" + S1), new TestReplyTag());
+        assertThat(collect(played.getFirst())).isNotEmpty();
+        verify(roleTts).textToSpeech(S1, "happy");
+
+        played.clear();
+        when(roleTts.textToSpeech(S2)).thenThrow(new IllegalStateException("音色下线"));
+        doReturn(wav("fb-happy.wav")).when(fallbackTts).textToSpeech(S2, "happy");
+        synth.synthesize(Flux.just("😊" + S2), new TestReplyTag());
+        assertThat(collect(played.getFirst())).isNotEmpty();
+        verify(fallbackTts).textToSpeech(S2, "happy");
+    }
+
+    /** 带情绪的入口是接口默认方法，替身里让它落到按句合成的那个桩上 */
+    private static TtsService ttsMock() throws Exception {
+        TtsService tts = mock(TtsService.class);
+        doAnswer(inv -> tts.textToSpeech(inv.<String>getArgument(0)))
+                .when(tts).textToSpeech(anyString(), any());
+        return tts;
     }
 
     private static List<Speech> collect(Flux<Speech> flux) {

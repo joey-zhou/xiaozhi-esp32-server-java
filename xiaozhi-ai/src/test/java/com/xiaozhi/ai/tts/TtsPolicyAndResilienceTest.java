@@ -1,7 +1,11 @@
 package com.xiaozhi.ai.tts;
 
+import com.xiaozhi.ai.tts.providers.MiniMaxTtsService;
+import com.xiaozhi.ai.tts.providers.MiniMaxTtsService.Text2AudioParams;
 import com.xiaozhi.ai.tts.providers.SherpaOnnxTtsService;
 import com.xiaozhi.ai.tts.providers.VolcengineTtsService;
+import com.xiaozhi.common.model.bo.ConfigBO;
+import com.xiaozhi.utils.JsonUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** TTS 重试策略、本地合成并发准入与火山 v3 语速/音高换算不变量 */
+/** TTS 重试策略、本地合成并发准入、火山 v3 语速/音高换算与 MiniMax 情绪映射不变量 */
 class TtsPolicyAndResilienceTest {
 
     @TempDir
@@ -138,6 +142,26 @@ class TtsPolicyAndResilienceTest {
         assertThat(toV3Pitch(null)).isEqualTo(0);
         assertThat(toV3Pitch(0.0)).isEqualTo(0);
         assertThat(toV3Pitch(-1.0)).isEqualTo(0);
+    }
+
+    @Test
+    void miniMaxMapsMoodsAndSerializesEmotionOnlyWhenSet() {
+        MiniMaxTtsService tts = new MiniMaxTtsService(
+                new ConfigBO().setApiKey("test-key").setConfigName("speech-02-turbo"), "female-shaonv", 1.0, 1.0, "audio");
+        assertThat(tts.emotionFor("happy")).isEqualTo("happy");
+        assertThat(tts.emotionFor("laughing")).isEqualTo("happy");
+        assertThat(tts.emotionFor("crying")).isEqualTo("sad");
+        assertThat(tts.emotionFor("angry")).isEqualTo("angry");
+        assertThat(tts.emotionFor("surprised")).isEqualTo("surprised");
+        assertThat(tts.emotionFor("shocked")).isEqualTo("fearful");
+        assertThat(tts.emotionFor(null)).isNull();
+        assertThat(tts.emotionFor("neutral")).isNull();
+        assertThat(tts.emotionFor("thinking")).isNull();
+
+        Text2AudioParams params = new Text2AudioParams("speech-02-turbo", "female-shaonv", "你好");
+        assertThat(JsonUtil.toJson(params)).doesNotContain("emotion");
+        params.getVoiceSetting().setEmotion("sad");
+        assertThat(JsonUtil.toJson(params)).contains("\"emotion\":\"sad\"");
     }
 
     @SuppressWarnings("unchecked")

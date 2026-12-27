@@ -77,7 +77,7 @@ public abstract class Synthesizer {
     }
 
     /** 用角色音色说一句，失败时抛错或返回空流由基类切换兜底；首帧文本与表情由基类挂上 */
-    protected abstract Flux<Speech> roleSentence(String text);
+    protected abstract Flux<Speech> roleSentence(String text, String mood);
 
     /** 选音色延迟到播放器订阅时执行，以便感知前一句刚触发的兜底切换 */
     protected Flux<Speech> sentence(String text, String mood, SynthesisRound round) {
@@ -90,7 +90,7 @@ public abstract class Synthesizer {
     private Flux<Speech> roleThenFallback(String text, String mood, SynthesisRound round) {
         AtomicBoolean emitted = new AtomicBoolean();
         AtomicBoolean cancelled = new AtomicBoolean();
-        Flux<Speech> role = roleSentence(text)
+        Flux<Speech> role = roleSentence(text, mood)
                 .doOnNext(speech -> {
                     if (emitted.compareAndSet(false, true)) {
                         speech.withText(text).withMood(mood);
@@ -118,7 +118,7 @@ public abstract class Synthesizer {
     /** 切到弹性线程池执行阻塞式兜底合成，避免堵死上游回调 */
     private Flux<Speech> fallback(String text, String mood) {
         return Flux.defer(() -> {
-            List<Speech> speech = fallbackSpeech(text);
+            List<Speech> speech = fallbackSpeech(text, mood);
             if (speech.isEmpty()) {
                 log.error("这句话没能说出来 - SessionId: {}", chatSession.getSessionId());
                 return Flux.<Speech>empty();
@@ -128,12 +128,12 @@ public abstract class Synthesizer {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    private List<Speech> fallbackSpeech(String text) {
+    private List<Speech> fallbackSpeech(String text, String mood) {
         if (fallbackTts == null || !StringUtils.hasText(text)) {
             return List.of();
         }
         try {
-            Path audioPath = fallbackTts.textToSpeech(text);
+            Path audioPath = fallbackTts.textToSpeech(text, mood);
             List<byte[]> chunks = AudioUtils.readAsPcmChunks(audioPath.toString());
             List<Speech> speech = new ArrayList<>(chunks.size());
             for (byte[] chunk : chunks) {

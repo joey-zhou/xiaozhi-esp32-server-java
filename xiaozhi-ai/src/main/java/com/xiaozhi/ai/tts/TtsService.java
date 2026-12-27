@@ -64,5 +64,19 @@ public interface TtsService {
    */
   Path textToSpeech(String text) throws Exception;
 
+  /**
+   * 带情绪合成一句话；mood 是 {@link SpeechText} 从这句里解析出的情绪词，可为 null。
+   * 不支持按句带情感的厂商照常合成
+   */
+  default Path textToSpeech(String text, String mood) throws Exception {
+    return textToSpeech(text);
+  }
+
+  /**
+   * 这句话的情绪换成本厂商的情感参数；不支持按句带情感、或这种情绪不必特意指定时返回 null
+   */
+  default String emotionFor(String mood) {
+    return null;
+  }
 
 }

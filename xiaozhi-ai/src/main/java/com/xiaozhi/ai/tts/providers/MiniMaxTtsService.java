@@ -1,5 +1,6 @@
 package com.xiaozhi.ai.tts.providers;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
@@ -23,10 +24,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HexFormat;
+import java.util.Map;
 
 
 @Slf4j
 public class MiniMaxTtsService implements TtsService {
+
+    /** SpeechText 的情绪词到 MiniMax 情感的对应，只列需要特意指定的几种 */
+    private static final Map<String, String> EMOTIONS = Map.ofEntries(
+            Map.entry("happy", "happy"), Map.entry("laughing", "happy"), Map.entry("funny", "happy"),
+            Map.entry("loving", "happy"), Map.entry("winking", "happy"), Map.entry("kissy", "happy"),
+            Map.entry("confident", "happy"), Map.entry("cool", "happy"), Map.entry("delicious", "happy"),
+            Map.entry("sad", "sad"), Map.entry("crying", "sad"),
+            Map.entry("angry", "angry"),
+            Map.entry("surprised", "surprised"),
+            Map.entry("shocked", "fearful"));
 
     private static final String PROVIDER_NAME = "minimax";
 
@@ -74,16 +86,28 @@ public class MiniMaxTtsService implements TtsService {
 
     @Override
     public Path textToSpeech(String text) throws Exception {
+        return textToSpeech(text, null);
+    }
+
+    @Override
+    public Path textToSpeech(String text, String mood) throws Exception {
         return TtsRetryPolicy.synthesizeFile(() -> {
             Path output = Paths.get(outputPath, getAudioFileName());
-            sendRequest(text, output.toString());
+            sendRequest(text, emotionFor(mood), output.toString());
             return output;
         });
     }
 
-    private void sendRequest(String text, String filepath) {
+    /** 情绪词换成 MiniMax 的 voice_setting.emotion；平静、思考一类不传，由模型自己匹配 */
+    @Override
+    public String emotionFor(String mood) {
+        return mood == null ? null : EMOTIONS.get(mood);
+    }
+
+    private void sendRequest(String text, String emotion, String filepath) {
         // 创建请求参数
         var params = new Text2AudioParams(model, getVoiceName(), text);
+        params.voiceSetting.setEmotion(emotion);
 
         // 设置语速（MiniMax范围 [0.5, 2]，与我们的范围一致，直接使用）
         params.voiceSetting.setSpeed(getSpeed());
@@ -146,7 +170,9 @@ public class MiniMaxTtsService implements TtsService {
             private double speed = 1;
             private double vol = 1;
             private int pitch = 0;
-            //private String emotion = "happy";
+            /** 不传时模型自己匹配情感 */
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            private String emotion;
         }
 
         @Data

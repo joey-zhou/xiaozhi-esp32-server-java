@@ -299,7 +299,7 @@ class PersonaLifecycleTest {
             this.silentPlayer = p;
         }
 
-        @Override protected Flux<Speech> roleSentence(String text) { return Flux.empty(); }
+        @Override protected Flux<Speech> roleSentence(String text, String mood) { return Flux.empty(); }
         @Override public void synthesize(Flux<String> flux, ReplyTag tag) { flux.subscribe(texts::add, e -> finished.countDown(), finished::countDown); }
         @Override public void synthesize(String text) { texts.add(text); }
         @Override public void cancel() {}

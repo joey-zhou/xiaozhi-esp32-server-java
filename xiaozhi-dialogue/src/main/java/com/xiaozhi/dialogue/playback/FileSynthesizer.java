@@ -21,10 +21,10 @@ public class FileSynthesizer extends Synthesizer {
 
     /** 整句合成成文件再分块读出；合成是阻塞的，放到弹性线程上。本地合成排队满了也按失败处理，由基类换兜底音色 */
     @Override
-    protected Flux<Speech> roleSentence(String text) {
+    protected Flux<Speech> roleSentence(String text, String mood) {
         return Flux.defer(() -> {
             try {
-                Path audioPath = ttsService.textToSpeech(text);
+                Path audioPath = ttsService.textToSpeech(text, mood);
                 List<byte[]> chunks = AudioUtils.readAsPcmChunks(audioPath.toString());
                 return Flux.fromIterable(chunks).map(Speech::new);
             } catch (Exception e) {

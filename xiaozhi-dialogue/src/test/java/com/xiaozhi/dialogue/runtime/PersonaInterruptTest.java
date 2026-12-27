@@ -465,7 +465,7 @@ class PersonaInterruptTest {
     static class FakeSynthesizer extends Synthesizer {
 
         @Override
-        protected Flux<Speech> roleSentence(String text) {
+        protected Flux<Speech> roleSentence(String text, String mood) {
             return Flux.empty();
         }
         private volatile Disposable disposable;

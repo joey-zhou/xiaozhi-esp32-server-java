@@ -334,7 +334,7 @@ class DialogueAndLifecycleProtocolTest {
         }
 
         @Override
-        protected Flux<Speech> roleSentence(String text) {
+        protected Flux<Speech> roleSentence(String text, String mood) {
             return Flux.empty();
         }
 
