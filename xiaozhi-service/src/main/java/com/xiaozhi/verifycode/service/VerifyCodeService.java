@@ -1,5 +1,6 @@
 package com.xiaozhi.verifycode.service;
 
+import com.xiaozhi.common.exception.OperationFailedException;
 import com.xiaozhi.common.model.bo.VerifyCodeBO;
 
 /**
@@ -27,10 +28,11 @@ public interface VerifyCodeService {
     /**
      * 给账号（邮箱或手机号）发一条新的 6 位验证码并落库，返回明文由调用方投递。
      * <p>
-     * 写入前先删掉该账号所有旧码并清零失败计数，同一账号任一时刻只有一条有效码。
+     * 写入前先删掉该账号所有旧码并清零失败计数，同一账号并发发码时按账号排队，任一时刻只有一条有效码。
      *
      * @throws IllegalArgumentException 账号为空
-     * @throws IllegalStateException    落库失败
+     * @throws IllegalStateException    同一账号的上一次发码还没完成
+     * @throws OperationFailedException 落库失败
      */
     String generateForAccount(String account);
 

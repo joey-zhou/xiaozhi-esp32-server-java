@@ -3,6 +3,7 @@ package com.xiaozhi.verifycode.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.xiaozhi.common.AfterCommit;
+import com.xiaozhi.common.DistributedLocks;
 import com.xiaozhi.common.WindowCounterRegistry;
 import com.xiaozhi.common.exception.OperationFailedException;
 import com.xiaozhi.common.model.bo.VerifyCodeBO;
@@ -39,6 +40,11 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
 
     private static final String ATTEMPT_KEY_PREFIX = "xiaozhi:captcha:attempt:";
 
+    /** 同一账号并发发码时排队，先删后插才能保证只留一条有效码 */
+    private static final String ISSUE_LOCK_PREFIX = "verify-code:";
+
+    private static final Duration ISSUE_LOCK_WAIT = Duration.ofSeconds(3);
+
     @Resource
     private VerifyCodeMapper verifyCodeMapper;
 
@@ -53,6 +59,9 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
 
     @Resource
     private StorageServiceFactory storageServiceFactory;
+
+    @Resource
+    private DistributedLocks distributedLocks;
 
     @Override
     public VerifyCodeBO findValid(String code, String deviceId, String sessionId) {
@@ -157,6 +166,12 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
         if (!StringUtils.hasText(account)) {
             throw new IllegalArgumentException("账号不能为空");
         }
+        return distributedLocks.callWithin(ISSUE_LOCK_PREFIX + account, ISSUE_LOCK_WAIT, () -> issue(account), () -> {
+            throw new IllegalStateException("验证码正在发送，请稍后再试");
+        });
+    }
+
+    private String issue(String account) {
         deleteByAccount(account);
         resetAttempts(account);
 
