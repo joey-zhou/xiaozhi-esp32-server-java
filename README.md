@@ -9,6 +9,7 @@
   <a href="https://github.com/joey-zhou/xiaozhi-esp32-server-java/issues">反馈问题</a>
   · <a href="#deployment">部署文档</a>
   · <a href="https://github.com/joey-zhou/xiaozhi-esp32-server-java/blob/main/CHANGELOG.md">更新日志</a>
+  · <a href="https://docs.xiaozhi.me/zh/">硬件与固件文档</a>
 </p>
 
 <p align="center">
