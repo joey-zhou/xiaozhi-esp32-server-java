@@ -9,11 +9,13 @@ import com.xiaozhi.common.exception.UnauthorizedException;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.bo.ConversationBO;
 import com.xiaozhi.common.model.bo.SummaryBO;
+import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.message.convert.MessageConvert;
 import com.xiaozhi.message.dal.mysql.dataobject.ConversationDO;
 import com.xiaozhi.message.dal.mysql.mapper.ConversationMapper;
 import com.xiaozhi.message.service.ConversationService;
 import com.xiaozhi.message.service.MessageService;
+import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.summary.service.SummaryService;
 import com.xiaozhi.utils.DateUtils;
 import org.springframework.dao.DuplicateKeyException;
@@ -39,13 +41,18 @@ public class ConversationServiceImpl implements ConversationService {
     private final MessageConvert messageConvert;
     private final MessageService messageService;
     private final SummaryService summaryService;
+    private final DeviceService deviceService;
+    private final RoleService roleService;
 
     public ConversationServiceImpl(ConversationMapper conversationMapper, MessageConvert messageConvert,
-                                   MessageService messageService, SummaryService summaryService) {
+                                   MessageService messageService, SummaryService summaryService,
+                                   DeviceService deviceService, RoleService roleService) {
         this.conversationMapper = conversationMapper;
         this.messageConvert = messageConvert;
         this.messageService = messageService;
         this.summaryService = summaryService;
+        this.deviceService = deviceService;
+        this.roleService = roleService;
     }
 
     @Override
@@ -100,8 +107,14 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     public void saveSummary(SummaryBO summary) {
-        if (summary.getSessionId() != null && get(summary.getSessionId()) == null) {
-            log.info("会话已删除，丢弃其摘要: sessionId={}", summary.getSessionId());
+        if (summary.getSessionId() != null) {
+            if (get(summary.getSessionId()) == null) {
+                log.info("会话已删除，丢弃其摘要: sessionId={}", summary.getSessionId());
+                return;
+            }
+        } else if (deviceService.getBO(summary.getDeviceId()) == null || roleService.getBO(summary.getRoleId()) == null) {
+            // 压缩线程调模型的这几秒里设备或角色可能已被删掉，删除时清过的摘要不能再写回来
+            log.info("设备或角色已删除，丢弃其摘要: deviceId={}, roleId={}", summary.getDeviceId(), summary.getRoleId());
             return;
         }
         summaryService.save(summary);

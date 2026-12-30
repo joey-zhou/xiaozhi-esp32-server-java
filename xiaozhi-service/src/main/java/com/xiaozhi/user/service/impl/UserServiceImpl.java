@@ -177,15 +177,19 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        userConvert.updateDO(user, existing);
-        if (userMapper.updateById(existing) <= 0) {
+        // 只写本次带了值的列：把读到的整行写回去，会盖掉这期间别处做的禁用、改密与登录记录
+        UserDO changes = new UserDO();
+        userConvert.updateDO(user, changes);
+        changes.setUserId(user.getUserId());
+        if (userMapper.updateById(changes) <= 0) {
             throw new OperationFailedException("更新用户失败");
         }
         // 不用 @CacheEvict：缓存是事务感知的，注解那次淘汰要等提交后才生效，
         // 同一个事务里写完紧接着 getBO 会读到旧值，接口返回给前端的就是改动前的资料
         CacheHelper.evictNow(cacheManager.getCache(CacheNames.USER), UserCacheKeys.of(user.getUserId()));
-        // existing 是「库里那行 + 本次改动」，updateTime 也已由自动填充写回，
-        // 直接转成 BO 返回，调用方拿完整资料不必再查一次用户表
+        // 出参是「库里那行 + 本次改动」，updateTime 取自动填充刚写的值，调用方拿完整资料不必再查一次用户表
+        userConvert.updateDO(user, existing);
+        existing.setUpdateTime(changes.getUpdateTime());
         return userConvert.toBO(existing);
     }
 

@@ -29,7 +29,9 @@ public interface ConversationService {
     /** 刷新最后对话时间 */
     void touch(String sessionId);
 
-    /** 存摘要；挂在已删除会话上的丢弃，不留列表里看不到、也删不掉的摘要 */
+    /**
+     * 存摘要；网页摘要挂的会话已删、设备摘要的设备或角色已删时丢弃，不留列表里看不到、也删不掉的摘要
+     */
     void saveSummary(SummaryBO summary);
 
     /** 归属按 {@link #checkAccess} 判定 */

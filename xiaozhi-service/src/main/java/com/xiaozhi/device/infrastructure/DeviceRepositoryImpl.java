@@ -59,18 +59,19 @@ public class DeviceRepositoryImpl implements DeviceRepository {
     @Transactional
     public void save(Device device) {
         DeviceDO dataObject = deviceConverter.toDataObject(device);
-        // 设备注册一台只发生一次，之后的上下线上报、改角色、同步都走这里，更新才是常态，
+        // 设备注册一台只发生一次，之后的改角色、改工具列表、同步都走这里，更新才是常态，
         // 所以先更新：命中就一次写完，匹配不到行才说明是新设备。
         // 反过来先插入的话，每次更新都要先撞一次主键冲突，多一次往返，
         // 且失败的 insert 会先拿到该行共享锁、紧接着的 update 再升级成排他锁，并发同一设备时容易死锁。
-        if (deviceMapper.updateById(dataObject) == 0) {
+        if (deviceMapper.updateById(withoutHotColumns(dataObject)) == 0) {
+            dataObject.setState(device.getState());
             try {
                 deviceMapper.insert(dataObject);
             } catch (DuplicateKeyException e) {
                 // 并发首次注册，另一条已经插进去了。insert 的自动填充刚把 createTime 写成本次时间，
                 // 清空后 updateById 才会按 NOT_NULL 策略跳过该列，不覆盖设备原有的创建时间
                 dataObject.setCreateTime(null);
-                deviceMapper.updateById(dataObject);
+                deviceMapper.updateById(withoutHotColumns(dataObject));
             }
         }
         // 自动填充把本次写入的时间戳塞回了 DO，回填给聚合根，写接口出参不用再查一遍设备表
@@ -113,6 +114,15 @@ public class DeviceRepositoryImpl implements DeviceRepository {
                 .set(DeviceDO::getState, state));
         deviceIds.forEach(this::evictCache);
         return updated;
+    }
+
+    /**
+     * 在线状态只经 {@link #updateState}、{@link #batchUpdateState} 单列改写，
+     * 聚合根里是读出时的旧值，更新时置空让 updateById 按 NOT_NULL 策略跳过，免得把期间的上下线状态盖回去
+     */
+    private static DeviceDO withoutHotColumns(DeviceDO dataObject) {
+        dataObject.setState(null);
+        return dataObject;
     }
 
     private void evictCache(String deviceId) {

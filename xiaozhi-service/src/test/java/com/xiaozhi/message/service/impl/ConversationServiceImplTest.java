@@ -7,10 +7,14 @@ import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.common.exception.UnauthorizedException;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.bo.ConversationBO;
+import com.xiaozhi.common.model.bo.DeviceBO;
+import com.xiaozhi.common.model.bo.RoleBO;
+import com.xiaozhi.device.service.DeviceService;
 import com.xiaozhi.message.convert.MessageConvertImpl;
 import com.xiaozhi.message.dal.mysql.dataobject.ConversationDO;
 import com.xiaozhi.message.dal.mysql.mapper.ConversationMapper;
 import com.xiaozhi.message.service.MessageService;
+import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.summary.service.SummaryService;
 import com.xiaozhi.support.MybatisPlusTestHelper;
 import org.junit.jupiter.api.BeforeAll;
@@ -55,11 +59,18 @@ class ConversationServiceImplTest {
     @Mock
     private SummaryService summaryService;
 
+    @Mock
+    private DeviceService deviceService;
+
+    @Mock
+    private RoleService roleService;
+
     private ConversationServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ConversationServiceImpl(conversationMapper, new MessageConvertImpl(), messageService, summaryService);
+        service = new ConversationServiceImpl(conversationMapper, new MessageConvertImpl(), messageService, summaryService,
+            deviceService, roleService);
     }
 
     private static ConversationDO conversation(String sessionId) {
@@ -197,14 +208,34 @@ class ConversationServiceImplTest {
         verify(summaryService).save(summary);
     }
 
-    /** 设备端摘要不挂会话，不查会话表 */
+    /** 设备端摘要不挂会话，不查会话表，只确认设备和角色都还在 */
     @Test
     void deviceSummaryIsSavedWithoutConsultingTheConversationTable() {
+        when(deviceService.getBO("device-1")).thenReturn(new DeviceBO());
+        when(roleService.getBO(1)).thenReturn(new RoleBO());
         SummaryBO summary = new SummaryBO().setDeviceId("device-1").setRoleId(1).setSummary("摘要");
 
         service.saveSummary(summary);
 
         verify(summaryService).save(summary);
         verifyNoInteractions(conversationMapper);
+    }
+
+    /** 删设备时摘要已经按设备清过，压缩线程晚到的这一份不能再写回来 */
+    @Test
+    void summaryOfADeletedDeviceIsDropped() {
+        service.saveSummary(new SummaryBO().setDeviceId("device-1").setRoleId(1).setSummary("摘要"));
+
+        verify(summaryService, never()).save(any());
+    }
+
+    /** 删角色时摘要按角色清过，同理 */
+    @Test
+    void summaryOfADeletedRoleIsDropped() {
+        when(deviceService.getBO("device-1")).thenReturn(new DeviceBO());
+
+        service.saveSummary(new SummaryBO().setDeviceId("device-1").setRoleId(1).setSummary("摘要"));
+
+        verify(summaryService, never()).save(any());
     }
 }

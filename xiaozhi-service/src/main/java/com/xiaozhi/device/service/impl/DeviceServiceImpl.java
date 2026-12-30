@@ -177,6 +177,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
+    @Transactional
     public void updateMcpList(String deviceId, String mcpList) {
         deviceRepository.findById(deviceId).ifPresent(device -> {
             device.updateMcpList(mcpList);
@@ -185,6 +186,7 @@ public class DeviceServiceImpl implements DeviceService {
     }
 
     @Override
+    @Transactional
     public void bindRole(String deviceId, Integer roleId) {
         deviceRepository.findById(deviceId).ifPresent(device -> {
             device.bindRole(roleId);

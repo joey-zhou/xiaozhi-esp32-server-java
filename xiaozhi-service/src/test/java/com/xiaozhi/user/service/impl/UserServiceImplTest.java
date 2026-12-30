@@ -16,12 +16,14 @@ import com.xiaozhi.user.service.UserService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.CacheManager;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.Mockito.mock;
@@ -137,27 +139,44 @@ class UserServiceImplTest {
     }
 
     @Test
-    void updateReturnsThePersistedRowSoCallersNeedNoSecondQuery() {
+    void updateWritesOnlyTheColumnsItCarriesAndReturnsThePersistedRow() {
+        ReflectionTestUtils.setField(userService, "userConvert", Mappers.getMapper(UserConvert.class));
         UserBO patch = new UserBO();
         patch.setUserId(7);
         patch.setName("新名字");
 
         UserDO stored = new UserDO();
         stored.setUserId(7);
-        UserBO persisted = new UserBO();
-        persisted.setUserId(7);
-        persisted.setName("新名字");
+        stored.setUsername("alice");
+        stored.setName("爱丽丝");
+        stored.setState(UserBO.STATE_ENABLED);
+        stored.setPassword("encrypted");
+        stored.setLoginIp("10.0.0.8");
+        LocalDateTime updatedAt = LocalDateTime.of(2026, 9, 27, 10, 0);
 
         when(userMapper.selectById(7)).thenReturn(stored);
-        when(userMapper.updateById(stored)).thenReturn(1);
-        when(userConvert.toBO(stored)).thenReturn(persisted);
+        ArgumentCaptor<UserDO> written = ArgumentCaptor.forClass(UserDO.class);
+        when(userMapper.updateById(written.capture())).thenAnswer(invocation -> {
+            invocation.getArgument(0, UserDO.class).setUpdateTime(updatedAt);
+            return 1;
+        });
 
         UserBO result = userService.update(patch);
 
+        // 读到的那行可能已过时，除了本次改的列一个都不能写回去：期间的禁用、改密、登录记录会被盖掉
+        UserDO changes = written.getValue();
+        assertThat(changes.getUserId()).isEqualTo(7);
+        assertThat(changes.getName()).isEqualTo("新名字");
+        assertThat(changes.getState()).isNull();
+        assertThat(changes.getPassword()).isNull();
+        assertThat(changes.getLoginIp()).isNull();
+        assertThat(changes.getUsername()).isNull();
         // 出参就是「库里那行 + 本次改动」，调用方不必写完再查一遍
-        assertThat(result).isSameAs(persisted);
+        assertThat(result.getName()).isEqualTo("新名字");
+        assertThat(result.getUsername()).isEqualTo("alice");
+        assertThat(result.getState()).isEqualTo(UserBO.STATE_ENABLED);
+        assertThat(result.getUpdateTime()).isEqualTo(updatedAt);
         verify(userMapper).selectById(7);
-        verify(userConvert).updateDO(patch, stored);
     }
 
     @Test

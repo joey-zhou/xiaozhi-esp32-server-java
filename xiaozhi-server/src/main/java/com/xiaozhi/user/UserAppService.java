@@ -170,19 +170,19 @@ public class UserAppService {
         if (existing == null) {
             throw new ResourceNotFoundException("无此用户，更新失败");
         }
-        // updateBO 忽略 password，改密码前拿到的仍是库里那份密文
-        String storedPassword = existing.getPassword();
-        userConvert.updateBO(req, existing);
+        // 只带本次改的字段：读到的资料可能已过时，整份交回去会把期间的禁用、改密盖掉
+        UserBO changes = new UserBO();
+        userConvert.updateBO(req, changes);
         if (StringUtils.hasText(req.getPassword())) {
             // 改密码必须先证明知道原密码：登录态被短暂窃取时，这是账号被接管前的最后一道关
             if (!StringUtils.hasText(req.getOldPassword())
-                    || !authenticationService.isPasswordValid(req.getOldPassword(), storedPassword)) {
+                    || !authenticationService.isPasswordValid(req.getOldPassword(), existing.getPassword())) {
                 throw new UserPasswordNotMatchException("原密码不正确");
             }
-            existing.setPassword(authenticationService.encryptPassword(req.getPassword()));
+            changes.setPassword(authenticationService.encryptPassword(req.getPassword()));
         }
-        existing.setUserId(userId);
-        return userConvert.toResp(userService.update(existing));
+        changes.setUserId(userId);
+        return userConvert.toResp(userService.update(changes));
     }
 
     // ==================== 密码重置 ====================

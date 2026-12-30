@@ -236,20 +236,53 @@ class UserAppServiceTest {
         stored.setName("爱丽丝");
         stored.setEmail("alice@example.com");
         stored.setTel("13800000000");
+        stored.setLoginIp("10.0.0.8");
         when(userService.getBO(7)).thenReturn(stored);
         when(userService.update(any(UserBO.class))).thenAnswer(inv -> {
-            UserBO u = inv.getArgument(0);
-            u.setUpdateTime(UPDATED_AT);
-            return u;
+            UserBO changes = inv.getArgument(0);
+            UserBO persisted = user(7);
+            persisted.setName(changes.getName() != null ? changes.getName() : stored.getName());
+            persisted.setEmail(stored.getEmail());
+            persisted.setState(changes.getState() != null ? changes.getState() : stored.getState());
+            persisted.setUpdateTime(UPDATED_AT);
+            return persisted;
         });
 
+        // 读到的资料可能是缓存里的旧快照，只带本次改的字段交给 userService.update，避免盖掉期间的禁用、改密与登录记录
         UserUpdateReq patch = new UserUpdateReq();
         patch.setName("新名字");
         UserResp updated = service.update(7, patch);
+        ArgumentCaptor<UserBO> changes = ArgumentCaptor.forClass(UserBO.class);
+        verify(userService).update(changes.capture());
+        assertThat(changes.getValue().getUserId()).isEqualTo(7);
+        assertThat(changes.getValue().getName()).isEqualTo("新名字");
+        assertThat(changes.getValue().getState()).isNull();
+        assertThat(changes.getValue().getPassword()).isNull();
+        assertThat(changes.getValue().getLoginIp()).isNull();
+        assertThat(changes.getValue().getUsername()).isNull();
         assertThat(updated.getName()).isEqualTo("新名字");
         assertThat(updated.getEmail()).isEqualTo("alice@example.com");
         assertThat(updated.getUpdateTime()).isEqualTo(UPDATED_AT);
         verify(userService, times(1)).getBO(7);
+
+        // 改密核对库里原密码并仅下发新密文，原密码错误直接拒绝
+        when(authenticationService.isPasswordValid("old-secret", "hash")).thenReturn(true);
+        when(authenticationService.encryptPassword("new-secret")).thenReturn("new-cipher");
+        UserUpdateReq pwdReq = new UserUpdateReq();
+        pwdReq.setOldPassword("old-secret");
+        pwdReq.setPassword("new-secret");
+        service.update(7, pwdReq);
+        verify(userService, times(2)).update(changes.capture());
+        assertThat(changes.getValue().getPassword()).isEqualTo("new-cipher");
+        assertThat(changes.getValue().getName()).isNull();
+
+        when(authenticationService.isPasswordValid("guess", "hash")).thenReturn(false);
+        UserUpdateReq wrongPwd = new UserUpdateReq();
+        wrongPwd.setOldPassword("guess");
+        wrongPwd.setPassword("new-secret");
+        assertThatThrownBy(() -> service.update(7, wrongPwd))
+            .isInstanceOf(UserPasswordNotMatchException.class);
+        verify(userService, times(2)).update(any());
 
         UserResp disabled = service.updateState(7, UserBO.STATE_DISABLED);
         assertThat(disabled.getState()).isEqualTo(UserBO.STATE_DISABLED);
