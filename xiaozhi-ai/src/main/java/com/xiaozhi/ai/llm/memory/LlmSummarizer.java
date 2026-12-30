@@ -53,9 +53,9 @@ class LlmSummarizer implements Summarizer {
                 .setDeviceId(ownerId)
                 .setRoleId(roleId)
                 .setSessionId(sessionId)
-                .setLastMessageTimestamp(MessageTimeMetadata.getTimeMillis(batch.getLast()))
+                .setLastMessageTimestamp(DateUtils.toDateTime(MessageTimeMetadata.getTimeMillis(batch.getLast())))
                 .setSummary(result)
-                .setCreateTime(DateUtils.instant()));
+                .setCreateTime(DateUtils.now()));
         return result;
     }
 }

@@ -4,6 +4,7 @@ import com.xiaozhi.ai.llm.factory.ChatModelFactory;
 import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.common.model.bo.SummaryBO;
+import com.xiaozhi.utils.DateUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
@@ -108,7 +109,7 @@ public class DefaultConversationFactory implements ConversationFactory {
                     ? chatMemory.findBySession(sessionId, maxMessages)
                     : chatMemory.find(ownerId, roleId, maxMessages);
         }
-        Instant since = last.getLastMessageTimestamp();
+        Instant since = DateUtils.toInstant(last.getLastMessageTimestamp());
         return sessionScoped
                 ? chatMemory.findBySession(sessionId, since)
                 : chatMemory.find(ownerId, roleId, since);

@@ -144,6 +144,7 @@ export interface RoleSubmitData {
   voiceName?: string
   ttsPitch?: number
   ttsSpeed?: number
+  /** 只有修改带，新建的角色一律启用 */
   state?: '0' | '1'
   ttsId?: number
   modelId?: number

@@ -9,6 +9,7 @@ import com.xiaozhi.summary.dal.mysql.dataobject.SummaryDO;
 import com.xiaozhi.summary.dal.mysql.mapper.SummaryMapper;
 import com.xiaozhi.summary.model.SummaryProjection;
 import com.xiaozhi.support.MybatisPlusTestHelper;
+import com.xiaozhi.utils.DateUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -56,7 +56,7 @@ class SummaryServiceImplTest {
     @InjectMocks
     private SummaryServiceImpl summaryService;
 
-    // 分页由 XML 的 JOIN 出结果集（含设备名、角色名），时间列必须经转换器按应用时区换成时刻：
+    // 分页由 XML 的 JOIN 出结果集（含设备名、角色名），时间列按墙上时间读成 LocalDateTime 再经转换器出 BO：
     // 让驱动直接读成 Instant 会按连接串里的时区换算，应用不在那个时区时列表里的 id 整体偏移，删除按 id 反查就对不上
     @Test
     void pagePassesScopeThroughAndConvertsRowsThroughTheConverter() {
@@ -93,7 +93,7 @@ class SummaryServiceImplTest {
         SummaryBO summary = new SummaryBO();
         summary.setDeviceId("device-1");
         summary.setRoleId(1);
-        summary.setLastMessageTimestamp(Instant.now());
+        summary.setLastMessageTimestamp(DateUtils.now());
         SummaryDO summaryDO = new SummaryDO();
 
         when(summaryConvert.toDO(summary)).thenReturn(summaryDO);
@@ -113,7 +113,7 @@ class SummaryServiceImplTest {
         SummaryBO summary = new SummaryBO();
         summary.setDeviceId("device-1");
         summary.setRoleId(1);
-        summary.setLastMessageTimestamp(Instant.now());
+        summary.setLastMessageTimestamp(DateUtils.now());
         when(summaryConvert.toDO(summary)).thenReturn(new SummaryDO());
         when(summaryMapper.insert(any(SummaryDO.class))).thenThrow(new DuplicateKeyException("dup"));
 

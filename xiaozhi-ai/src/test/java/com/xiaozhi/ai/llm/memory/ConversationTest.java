@@ -6,7 +6,10 @@ import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.MessageMetadataBO;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.common.model.bo.SummaryBO;
+import com.xiaozhi.summary.convert.SummaryConvert;
+import com.xiaozhi.utils.DateUtils;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -23,8 +26,10 @@ import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.template.st.StTemplateRenderer;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -301,8 +306,9 @@ class ConversationTest {
         ReflectionTestUtils.setField(factory, "defaultContextLength", 32768);
         ReflectionTestUtils.setField(factory, "promptOverhead", 4000);
 
-        Instant until = Instant.now().minusSeconds(60);
-        when(memory.findLastSummaryBySession("s1")).thenReturn(new SummaryBO().setSummary("聊篮球").setLastMessageTimestamp(until));
+        Instant until = Instant.parse("2026-09-14T08:00:00Z");
+        when(memory.findLastSummaryBySession("s1"))
+                .thenReturn(new SummaryBO().setSummary("聊篮球").setLastMessageTimestamp(DateUtils.toDateTime(until)));
         when(memory.findBySession("s1", until)).thenReturn(List.of(new UserMessage("继续"), new AssistantMessage("好")));
         Conversation webConv = factory.initSessionConversation("web:9", 9, role, "s1");
         assertThat(webConv.rawMessages()).extracting(Message::getText).containsExactly("继续", "好");
@@ -330,11 +336,53 @@ class ConversationTest {
         ArgumentCaptor<SummaryBO> saved = ArgumentCaptor.forClass(SummaryBO.class);
         verify(memory).save(saved.capture());
         assertThat(saved.getValue().getSessionId()).isEqualTo("s1");
-        assertThat(saved.getValue().getLastMessageTimestamp()).isEqualTo(lastAt);
+        assertThat(saved.getValue().getLastMessageTimestamp()).isEqualTo(DateUtils.toDateTime(lastAt));
 
         assertThatThrownBy(() -> llmSummarizer.summarize(null, List.of(new UserMessage("空"), new AssistantMessage("回"))))
                 .isInstanceOf(IllegalStateException.class);
         verify(memory, times(1)).save(any(SummaryBO.class));
+    }
+
+    /** 非东八区下 LlmSummarizer 写出的墙上时间经 SummaryConvert 往返后，续接工厂还原出的时刻与原消息一致 */
+    @Test
+    void summaryTimestampSurvivesRoundTripInNonShanghaiTimezone() {
+        DateUtils.use(Clock.fixed(Instant.parse("2026-09-21T05:35:00Z"), ZoneId.of("America/Los_Angeles")));
+        try {
+            ChatMemory memory = mock(ChatMemory.class);
+            ChatModelFactory modelFactory = mock(ChatModelFactory.class);
+            ChatModel model = mock(ChatModel.class);
+            SummaryConvert summaryConvert = Mappers.getMapper(SummaryConvert.class);
+
+            Instant summarizedUntil = Instant.parse("2026-09-21T05:32:39.564Z");
+            when(model.call(any(Prompt.class)))
+                    .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("聊了篮球")))));
+            AssistantMessage last = at(new AssistantMessage("篮球很好玩"), summarizedUntil);
+            PromptTemplate tpl = new PromptTemplate("摘要");
+            new LlmSummarizer(model, tpl, tpl, memory, "device-1", 1, null)
+                    .summarize(null, List.of(new UserMessage("我喜欢篮球"), last));
+
+            ArgumentCaptor<SummaryBO> saved = ArgumentCaptor.forClass(SummaryBO.class);
+            verify(memory).save(saved.capture());
+            SummaryBO stored = summaryConvert.toBO(summaryConvert.toDO(saved.getValue()));
+            assertThat(summaryConvert.toResp(stored).getId())
+                    .isEqualTo(Instant.parse("2026-09-21T05:35:00Z").toEpochMilli());
+            when(memory.findLastSummary("device-1", 1)).thenReturn(stored);
+
+            RoleBO role = new RoleBO();
+            role.setRoleId(1);
+            when(modelFactory.getChatModel(role)).thenReturn(model);
+            DefaultConversationFactory factory = new DefaultConversationFactory(memory, modelFactory);
+            ReflectionTestUtils.setField(factory, "maxMessages", 16);
+            ReflectionTestUtils.setField(factory, "keepMessages", 8);
+            ReflectionTestUtils.setField(factory, "contextBudgetRatio", 0.7);
+            ReflectionTestUtils.setField(factory, "defaultContextLength", 32768);
+            ReflectionTestUtils.setField(factory, "promptOverhead", 4000);
+            factory.initConversation("device-1", 9, role, "session-1");
+
+            verify(memory).find("device-1", 1, summarizedUntil);
+        } finally {
+            DateUtils.reset();
+        }
     }
 
     private static AssistantMessage replyWithUsage(String text, int promptTokens) {
