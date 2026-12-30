@@ -1,16 +1,19 @@
 package com.xiaozhi.role.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xiaozhi.common.CacheHelper;
-import com.xiaozhi.common.config.CacheNames;
 import com.xiaozhi.common.exception.OperationFailedException;
 import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.role.convert.RoleConvert;
 import com.xiaozhi.role.dal.mysql.dataobject.RoleDO;
 import com.xiaozhi.role.dal.mysql.mapper.RoleMapper;
+import com.xiaozhi.role.domain.Role;
+import com.xiaozhi.role.domain.repository.RoleRepository;
+import com.xiaozhi.role.domain.vo.AudioConfig;
+import com.xiaozhi.role.domain.vo.LlmConfig;
+import com.xiaozhi.role.domain.vo.VoiceConfig;
 import com.xiaozhi.role.model.RoleProjection;
 import com.xiaozhi.support.MybatisPlusTestHelper;
 import org.junit.jupiter.api.BeforeAll;
@@ -20,18 +23,18 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,6 +53,9 @@ class RoleServiceImplTest {
 
     @Mock
     private RoleMapper roleMapper;
+
+    @Mock
+    private RoleRepository roleRepository;
 
     @Mock
     private RoleConvert roleConvert;
@@ -126,46 +132,33 @@ class RoleServiceImplTest {
     }
 
     @Test
-    void copyDefaultRoleCopiesSourceRoleForTargetUser() {
-        RoleDO sourceRole = newRoleDO(1);
-        RoleDO copiedRole = newRoleDO(22);
-        RoleDO existingDefault = newRoleDO(5);
-        Cache roleCache = mock(Cache.class);
+    void copyDefaultRoleSavesACopyForTargetUserThroughTheRepository() {
+        RoleDO sourceRow = newRoleDO(1);
+        Role source = new Role(1, 10, "avatar/seed.png", "小智", "你是小智", RoleBO.STATE_ENABLED, true, 90,
+            new LlmConfig(5, 0.5, 0.8), VoiceConfig.defaults(), AudioConfig.defaults(), null, null);
 
-        when(roleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(sourceRole);
-        when(roleMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(existingDefault));
-        when(roleConvert.copy(sourceRole)).thenReturn(copiedRole);
-        when(roleMapper.insert(copiedRole)).thenReturn(1);
-        when(cacheManager.getCache(CacheNames.ROLE)).thenReturn(roleCache);
+        when(roleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(sourceRow);
+        when(roleRepository.findById(1)).thenReturn(Optional.of(source));
+        doAnswer(invocation -> {
+            invocation.<Role>getArgument(0).assignId(22);
+            return null;
+        }).when(roleRepository).save(any(Role.class));
 
         Integer result = roleService.copyDefaultRole(10, 20);
 
         assertThat(result).isEqualTo(22);
-        assertThat(copiedRole.getUserId()).isEqualTo(20);
-        assertThat(copiedRole.getIsDefault()).isEqualTo("1");
-        verify(roleMapper).insert(copiedRole);
-        // 复制前必须先把目标用户原有的默认角色降级，避免出现两个默认角色
-        ArgumentCaptor<LambdaUpdateWrapper<RoleDO>> resetCaptor = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
-        verify(roleMapper).update(isNull(), resetCaptor.capture());
-        assertThat(resetCaptor.getValue().getSqlSet()).contains("isDefault=");
-        assertThat(resetCaptor.getValue().getTargetSql()).contains("roleId IN");
-        // 被降级角色的详情缓存要主动失效，不能等自然过期
-        verify(roleCache).evictIfPresent("5");
-        verify(roleCache).evict("5");
-    }
-
-    @Test
-    void copyDefaultRoleThrowsWhenInsertFails() {
-        RoleDO sourceRole = newRoleDO(1);
-        RoleDO copiedRole = newRoleDO(22);
-
-        when(roleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(sourceRole);
-        when(roleConvert.copy(sourceRole)).thenReturn(copiedRole);
-        when(roleMapper.insert(copiedRole)).thenReturn(0);
-
-        assertThatThrownBy(() -> roleService.copyDefaultRole(10, 20))
-            .isInstanceOf(OperationFailedException.class)
-            .hasMessage("复制默认角色失败");
+        ArgumentCaptor<Role> saved = ArgumentCaptor.forClass(Role.class);
+        verify(roleRepository).save(saved.capture());
+        Role copied = saved.getValue();
+        assertThat(copied.getUserId()).isEqualTo(20);
+        assertThat(copied.getRoleName()).isEqualTo("小智");
+        assertThat(copied.getRoleDesc()).isEqualTo("你是小智");
+        assertThat(copied.getLlmConfig().modelId()).isEqualTo(5);
+        assertThat(copied.getInactiveTimeoutSeconds()).isEqualTo(90);
+        // 设为默认交给仓储：目标用户原有的默认角色由仓储统一降级，这里不另写一份
+        assertThat(copied.isDefault()).isTrue();
+        verify(roleMapper, never()).insert(any(RoleDO.class));
+        verify(roleMapper, never()).update(any(), any());
     }
 
     @Test
@@ -179,12 +172,10 @@ class RoleServiceImplTest {
 
     @Test
     void copyDefaultRoleThrowsWhenInsertedRoleIdMissing() {
-        RoleDO sourceRole = newRoleDO(1);
-        RoleDO copiedRole = newRoleDO(null);
-
-        when(roleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(sourceRole);
-        when(roleConvert.copy(sourceRole)).thenReturn(copiedRole);
-        when(roleMapper.insert(copiedRole)).thenReturn(1);
+        Role source = new Role(1, 10, null, "小智", null, RoleBO.STATE_ENABLED, true, null,
+            null, null, null, null, null);
+        when(roleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(newRoleDO(1));
+        when(roleRepository.findById(1)).thenReturn(Optional.of(source));
 
         assertThatThrownBy(() -> roleService.copyDefaultRole(10, 20))
             .isInstanceOf(OperationFailedException.class)

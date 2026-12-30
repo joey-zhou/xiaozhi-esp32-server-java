@@ -12,6 +12,9 @@ import java.util.Objects;
  * AiConfig 聚合根 —— 表示一条 AI 模型配置（LLM / TTS / STT / VAD / Embedding 等）。
  * <p>
  * 不变式：同类默认全局只允许一条（按 configType + modelType 维度，不含 userId），由 ConfigRepository.save 维护。
+ * <p>
+ * 删除是软删：{@link #disable()} 把 state 置为停用并取消默认，再经 ConfigRepository.save 落库。
+ * 配置没有单独的「停用」操作，停用态就是已删，读路径默认只查启用的。
  */
 @Getter
 public class AiConfig {
@@ -90,7 +93,7 @@ public class AiConfig {
                 bo.getConfigName(), bo.getConfigDesc(), bo.getModelType(),
                 bo.getAppId(), bo.getApiKey(), bo.getApiSecret(),
                 bo.getAk(), bo.getSk(), bo.getApiUrl(),
-                bo.getEnableThinking(), bo.getContextLength(), bo.getImageInput(), "1".equals(bo.getIsDefault()));
+                bo.getEnableThinking(), bo.getContextLength(), bo.getImageInput(), ConfigBO.DEFAULT_YES.equals(bo.getIsDefault()));
     }
 
     /** 从持久层重建聚合根（Repository 专用，不产生任何信号）。 */
@@ -132,7 +135,7 @@ public class AiConfig {
         update(bo.getConfigName(), bo.getConfigDesc(), bo.getModelType(), bo.getProvider(),
                 bo.getAppId(), bo.getApiKey(), bo.getApiSecret(), bo.getAk(), bo.getSk(),
                 bo.getApiUrl(), bo.getEnableThinking(), bo.getContextLength(), bo.getImageInput(),
-                bo.getIsDefault() == null ? null : "1".equals(bo.getIsDefault()));
+                bo.getIsDefault() == null ? null : ConfigBO.DEFAULT_YES.equals(bo.getIsDefault()));
     }
 
     public void update(String configName, String configDesc, String modelType, String provider,
@@ -205,6 +208,11 @@ public class AiConfig {
         this.state     = ConfigBO.STATE_DISABLED;
         this.isDefault = false;
         signals.add(DomainSignal.DISABLED);
+    }
+
+    /** 已被删除（软删）的配置不能再改、再删 */
+    public boolean isDisabled() {
+        return ConfigBO.STATE_DISABLED.equals(state);
     }
 
     /** insert 后由 Repository 回填自增主键，不产生信号。 */

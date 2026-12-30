@@ -8,6 +8,9 @@ public class RoleBO {
     /** sys_role.state：启用；禁用的记录保留 */
     public static final String STATE_ENABLED = "1";
     public static final String STATE_DISABLED = "0";
+    /** sys_role.isDefault：每个用户至多一个默认角色 */
+    public static final String DEFAULT_YES = "1";
+    public static final String DEFAULT_NO = "0";
 
     /*
      * 角色参数的默认值只在这里定义：service 的值对象补默认、读路径补 NULL 列、对话侧兜底、

@@ -16,9 +16,6 @@ public class ConfigTestReq {
     @NotBlank(message = "配置名称不能为空")
     private String configName;
 
-    @Schema(description = "配置描述")
-    private String configDesc;
-
     @Schema(description = "配置类型", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "配置类型不能为空")
     private String configType;
@@ -51,12 +48,6 @@ public class ConfigTestReq {
 
     @Schema(description = "服务提供商的API地址")
     private String apiUrl;
-
-    @Schema(description = "状态(1启用 0禁用)")
-    private String state;
-
-    @Schema(description = "是否默认配置(1是 0否)")
-    private String isDefault;
 
     @Schema(description = "是否启用思考模式(模型支持时生效)")
     private Boolean enableThinking;

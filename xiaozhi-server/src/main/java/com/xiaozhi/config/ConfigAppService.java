@@ -56,17 +56,14 @@ public class ConfigAppService {
     @Transactional
     public ConfigResp create(ConfigCreateReq req, Integer userId, boolean storageSwitchConfirmed) {
         configChangePolicy.checkCreate(req, storageSwitchConfirmed);
-        ConfigBO bo = configConvert.toBO(req);
-        bo.setUserId(userId);
-        AiConfig config = AiConfig.newConfig(userId, bo);
+        AiConfig config = AiConfig.newConfig(userId, configConvert.toBO(req));
         configRepository.save(config);
         return configConvert.toResp(config);
     }
 
     @Transactional
     public ConfigResp update(Integer configId, ConfigUpdateReq req, boolean storageSwitchConfirmed) {
-        AiConfig config = configRepository.findById(configId)
-                .orElseThrow(() -> new ResourceNotFoundException("配置不存在或无权访问"));
+        AiConfig config = requireLive(configId);
         // 拦截规则要的是改动前的值：空补丁合并出的就是聚合根当前字段的快照，不用再单独查一次配置
         ConfigBO before = config.mergePatch(new ConfigBO());
         configChangePolicy.checkUpdate(before, req, storageSwitchConfirmed);
@@ -76,14 +73,19 @@ public class ConfigAppService {
         return configConvert.toResp(config);
     }
 
-
+    /** 删除是软删：取聚合根停用并取消默认，再照常保存 */
     @Transactional
     public void delete(Integer configId, boolean storageSwitchConfirmed) {
-        ConfigBO existing = configService.getBO(configId);
-        if (existing == null) {
-            throw new ResourceNotFoundException("配置不存在或无权访问");
-        }
-        configChangePolicy.checkDelete(existing, storageSwitchConfirmed);
-        configRepository.delete(configId);
+        AiConfig config = requireLive(configId);
+        configChangePolicy.checkDelete(config.mergePatch(new ConfigBO()), storageSwitchConfirmed);
+        config.disable();
+        configRepository.save(config);
+    }
+
+    /** 已删除的配置对改、删都按不存在处理 */
+    private AiConfig requireLive(Integer configId) {
+        return configRepository.findById(configId)
+                .filter(config -> !config.isDisabled())
+                .orElseThrow(() -> new ResourceNotFoundException("配置不存在或无权访问"));
     }
 }

@@ -31,6 +31,8 @@ import java.util.Set;
  * 维护"唯一默认"不变式：save 时若检测到 DEFAULT_CHANGED 信号，先批量清除同类其他默认，再保存。
  * <p>
  * 唯一索引 {@code sys_config.uk_config_default} 不含 userId，同类默认全局只允许一条。
+ * <p>
+ * 删除是软删，由调用方取聚合根 {@link AiConfig#disable()} 后照常 save，DISABLED 信号与改动一样发配置变更事件。
  */
 @Repository
 public class ConfigRepositoryImpl implements ConfigRepository {
@@ -80,18 +82,6 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         }
     }
 
-    @Override
-    @Transactional
-    public void delete(Integer configId) {
-        findById(configId).ifPresent(config -> {
-            config.disable();
-            ConfigDO d = configConverter.toDO(config);
-            configMapper.updateById(d);
-            evictCache(config);
-            eventPublisher.publishEvent(new AiConfigChangedEvent(this, config.getConfigType(), configId));
-        });
-    }
-
     // ── 私有辅助 ──────────────────────────────────────────────────────────────
 
     /**
@@ -109,7 +99,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
                 .select(ConfigDO::getConfigId)
                 .eq(ConfigDO::getConfigType, configType)
                 .eq(ConfigDO::getState, ConfigBO.STATE_ENABLED)
-                .eq(ConfigDO::getIsDefault, "1");
+                .eq(ConfigDO::getIsDefault, ConfigBO.DEFAULT_YES);
         if (ConfigBO.TYPE_LLM.equals(configType)) {
             // 唯一约束键是 IFNULL(modelType,'')，null 和空串同属一个默认桶，
             // 必须一起圈进过滤条件，否则未带 modelType 的默认会把其他 modelType 的默认全部清空
@@ -131,7 +121,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
         LambdaUpdateWrapper<ConfigDO> w = new LambdaUpdateWrapper<ConfigDO>()
                 .in(ConfigDO::getConfigId, downgradedIds)
-                .set(ConfigDO::getIsDefault, "0");
+                .set(ConfigDO::getIsDefault, ConfigBO.DEFAULT_NO);
         configMapper.update(null, w);
 
         Cache cache = cacheManager.getCache(CacheNames.SYS_CONFIG);

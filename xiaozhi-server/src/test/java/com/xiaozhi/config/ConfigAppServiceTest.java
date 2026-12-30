@@ -162,25 +162,60 @@ class ConfigAppServiceTest {
 
     @Test
     void deleteRejectedWhenPolicyThrows() {
-        ConfigBO existing = embeddingBO(false);
-        when(configService.getBO(1)).thenReturn(existing);
+        when(configRepository.findById(1)).thenReturn(Optional.of(AiConfig.newConfig(1, embeddingBO(false))));
         doThrow(new OperationFailedException("当前对象存储上还有历史文件"))
-                .when(configChangePolicy).checkDelete(existing, true);
+                .when(configChangePolicy).checkDelete(any(ConfigBO.class), eq(true));
 
         assertThatThrownBy(() -> service.delete(1, true))
                 .isInstanceOf(OperationFailedException.class);
-        verify(configRepository, never()).delete(any());
+        verify(configRepository, never()).save(any());
     }
 
+    /** 删除是软删：经聚合根停用并取消默认后照常保存，配置只经聚合根读一次 */
     @Test
-    void deleteSucceedsWhenPolicyPasses() {
-        ConfigBO existing = embeddingBO(false);
-        when(configService.getBO(1)).thenReturn(existing);
-        doNothing().when(configChangePolicy).checkDelete(existing, true);
+    void deleteDisablesTheAggregateAndSavesIt() {
+        when(configRepository.findById(1)).thenReturn(Optional.of(AiConfig.newConfig(1, embeddingBO(true))));
 
         service.delete(1, true);
 
-        verify(configChangePolicy).checkDelete(existing, true);
-        verify(configRepository).delete(1);
+        ArgumentCaptor<ConfigBO> current = ArgumentCaptor.forClass(ConfigBO.class);
+        verify(configChangePolicy).checkDelete(current.capture(), eq(true));
+        assertThat(current.getValue().getIsDefault()).isEqualTo(ConfigBO.DEFAULT_YES);
+        ArgumentCaptor<AiConfig> saved = ArgumentCaptor.forClass(AiConfig.class);
+        verify(configRepository).save(saved.capture());
+        assertThat(saved.getValue().isDisabled()).isTrue();
+        assertThat(saved.getValue().isDefault()).isFalse();
+        assertThat(saved.getValue().pullSignals()).contains(AiConfig.DomainSignal.DISABLED);
+        verify(configService, never()).getBO(any());
+    }
+
+    @Test
+    void deletingADeletedConfigIsNotFound() {
+        when(configRepository.findById(1)).thenReturn(Optional.of(deleted(embeddingBO(false))));
+
+        assertThatThrownBy(() -> service.delete(1, true))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(configChangePolicy, never()).checkDelete(any(), anyBoolean());
+        verify(configRepository, never()).save(any());
+    }
+
+    /** 已删的配置直接调接口也改不动，更不能被设回默认 */
+    @Test
+    void updatingADeletedConfigIsNotFound() {
+        ConfigUpdateReq req = new ConfigUpdateReq();
+        req.setIsDefault(ConfigBO.DEFAULT_YES);
+        when(configRepository.findById(1)).thenReturn(Optional.of(deleted(embeddingBO(false))));
+
+        assertThatThrownBy(() -> service.update(1, req, true))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(configChangePolicy, never()).checkUpdate(any(), any(), anyBoolean());
+        verify(configRepository, never()).save(any());
+    }
+
+    private static AiConfig deleted(ConfigBO bo) {
+        AiConfig config = AiConfig.newConfig(1, bo);
+        config.disable();
+        config.pullSignals();
+        return config;
     }
 }

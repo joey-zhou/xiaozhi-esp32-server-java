@@ -1,7 +1,6 @@
 package com.xiaozhi.role.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xiaozhi.common.exception.OperationFailedException;
@@ -12,6 +11,8 @@ import com.xiaozhi.common.model.PageResult;
 import com.xiaozhi.role.convert.RoleConvert;
 import com.xiaozhi.role.dal.mysql.dataobject.RoleDO;
 import com.xiaozhi.role.dal.mysql.mapper.RoleMapper;
+import com.xiaozhi.role.domain.Role;
+import com.xiaozhi.role.domain.repository.RoleRepository;
 import com.xiaozhi.role.model.RoleProjection;
 import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.role.support.RoleCacheKeys;
@@ -31,6 +32,9 @@ public class RoleServiceImpl implements RoleService {
 
     @Resource
     private RoleMapper roleMapper;
+
+    @Resource
+    private RoleRepository roleRepository;
 
     @Resource
     private RoleConvert roleConvert;
@@ -112,24 +116,20 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional
     public Integer copyDefaultRole(Integer sourceUserId, Integer targetUserId) {
-
-        RoleDO sourceRole = findDefaultOrFirstDO(sourceUserId);
-        if (sourceRole == null) {
+        RoleDO sourceRow = findDefaultOrFirstDO(sourceUserId);
+        Role source = sourceRow == null ? null : roleRepository.findById(sourceRow.getRoleId()).orElse(null);
+        if (source == null) {
             throw new IllegalStateException("默认角色模板不存在");
         }
-
-        resetDefault(targetUserId);
-
-        RoleDO copiedRole = roleConvert.copy(sourceRole);
-        copiedRole.setUserId(targetUserId);
-        copiedRole.setIsDefault("1");
-        if (roleMapper.insert(copiedRole) <= 0) {
+        // 设为默认后由仓储把目标用户原有的默认角色降级，与新建、修改角色走同一处
+        Role copied = Role.newRole(targetUserId, source.getRoleName(), source.getRoleDesc(), source.getAvatar(),
+            source.getLlmConfig(), source.getVoiceConfig(), source.getAudioConfig(),
+            true, source.getInactiveTimeoutSeconds());
+        roleRepository.save(copied);
+        if (copied.getRoleId() == null) {
             throw new OperationFailedException("复制默认角色失败");
         }
-        if (copiedRole.getRoleId() == null) {
-            throw new OperationFailedException("复制默认角色失败");
-        }
-        return copiedRole.getRoleId();
+        return copied.getRoleId();
     }
 
     private RoleDO getRole(Integer roleId) {
@@ -150,25 +150,6 @@ public class RoleServiceImpl implements RoleService {
             .orderByDesc(RoleDO::getIsDefault)
             .orderByAsc(RoleDO::getRoleId)
             .last("LIMIT 1"));
-    }
-
-    /** 重置同用户其他默认角色的标记，并让被降级角色的缓存失效（与 RoleRepositoryImpl#resetDefault 保持一致） */
-    private void resetDefault(Integer userId) {
-        List<Integer> demotedRoleIds = roleMapper.selectList(new LambdaQueryWrapper<RoleDO>()
-                .select(RoleDO::getRoleId)
-                .eq(RoleDO::getUserId, userId)
-                .eq(RoleDO::getIsDefault, "1"))
-            .stream()
-            .map(RoleDO::getRoleId)
-            .toList();
-        if (demotedRoleIds.isEmpty()) {
-            return;
-        }
-        roleMapper.update(null, new LambdaUpdateWrapper<RoleDO>()
-            .in(RoleDO::getRoleId, demotedRoleIds)
-            .set(RoleDO::getIsDefault, "0"));
-        Cache cache = cacheManager.getCache(CacheNames.ROLE);
-        demotedRoleIds.forEach(id -> CacheHelper.evictNow(cache, RoleCacheKeys.of(id)));
     }
 
     @Override

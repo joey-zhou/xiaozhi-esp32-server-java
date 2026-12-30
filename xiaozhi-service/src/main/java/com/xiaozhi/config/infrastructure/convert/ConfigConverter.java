@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 /**
- * ConfigDO / ConfigBO ↔ AiConfig 聚合根转换器。
+ * ConfigDO ↔ AiConfig 聚合根转换器。
  */
 @Component
 public class ConfigConverter {
@@ -43,37 +43,10 @@ public class ConfigConverter {
         d.setSk(c.getSk());
         d.setApiUrl(c.getApiUrl());
         d.setState(StringUtils.hasText(c.getState()) ? c.getState() : ConfigBO.STATE_ENABLED);
-        d.setIsDefault(c.isDefault() ? "1" : "0");
+        d.setIsDefault(c.isDefault() ? ConfigBO.DEFAULT_YES : ConfigBO.DEFAULT_NO);
         d.setEnableThinking(c.getEnableThinking());
         d.setContextLength(c.getContextLength());
         d.setImageInput(c.getImageInput());
         return d;
-    }
-
-    /** 聚合根 → BO（供查询路径复用） */
-    public ConfigBO toBO(AiConfig c) {
-        if (c == null) return null;
-        ConfigBO bo = new ConfigBO();
-        bo.setConfigId(c.getConfigId());
-        bo.setUserId(c.getUserId());
-        bo.setConfigName(c.getConfigName());
-        bo.setConfigDesc(c.getConfigDesc());
-        bo.setConfigType(c.getConfigType());
-        bo.setModelType(c.getModelType());
-        bo.setProvider(c.getProvider());
-        bo.setAppId(c.getAppId());
-        bo.setApiKey(c.getApiKey());
-        bo.setApiSecret(c.getApiSecret());
-        bo.setAk(c.getAk());
-        bo.setSk(c.getSk());
-        bo.setApiUrl(c.getApiUrl());
-        bo.setState(c.getState());
-        bo.setIsDefault(c.isDefault() ? "1" : "0");
-        bo.setEnableThinking(c.getEnableThinking());
-        bo.setContextLength(c.getContextLength());
-        bo.setImageInput(c.getImageInput());
-        bo.setCreateTime(c.getCreateTime());
-        bo.setUpdateTime(c.getUpdateTime());
-        return bo;
     }
 }

@@ -76,7 +76,7 @@ public class Role {
                                LlmConfig llmConfig, VoiceConfig voiceConfig,
                                AudioConfig audioConfig,
                                boolean isDefault, Integer inactiveTimeoutSeconds) {
-        Role role = new Role(null, userId, avatar, roleName, roleDesc, "1", isDefault,
+        Role role = new Role(null, userId, avatar, roleName, roleDesc, RoleBO.STATE_ENABLED, isDefault,
                 inactiveTimeoutSeconds,
                 llmConfig, voiceConfig, audioConfig,
                 null, null);

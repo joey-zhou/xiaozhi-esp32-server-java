@@ -41,9 +41,6 @@ public class RoleCreateReq {
     @DecimalMax(value = "2.0", message = "语音语速不能大于2.0")
     private Double ttsSpeed;
 
-    @Schema(description = "状态(1启用 0禁用)")
-    private String state;
-
     @Schema(description = "TTS服务ID")
     private Integer ttsId;
 

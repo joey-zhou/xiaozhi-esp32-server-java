@@ -9,7 +9,7 @@ import com.xiaozhi.role.model.RoleProjection;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", imports = RoleBO.class)
 public interface RoleConvert {
 
     RoleResp toResp(RoleProjection projection);
@@ -22,23 +22,23 @@ public interface RoleConvert {
      * 两边各存一个数字迟早会对不上。
      */
     @Mapping(target = "ttsPitch", source = "ttsPitch",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_TTS_PITCH)")
+        defaultExpression = "java(RoleBO.DEFAULT_TTS_PITCH)")
     @Mapping(target = "ttsSpeed", source = "ttsSpeed",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_TTS_SPEED)")
+        defaultExpression = "java(RoleBO.DEFAULT_TTS_SPEED)")
     @Mapping(target = "temperature", source = "temperature",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_TEMPERATURE)")
+        defaultExpression = "java(RoleBO.DEFAULT_TEMPERATURE)")
     @Mapping(target = "topP", source = "topP",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_TOP_P)")
+        defaultExpression = "java(RoleBO.DEFAULT_TOP_P)")
     @Mapping(target = "inactiveTimeoutSeconds", source = "inactiveTimeoutSeconds",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS)")
+        defaultExpression = "java(RoleBO.DEFAULT_INACTIVE_TIMEOUT_SECONDS)")
     @Mapping(target = "vadSpeechTh", source = "vadSpeechTh",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_VAD_SPEECH_TH)")
+        defaultExpression = "java(RoleBO.DEFAULT_VAD_SPEECH_TH)")
     @Mapping(target = "vadSilenceTh", source = "vadSilenceTh",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_VAD_SILENCE_TH)")
+        defaultExpression = "java(RoleBO.DEFAULT_VAD_SILENCE_TH)")
     @Mapping(target = "vadEnergyTh", source = "vadEnergyTh",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_VAD_ENERGY_TH)")
+        defaultExpression = "java(RoleBO.DEFAULT_VAD_ENERGY_TH)")
     @Mapping(target = "vadSilenceMs", source = "vadSilenceMs",
-        defaultExpression = "java(com.xiaozhi.common.model.bo.RoleBO.DEFAULT_VAD_SILENCE_MS)")
+        defaultExpression = "java(RoleBO.DEFAULT_VAD_SILENCE_MS)")
     RoleBO toBO(RoleDO roleDO);
 
     /**
@@ -46,7 +46,7 @@ public interface RoleConvert {
      * <p>modelName / modelProvider / ttsProvider / totalDevice 是分页 SQL 才 JOIN 出来的展示列，
      * createTime / updateTime 同样不在这两个接口的返回里，保持与改造前一致留空。
      */
-    @Mapping(target = "isDefault", expression = "java(role.isDefault() ? \"1\" : \"0\")")
+    @Mapping(target = "isDefault", expression = "java(role.isDefault() ? RoleBO.DEFAULT_YES : RoleBO.DEFAULT_NO)")
     @Mapping(target = "modelId", source = "llmConfig.modelId")
     @Mapping(target = "temperature", source = "llmConfig.temperature")
     @Mapping(target = "topP", source = "llmConfig.topP")
@@ -67,10 +67,4 @@ public interface RoleConvert {
     @Mapping(target = "createTime", ignore = true)
     @Mapping(target = "updateTime", ignore = true)
     RoleResp toResp(Role role);
-
-    @Mapping(target = "roleId", ignore = true)
-    @Mapping(target = "userId", ignore = true)
-    @Mapping(target = "createTime", ignore = true)
-    @Mapping(target = "updateTime", ignore = true)
-    RoleDO copy(RoleDO roleDO);
 }

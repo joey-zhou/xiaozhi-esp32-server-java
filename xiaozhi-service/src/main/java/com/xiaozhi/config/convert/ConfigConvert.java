@@ -13,13 +13,15 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 import org.springframework.util.StringUtils;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", imports = ConfigBO.class)
 public interface ConfigConvert {
 
     ConfigBO toBO(ConfigDO configDO);
 
+    /** 新建的配置一律启用，状态不由请求决定 */
     @Mapping(target = "configId", ignore = true)
     @Mapping(target = "userId", ignore = true)
+    @Mapping(target = "state", ignore = true)
     @Mapping(target = "createTime", ignore = true)
     @Mapping(target = "updateTime", ignore = true)
     @Mapping(target = "apiKey", source = "apiKey", qualifiedByName = "blankToNull")
@@ -48,10 +50,14 @@ public interface ConfigConvert {
      * 写路径出参：字段全部取自刚落库的聚合根，时间戳由 Repository 在写完后回填。
      * <p>密钥字段不在 ConfigResp 里，不会随出参外泄。
      */
-    @Mapping(target = "isDefault", expression = "java(config.isDefault() ? \"1\" : \"0\")")
+    @Mapping(target = "isDefault", expression = "java(config.isDefault() ? ConfigBO.DEFAULT_YES : ConfigBO.DEFAULT_NO)")
     ConfigResp toResp(AiConfig config);
 
+    /** 试拨只用得上连通所需的字段，描述、状态、是否默认不参与 */
     @Mapping(target = "userId", ignore = true)
+    @Mapping(target = "configDesc", ignore = true)
+    @Mapping(target = "state", ignore = true)
+    @Mapping(target = "isDefault", ignore = true)
     @Mapping(target = "createTime", ignore = true)
     @Mapping(target = "updateTime", ignore = true)
     @Mapping(target = "contextLength", ignore = true)

@@ -49,9 +49,6 @@ public class ConfigCreateReq {
     @Schema(description = "服务提供商的API地址")
     private String apiUrl;
 
-    @Schema(description = "状态(1启用 0禁用)")
-    private String state;
-
     @Schema(description = "是否默认配置(1是 0否)")
     private String isDefault;
 

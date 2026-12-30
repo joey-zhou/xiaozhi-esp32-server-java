@@ -1,5 +1,6 @@
 package com.xiaozhi.common.dal;
 
+import com.xiaozhi.common.model.bo.ConfigBO;
 import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.MessageBO;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -34,6 +35,15 @@ class MapperStateBindingTest {
         assertThat(sql.getSql()).contains("m.state = ?").contains("d.state = ?");
         assertThat(sql.getAdditionalParameter("messageEnabled")).isEqualTo(MessageBO.STATE_ENABLED);
         assertThat(sql.getAdditionalParameter("deviceOnline")).isEqualTo(DeviceBO.DEVICE_STATE_ONLINE);
+    }
+
+    @Test
+    void rolePageJoinsOnlyLiveConfigs() throws IOException {
+        BoundSql sql = boundSql("mapper/role/RoleMapper.xml",
+            "com.xiaozhi.role.dal.mysql.mapper.RoleMapper.selectPage");
+
+        assertThat(sql.getSql()).contains("tts_config.state = ?").contains("model_config.state = ?");
+        assertThat(sql.getAdditionalParameter("configEnabled")).isEqualTo(ConfigBO.STATE_ENABLED);
     }
 
     private static BoundSql boundSql(String resource, String statementId) throws IOException {

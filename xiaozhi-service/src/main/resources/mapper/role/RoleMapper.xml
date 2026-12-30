@@ -40,9 +40,11 @@
         LEFT JOIN sys_config tts_config
             ON r.ttsId = tts_config.configId
            AND tts_config.configType = 'tts'
+           AND tts_config.state = #{configEnabled}
         LEFT JOIN sys_config model_config
             ON r.modelId = model_config.configId
            AND model_config.configType = 'llm'
+           AND model_config.state = #{configEnabled}
         WHERE 1 = 1
         <if test="userId != null">
             AND r.userId = #{userId}
@@ -62,6 +64,8 @@
     </sql>
 
     <select id="selectPage" resultType="com.xiaozhi.role.model.RoleProjection">
+        <!-- 删掉的配置是软删，角色还指着它时列表不回显它的名字与厂商，与对话时回退默认的口径一致 -->
+        <bind name="configEnabled" value="@com.xiaozhi.common.model.bo.ConfigBO@STATE_ENABLED"/>
         SELECT
         <include refid="Role_Select_Columns"/>
         <include refid="Role_From_And_Where"/>

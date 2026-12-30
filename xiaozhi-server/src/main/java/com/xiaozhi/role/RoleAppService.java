@@ -78,7 +78,7 @@ public class RoleAppService {
                 new LlmConfig(req.getModelId(), req.getTemperature(), req.getTopP()),
                 new VoiceConfig(req.getTtsId(), req.getSttId(), req.getVoiceName(), req.getTtsPitch(), req.getTtsSpeed(), req.getSttHotwords()),
                 new AudioConfig(req.getVadEnergyTh(), req.getVadSpeechTh(), req.getVadSilenceTh(), req.getVadSilenceMs()),
-                "1".equals(req.getIsDefault()),
+                RoleBO.DEFAULT_YES.equals(req.getIsDefault()),
                 req.getInactiveTimeoutSeconds());
         roleRepository.save(role);
         replaceExcludedTools(role.getRoleId(), req.getExcludeTools());
@@ -95,7 +95,7 @@ public class RoleAppService {
                 new LlmConfig(req.getModelId(), req.getTemperature(), req.getTopP()),
                 new VoiceConfig(req.getTtsId(), req.getSttId(), req.getVoiceName(), req.getTtsPitch(), req.getTtsSpeed(), req.getSttHotwords()),
                 new AudioConfig(req.getVadEnergyTh(), req.getVadSpeechTh(), req.getVadSilenceTh(), req.getVadSilenceMs()),
-                req.getIsDefault() == null ? null : "1".equals(req.getIsDefault()),
+                req.getIsDefault() == null ? null : RoleBO.DEFAULT_YES.equals(req.getIsDefault()),
                 req.getInactiveTimeoutSeconds());
         
         if (RoleBO.STATE_ENABLED.equals(req.getState())) {

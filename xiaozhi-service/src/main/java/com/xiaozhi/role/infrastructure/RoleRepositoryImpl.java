@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.xiaozhi.common.CacheHelper;
 import com.xiaozhi.common.config.CacheNames;
+import com.xiaozhi.common.model.bo.RoleBO;
 import com.xiaozhi.event.RoleUpdatedEvent;
 import com.xiaozhi.role.dal.mysql.dataobject.RoleDO;
 import com.xiaozhi.role.dal.mysql.mapper.RoleMapper;
@@ -102,7 +103,7 @@ public class RoleRepositoryImpl implements RoleRepository {
         LambdaQueryWrapper<RoleDO> idQuery = new LambdaQueryWrapper<RoleDO>()
                 .select(RoleDO::getRoleId)
                 .eq(RoleDO::getUserId, userId)
-                .eq(RoleDO::getIsDefault, "1");
+                .eq(RoleDO::getIsDefault, RoleBO.DEFAULT_YES);
         if (excludeRoleId != null) {
             idQuery.ne(RoleDO::getRoleId, excludeRoleId);
         }
@@ -114,7 +115,7 @@ public class RoleRepositoryImpl implements RoleRepository {
         }
         roleMapper.update(null, new LambdaUpdateWrapper<RoleDO>()
                 .in(RoleDO::getRoleId, demotedRoleIds)
-                .set(RoleDO::getIsDefault, "0"));
+                .set(RoleDO::getIsDefault, RoleBO.DEFAULT_NO));
         demotedRoleIds.forEach(this::evictCache);
     }
 

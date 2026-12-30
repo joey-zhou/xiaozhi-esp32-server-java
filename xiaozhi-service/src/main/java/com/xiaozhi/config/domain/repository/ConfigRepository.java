@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * AiConfig 聚合根仓储接口（领域层定义，基础设施层实现）。
  * <p>
- * save() 时自动维护"同 userId + configType + modelType 下唯一默认"不变式。
+ * save() 时自动维护「同 configType（llm 再按 modelType）下全局唯一默认」不变式，不按 userId 区分。
  */
 public interface ConfigRepository {
 
@@ -19,10 +19,4 @@ public interface ConfigRepository {
      * <p>若聚合根携带 DEFAULT_CHANGED 信号，实现需先 resetDefault 再保存，然后清空缓存。
      */
     void save(AiConfig config);
-
-    /**
-     * 软删除配置（state=disabled, isDefault=0）并清除缓存。
-     * <p>实际执行 {@link AiConfig#disable()} 后由此方法完成持久化。
-     */
-    void delete(Integer configId);
 }
